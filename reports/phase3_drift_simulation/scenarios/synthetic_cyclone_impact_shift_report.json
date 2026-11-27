@@ -1,0 +1,341 @@
+{
+  "scenario_id": "synthetic_cyclone_impact_shift",
+  "title": "Cyclone-Impact-Inspired Distribution Shift (SYNTHETIC \u2014 NOT REAL CYCLONE DATA)",
+  "category": "synthetic_stress_shift",
+  "is_synthetic": true,
+  "disclaimer": "SYNTHETIC EXPERIMENT DATA ONLY: All comparison batches in this report are reproducibly generated synthetic simulations used to validate distributional drift and data-quality monitoring. They do NOT represent actual observed village surveys, live cyclone impacts, physical hazard forecasts, or predictive performance degradation.",
+  "seed": 42,
+  "sample_counts": {
+    "reference": 1315,
+    "current": 500
+  },
+  "scenario_documentation": {
+    "description": "SYNTHETIC stress-test scenario inspired by hypothetical post-storm disruption patterns (degraded road/bus access, increased effective travel distance to shelters/hospitals, reduced active gauges, and elevated physical vulnerability exposure).",
+    "changed_features": [
+      "has_pucca_road",
+      "has_major_district_road",
+      "bus_connectivity",
+      "road_connectivity_score",
+      "drinking_water_score",
+      "n_shelters_10km",
+      "n_gauges_20km",
+      "cvi_physical",
+      "log1p_dist_nearest_shelter_km",
+      "log1p_dist_nearest_hospital_km",
+      "evacuation_sufficiency",
+      "vulnerability_exposure",
+      "infra_composite",
+      "monitoring_coverage"
+    ],
+    "change_mechanism": "SYNTHETIC perturbation: flips binary transport indicators 1->0 (pucca road 40%, major road 45%, bus 60%); reduces road_connectivity_score (-1.2), drinking_water_score (-0.28), infra_composite (-0.28), monitoring_coverage (-0.26), n_gauges_20km (*0.55), evacuation_sufficiency (*0.35), and n_shelters_10km (60% zeroed); increases log1p_dist_nearest_shelter_km (+0.85), log1p_dist_nearest_hospital_km (+0.75), cvi_physical (+6.5), and vulnerability_exposure (+0.18), clipped to valid domain bounds.",
+    "domain_rationale": "Exercises multi-feature binary + continuous distribution shift detection under severe correlated infrastructure/accessibility stress without altering AHP ground-truth rules.",
+    "expected_drift_signal": "Severe dataset drift (>=12/26 features) and elevated Wasserstein/PSI shifts.",
+    "generation_notes": {
+      "synthetic_label": "SYNTHETIC_CYCLONE_INSPIRED_SHIFT"
+    }
+  },
+  "schema_validation": {
+    "is_valid": true,
+    "total_records": 500,
+    "expected_feature_count": 26,
+    "received_feature_count": 26,
+    "missing_features": [],
+    "extra_features": [],
+    "order_matches_strictly": true,
+    "invalid_dtypes": {},
+    "null_counts": {},
+    "infinite_counts": {},
+    "warnings": [],
+    "errors": []
+  },
+  "data_quality_issues": {
+    "schema_valid": true,
+    "order_matches_strictly": true,
+    "null_counts": {},
+    "total_null_cells": 0,
+    "infinite_counts": {},
+    "invalid_dtypes": {},
+    "validation_errors": [],
+    "evidently_summary": {
+      "number_of_rows": 500,
+      "number_of_columns": 26,
+      "number_of_missing_values": 0,
+      "number_of_empty_rows": 0,
+      "number_of_empty_columns": 0,
+      "number_of_constant_columns": 0
+    }
+  },
+  "drift_summary": {
+    "total_features_evaluated": 26,
+    "drifted_features_count": 14,
+    "drift_share": 0.5385,
+    "drift_threshold": 0.33,
+    "dataset_drift_detected": true,
+    "drifted_features": [
+      "road_connectivity_score",
+      "drinking_water_score",
+      "n_gauges_20km",
+      "n_shelters_10km",
+      "cvi_physical",
+      "has_pucca_road",
+      "has_major_district_road",
+      "bus_connectivity",
+      "log1p_dist_nearest_shelter_km",
+      "log1p_dist_nearest_hospital_km",
+      "evacuation_sufficiency",
+      "vulnerability_exposure",
+      "infra_composite",
+      "monitoring_coverage"
+    ],
+    "max_psi": 12.705363,
+    "mean_psi": 1.936826
+  },
+  "feature_level_drift": [
+    {
+      "feature": "road_connectivity_score",
+      "ks_statistic": 0.7878,
+      "p_value": 1.1276885574593286e-226,
+      "wasserstein_distance": 1.0458,
+      "psi": 12.705363,
+      "drift_detected": true
+    },
+    {
+      "feature": "monitoring_coverage",
+      "ks_statistic": 0.7348,
+      "p_value": 2.1583463284162614e-192,
+      "wasserstein_distance": 0.2559,
+      "psi": 7.485248,
+      "drift_detected": true
+    },
+    {
+      "feature": "infra_composite",
+      "ks_statistic": 0.7209,
+      "p_value": 4.164694355760205e-184,
+      "wasserstein_distance": 0.2529,
+      "psi": 7.727748,
+      "drift_detected": true
+    },
+    {
+      "feature": "cvi_physical",
+      "ks_statistic": 0.6684,
+      "p_value": 3.0496636146870797e-155,
+      "wasserstein_distance": 6.7188,
+      "psi": 8.278295,
+      "drift_detected": true
+    },
+    {
+      "feature": "log1p_dist_nearest_hospital_km",
+      "ks_statistic": 0.6529,
+      "p_value": 2.4993504487662076e-147,
+      "wasserstein_distance": 0.7524,
+      "psi": 0.752664,
+      "drift_detected": true
+    },
+    {
+      "feature": "n_gauges_20km",
+      "ks_statistic": 0.5204,
+      "p_value": 1.99329704538226e-90,
+      "wasserstein_distance": 14.9368,
+      "psi": 3.718557,
+      "drift_detected": true
+    },
+    {
+      "feature": "bus_connectivity",
+      "ks_statistic": 0.5095,
+      "p_value": 1.6909301745677134e-86,
+      "wasserstein_distance": 0.5095,
+      "psi": 1.176374,
+      "drift_detected": true
+    },
+    {
+      "feature": "vulnerability_exposure",
+      "ks_statistic": 0.4826,
+      "p_value": 3.2251525997357884e-77,
+      "wasserstein_distance": 0.1843,
+      "psi": 5.858523,
+      "drift_detected": true
+    },
+    {
+      "feature": "log1p_dist_nearest_shelter_km",
+      "ks_statistic": 0.4817,
+      "p_value": 6.29978636703733e-77,
+      "wasserstein_distance": 0.8514,
+      "psi": 0.477104,
+      "drift_detected": true
+    },
+    {
+      "feature": "drinking_water_score",
+      "ks_statistic": 0.4679,
+      "p_value": 2.0215248289265078e-72,
+      "wasserstein_distance": 0.233,
+      "psi": 1.116486,
+      "drift_detected": true
+    },
+    {
+      "feature": "has_pucca_road",
+      "ks_statistic": 0.3139,
+      "p_value": 4.3360019554930665e-32,
+      "wasserstein_distance": 0.3139,
+      "psi": 0.496629,
+      "drift_detected": true
+    },
+    {
+      "feature": "has_major_district_road",
+      "ks_statistic": 0.2266,
+      "p_value": 8.432860614573242e-17,
+      "wasserstein_distance": 0.2266,
+      "psi": 0.239831,
+      "drift_detected": true
+    },
+    {
+      "feature": "n_shelters_10km",
+      "ks_statistic": 0.0995,
+      "p_value": 0.001410379601333314,
+      "wasserstein_distance": 0.1109,
+      "psi": 0.091748,
+      "drift_detected": true
+    },
+    {
+      "feature": "evacuation_sufficiency",
+      "ks_statistic": 0.0727,
+      "p_value": 0.040979676148793165,
+      "wasserstein_distance": 0.2719,
+      "psi": 0.045626,
+      "drift_detected": true
+    },
+    {
+      "feature": "vulnerable_pop_share",
+      "ks_statistic": 0.0578,
+      "p_value": 0.17013485481418494,
+      "wasserstein_distance": 0.0102,
+      "psi": 0.03146,
+      "drift_detected": false
+    },
+    {
+      "feature": "st_share",
+      "ks_statistic": 0.0573,
+      "p_value": 0.1766745175255349,
+      "wasserstein_distance": 0.0044,
+      "psi": 0.026315,
+      "drift_detected": false
+    },
+    {
+      "feature": "sc_share",
+      "ks_statistic": 0.0505,
+      "p_value": 0.30254699341121155,
+      "wasserstein_distance": 0.0065,
+      "psi": 0.013534,
+      "drift_detected": false
+    },
+    {
+      "feature": "n_hc_10km",
+      "ks_statistic": 0.0391,
+      "p_value": 0.619524312968582,
+      "wasserstein_distance": 1.0615,
+      "psi": 0.012876,
+      "drift_detected": false
+    },
+    {
+      "feature": "log1p_pop_density_sqkm",
+      "ks_statistic": 0.0343,
+      "p_value": 0.7722527730339819,
+      "wasserstein_distance": 0.0558,
+      "psi": 0.020011,
+      "drift_detected": false
+    },
+    {
+      "feature": "n_phc_chc_10km",
+      "ks_statistic": 0.0341,
+      "p_value": 0.7770515911997754,
+      "wasserstein_distance": 0.1645,
+      "psi": 0.009137,
+      "drift_detected": false
+    },
+    {
+      "feature": "avg_household_size",
+      "ks_statistic": 0.0313,
+      "p_value": 0.8548734888579448,
+      "wasserstein_distance": 0.0351,
+      "psi": 0.016174,
+      "drift_detected": false
+    },
+    {
+      "feature": "log1p_population",
+      "ks_statistic": 0.0312,
+      "p_value": 0.8586089247549296,
+      "wasserstein_distance": 0.0673,
+      "psi": 0.026826,
+      "drift_detected": false
+    },
+    {
+      "feature": "cvi_social",
+      "ks_statistic": 0.0264,
+      "p_value": 0.9544655005871711,
+      "wasserstein_distance": 0.1513,
+      "psi": 0.017651,
+      "drift_detected": false
+    },
+    {
+      "feature": "dist_coast_km",
+      "ks_statistic": 0.0232,
+      "p_value": 0.9869439383252298,
+      "wasserstein_distance": 0.7272,
+      "psi": 0.005199,
+      "drift_detected": false
+    },
+    {
+      "feature": "elevation_mean",
+      "ks_statistic": 0.0229,
+      "p_value": 0.9887126327023236,
+      "wasserstein_distance": 5.3388,
+      "psi": 0.007071,
+      "drift_detected": false
+    },
+    {
+      "feature": "coastal_risk_score",
+      "ks_statistic": 0.0134,
+      "p_value": 0.9999997788827839,
+      "wasserstein_distance": 0.0035,
+      "psi": 0.001037,
+      "drift_detected": false
+    }
+  ],
+  "gradual_window_progression": null,
+  "evidently_reports": {
+    "data_quality": {
+      "report_type": "data_quality",
+      "status": "success",
+      "html_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/synthetic_cyclone_impact_shift/evidently/synthetic_cyclone_impact_shift_data_quality.html",
+      "json_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/synthetic_cyclone_impact_shift/evidently/synthetic_cyclone_impact_shift_data_quality.json",
+      "error_message": null,
+      "generated_at_utc": "2026-11-27T19:51:25.424209+00:00",
+      "target_description": "Input feature distributions, missing values, and column-level summary statistics",
+      "summary_metrics": {
+        "number_of_rows": 500,
+        "number_of_columns": 26,
+        "number_of_missing_values": 0,
+        "number_of_empty_rows": 0,
+        "number_of_empty_columns": 0,
+        "number_of_constant_columns": 0
+      }
+    },
+    "feature_drift": {
+      "report_type": "feature_drift",
+      "status": "success",
+      "html_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/synthetic_cyclone_impact_shift/evidently/synthetic_cyclone_impact_shift_feature_drift.html",
+      "json_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/synthetic_cyclone_impact_shift/evidently/synthetic_cyclone_impact_shift_feature_drift.json",
+      "error_message": null,
+      "generated_at_utc": "2026-11-27T19:51:26.138905+00:00",
+      "target_description": "Distribution drift across 26 model features (offline training vs test comparison)",
+      "summary_metrics": {
+        "number_of_columns": 26,
+        "number_of_drifted_columns": 14,
+        "share_of_drifted_columns": 0.5384615384615384,
+        "dataset_drift": true
+      }
+    }
+  },
+  "active_alerts": [
+    "DATA DRIFT ALERT: 14 / 26 features (53.8%) display significant distribution shift."
+  ]
+}

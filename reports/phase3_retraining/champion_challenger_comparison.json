@@ -1,0 +1,665 @@
+{
+  "experiment_metadata": {
+    "phase": "Phase 3 Sprint 4",
+    "title": "Controlled Champion vs Challenger Comparison",
+    "timestamp_utc": "2026-11-27T20:11:44.424045+00:00",
+    "seed": 42,
+    "dataset_source": "/home/bhavanish/cyclone-preparedness-assistant/data/processed/modelling_dataset.parquet",
+    "split_audit": {
+      "train_size": 1315,
+      "val_size": 282,
+      "test_size": 282,
+      "disjoint_verified": true
+    },
+    "leakage_prevention": "Candidate hyperparameters selected strictly on val_idx (N=282) after fitting on train_idx (N=1,315); test_idx (N=282) evaluated once after freezing Challenger configuration."
+  },
+  "champion": {
+    "version": "v1.0.0",
+    "artifact_dir": "/home/bhavanish/cyclone-preparedness-assistant/models",
+    "hashes_before": {
+      "logistic_regression_tier.joblib": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+      "label_encoder.joblib": "c2288fc0d244631bb1e8b126706b2aac52bc48dbae0b9972b5abb8b0ce51e105",
+      "logistic_regression_metadata.json": "9d331ac7714b42621b355db657d827eb498bb33f8ad211ca5b493abea55869da"
+    },
+    "hashes_after": {
+      "logistic_regression_tier.joblib": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+      "label_encoder.joblib": "c2288fc0d244631bb1e8b126706b2aac52bc48dbae0b9972b5abb8b0ce51e105",
+      "logistic_regression_metadata.json": "9d331ac7714b42621b355db657d827eb498bb33f8ad211ca5b493abea55869da"
+    },
+    "hashes_unchanged": true,
+    "val_evaluation": {
+      "metrics": {
+        "sample_size": 282,
+        "accuracy": 0.9397163120567376,
+        "macro_precision": 0.9561999303378613,
+        "weighted_precision": 0.9403536465165225,
+        "macro_recall": 0.915057789974178,
+        "weighted_recall": 0.9397163120567376,
+        "macro_f1": 0.9340060635101777,
+        "weighted_f1": 0.9395056874374306,
+        "low_tier_recall": 0.8695652173913043,
+        "log_loss": 0.16020985366796722,
+        "brier_scores": {
+          "High": 0.03626767494806396,
+          "Low": 0.013047108767092653,
+          "Medium": 0.049314634522587615
+        },
+        "ahp_agreement_rate": 0.9397163120567376,
+        "ahp_disagreement_count": 17,
+        "ahp_disagreement_rate": 0.06028368794326241,
+        "disagreement_counts": {
+          "High_predicted_as_Medium": 8,
+          "Medium_predicted_as_High": 6,
+          "Low_predicted_as_Medium": 3
+        },
+        "boundary_case_count": 11,
+        "boundary_case_ratio": 0.03900709219858156,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9318181818181818,
+            "recall": 0.9111111111111111,
+            "f1_score": 0.9213483146067416,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 1.0,
+            "recall": 0.8695652173913043,
+            "f1_score": 0.9302325581395349,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.9367816091954023,
+            "recall": 0.9644970414201184,
+            "f1_score": 0.9504373177842566,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              82,
+              0,
+              8
+            ],
+            [
+              0,
+              20,
+              3
+            ],
+            [
+              6,
+              0,
+              163
+            ]
+          ]
+        }
+      },
+      "data_quality_coverage": {
+        "schema_valid": true,
+        "order_matches_strictly": true,
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_samples": 0,
+        "effective_coverage_rate": 1.0
+      }
+    },
+    "test_evaluation": {
+      "metrics": {
+        "sample_size": 282,
+        "accuracy": 0.9432624113475178,
+        "macro_precision": 0.9325962633857371,
+        "weighted_precision": 0.9428649234304329,
+        "macro_recall": 0.8846630268034951,
+        "weighted_recall": 0.9432624113475178,
+        "macro_f1": 0.9060227871307046,
+        "weighted_f1": 0.9422469456827796,
+        "low_tier_recall": 0.7391304347826086,
+        "log_loss": 0.1497937928483115,
+        "brier_scores": {
+          "High": 0.02361422076996345,
+          "Low": 0.02135620363526584,
+          "Medium": 0.044966479019170176
+        },
+        "ahp_agreement_rate": 0.9432624113475178,
+        "ahp_disagreement_count": 16,
+        "ahp_disagreement_rate": 0.05673758865248227,
+        "disagreement_counts": {
+          "Low_predicted_as_Medium": 6,
+          "Medium_predicted_as_High": 3,
+          "High_predicted_as_Medium": 5,
+          "Medium_predicted_as_Low": 2
+        },
+        "boundary_case_count": 7,
+        "boundary_case_ratio": 0.024822695035460994,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9659090909090909,
+            "recall": 0.9444444444444444,
+            "f1_score": 0.9550561797752809,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 0.8947368421052632,
+            "recall": 0.7391304347826086,
+            "f1_score": 0.8095238095238095,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.9371428571428572,
+            "recall": 0.9704142011834319,
+            "f1_score": 0.9534883720930233,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              85,
+              0,
+              5
+            ],
+            [
+              0,
+              17,
+              6
+            ],
+            [
+              3,
+              2,
+              164
+            ]
+          ]
+        }
+      },
+      "data_quality_coverage": {
+        "schema_valid": true,
+        "order_matches_strictly": true,
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_samples": 0,
+        "effective_coverage_rate": 1.0
+      }
+    }
+  },
+  "challenger": {
+    "version": "v1.1.0-candidate",
+    "artifact_dir": "/home/bhavanish/cyclone-preparedness-assistant/models/candidates/v1.1.0-candidate",
+    "selected_hyperparameters": {
+      "C": 1.0,
+      "class_weight": "balanced",
+      "solver": "lbfgs",
+      "max_iter": 500,
+      "random_state": 42
+    },
+    "validation_selection_trials": [
+      {
+        "hyperparameters": {
+          "C": 0.5,
+          "class_weight": null,
+          "solver": "lbfgs",
+          "max_iter": 500,
+          "random_state": 42
+        },
+        "train_macro_f1": 0.932961,
+        "val_accuracy": 0.925532,
+        "val_macro_f1": 0.905889,
+        "val_weighted_f1": 0.92514,
+        "val_low_tier_recall": 0.826087,
+        "val_generalization_gap": 0.027073,
+        "val_gates_satisfied": true,
+        "selection_score": 11.368932,
+        "low_class_index": 1
+      },
+      {
+        "hyperparameters": {
+          "C": 1.0,
+          "class_weight": null,
+          "solver": "lbfgs",
+          "max_iter": 500,
+          "random_state": 42
+        },
+        "train_macro_f1": 0.935181,
+        "val_accuracy": 0.939716,
+        "val_macro_f1": 0.934006,
+        "val_weighted_f1": 0.939506,
+        "val_low_tier_recall": 0.869565,
+        "val_generalization_gap": 0.001175,
+        "val_gates_satisfied": true,
+        "selection_score": 11.368789,
+        "low_class_index": 1
+      },
+      {
+        "hyperparameters": {
+          "C": 2.0,
+          "class_weight": null,
+          "solver": "lbfgs",
+          "max_iter": 500,
+          "random_state": 42
+        },
+        "train_macro_f1": 0.942193,
+        "val_accuracy": 0.939716,
+        "val_macro_f1": 0.9342,
+        "val_weighted_f1": 0.93961,
+        "val_low_tier_recall": 0.869565,
+        "val_generalization_gap": 0.007992,
+        "val_gates_satisfied": true,
+        "selection_score": 11.418983,
+        "low_class_index": 1
+      },
+      {
+        "hyperparameters": {
+          "C": 0.5,
+          "class_weight": "balanced",
+          "solver": "lbfgs",
+          "max_iter": 500,
+          "random_state": 42
+        },
+        "train_macro_f1": 0.893758,
+        "val_accuracy": 0.914894,
+        "val_macro_f1": 0.904329,
+        "val_weighted_f1": 0.91544,
+        "val_low_tier_recall": 1.0,
+        "val_generalization_gap": 0.010571,
+        "val_gates_satisfied": true,
+        "selection_score": 11.454329,
+        "low_class_index": 1
+      },
+      {
+        "hyperparameters": {
+          "C": 1.0,
+          "class_weight": "balanced",
+          "solver": "lbfgs",
+          "max_iter": 500,
+          "random_state": 42
+        },
+        "train_macro_f1": 0.897954,
+        "val_accuracy": 0.925532,
+        "val_macro_f1": 0.917058,
+        "val_weighted_f1": 0.925999,
+        "val_low_tier_recall": 1.0,
+        "val_generalization_gap": 0.019104,
+        "val_gates_satisfied": true,
+        "selection_score": 11.467058,
+        "low_class_index": 1
+      },
+      {
+        "hyperparameters": {
+          "C": 2.0,
+          "class_weight": "balanced",
+          "solver": "lbfgs",
+          "max_iter": 500,
+          "random_state": 42
+        },
+        "train_macro_f1": 0.902304,
+        "val_accuracy": 0.925532,
+        "val_macro_f1": 0.917058,
+        "val_weighted_f1": 0.925999,
+        "val_low_tier_recall": 1.0,
+        "val_generalization_gap": 0.014754,
+        "val_gates_satisfied": true,
+        "selection_score": 11.467058,
+        "low_class_index": 1
+      }
+    ],
+    "registry_validation": [
+      {
+        "model_identifier": "village-preparedness-classifier",
+        "version": "v1.1.0-candidate",
+        "artifact_path": "models/candidates/v1.1.0-candidate/logistic_regression_tier.joblib",
+        "status": "VALID",
+        "sha256": "a8d4227426fff13e579eda260f3c084181975249e80b9393b3d672af5a0f38b4",
+        "size_bytes": 3105
+      },
+      {
+        "model_identifier": "village-preparedness-classifier",
+        "version": "v1.1.0-candidate",
+        "artifact_path": "models/candidates/v1.1.0-candidate/label_encoder.joblib",
+        "status": "VALID",
+        "sha256": "c2288fc0d244631bb1e8b126706b2aac52bc48dbae0b9972b5abb8b0ce51e105",
+        "size_bytes": 495
+      },
+      {
+        "model_identifier": "village-preparedness-classifier",
+        "version": "v1.1.0-candidate",
+        "artifact_path": "models/candidates/v1.1.0-candidate/logistic_regression_metadata.json",
+        "status": "VALID",
+        "sha256": "5fa995c59c29f604d231529e828ee1abb9b64716daedbc20a838b68540348136",
+        "size_bytes": 27313
+      }
+    ],
+    "val_evaluation": {
+      "metrics": {
+        "sample_size": 282,
+        "accuracy": 0.925531914893617,
+        "macro_precision": 0.892515197568389,
+        "weighted_precision": 0.929010244885641,
+        "macro_recall": 0.9481919789612098,
+        "weighted_recall": 0.925531914893617,
+        "macro_f1": 0.9170581584468508,
+        "weighted_f1": 0.9259992093622011,
+        "low_tier_recall": 1.0,
+        "log_loss": 0.17496457552359854,
+        "brier_scores": {
+          "High": 0.03822332019194137,
+          "Low": 0.016791475263307872,
+          "Medium": 0.05501532731102641
+        },
+        "ahp_agreement_rate": 0.925531914893617,
+        "ahp_disagreement_count": 21,
+        "ahp_disagreement_rate": 0.07446808510638298,
+        "disagreement_counts": {
+          "High_predicted_as_Medium": 6,
+          "Medium_predicted_as_Low": 5,
+          "Medium_predicted_as_High": 10
+        },
+        "boundary_case_count": 11,
+        "boundary_case_ratio": 0.03900709219858156,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.8936170212765957,
+            "recall": 0.9333333333333333,
+            "f1_score": 0.9130434782608695,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 0.8214285714285714,
+            "recall": 1.0,
+            "f1_score": 0.9019607843137255,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.9625,
+            "recall": 0.9112426035502958,
+            "f1_score": 0.9361702127659575,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              84,
+              0,
+              6
+            ],
+            [
+              0,
+              23,
+              0
+            ],
+            [
+              10,
+              5,
+              154
+            ]
+          ]
+        }
+      },
+      "data_quality_coverage": {
+        "schema_valid": true,
+        "order_matches_strictly": true,
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_samples": 0,
+        "effective_coverage_rate": 1.0
+      }
+    },
+    "test_evaluation": {
+      "metrics": {
+        "sample_size": 282,
+        "accuracy": 0.9042553191489362,
+        "macro_precision": 0.8269450800915332,
+        "weighted_precision": 0.9251312543616208,
+        "macro_recall": 0.9272999266310302,
+        "weighted_recall": 0.9042553191489362,
+        "macro_f1": 0.8607514236440236,
+        "weighted_f1": 0.9093267933274584,
+        "low_tier_recall": 0.9565217391304348,
+        "log_loss": 0.1964033557916059,
+        "brier_scores": {
+          "High": 0.02450115640584682,
+          "Low": 0.03906649392157858,
+          "Medium": 0.06356844751389436
+        },
+        "ahp_agreement_rate": 0.9042553191489362,
+        "ahp_disagreement_count": 27,
+        "ahp_disagreement_rate": 0.09574468085106383,
+        "disagreement_counts": {
+          "Medium_predicted_as_Low": 16,
+          "Medium_predicted_as_High": 6,
+          "High_predicted_as_Medium": 4,
+          "Low_predicted_as_Medium": 1
+        },
+        "boundary_case_count": 8,
+        "boundary_case_ratio": 0.028368794326241134,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9347826086956522,
+            "recall": 0.9555555555555556,
+            "f1_score": 0.945054945054945,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 0.5789473684210527,
+            "recall": 0.9565217391304348,
+            "f1_score": 0.7213114754098361,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.9671052631578947,
+            "recall": 0.8698224852071006,
+            "f1_score": 0.9158878504672897,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              86,
+              0,
+              4
+            ],
+            [
+              0,
+              22,
+              1
+            ],
+            [
+              6,
+              16,
+              147
+            ]
+          ]
+        }
+      },
+      "data_quality_coverage": {
+        "schema_valid": true,
+        "order_matches_strictly": true,
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_samples": 0,
+        "effective_coverage_rate": 1.0
+      }
+    }
+  },
+  "comparison": {
+    "test_deltas_challenger_minus_champion": {
+      "accuracy_delta": -0.039007,
+      "macro_f1_delta": -0.045271,
+      "weighted_f1_delta": -0.03292,
+      "low_tier_recall_delta": 0.217391,
+      "log_loss_delta": 0.04661,
+      "ahp_agreement_rate_delta": -0.039007,
+      "ahp_disagreement_count_delta": 11,
+      "boundary_case_ratio_delta": 0.003546
+    },
+    "prediction_divergence_on_test": {
+      "sample_size_reference": 282,
+      "sample_size_current": 282,
+      "probability_drift": {
+        "High": {
+          "ks_statistic": 0.0709219858156028,
+          "p_value": 0.4780229530353481,
+          "wasserstein_distance": 0.014962951935244157,
+          "psi": 0.038675553967290284,
+          "drift_detected": 0.0
+        },
+        "Low": {
+          "ks_statistic": 0.099290780141844,
+          "p_value": 0.12407625087063902,
+          "wasserstein_distance": 0.05084537792087906,
+          "psi": 0.06485969303018954,
+          "drift_detected": 0.0
+        },
+        "Medium": {
+          "ks_statistic": 0.16312056737588654,
+          "p_value": 0.0010802463758756574,
+          "wasserstein_distance": 0.06580271185023369,
+          "psi": 0.2758722071754305,
+          "drift_detected": 1.0
+        }
+      },
+      "class_distribution_reference": {
+        "High": 0.3120567375886525,
+        "Low": 0.0673758865248227,
+        "Medium": 0.6205673758865248
+      },
+      "class_distribution_current": {
+        "High": 0.3262411347517731,
+        "Low": 0.1347517730496454,
+        "Medium": 0.5390070921985816
+      },
+      "population_stability_index": {
+        "High": 0.038675553967290284,
+        "Low": 0.06485969303018954,
+        "Medium": 0.2758722071754305
+      },
+      "prediction_drift_detected": true
+    }
+  },
+  "quality_gates": {
+    "timestamp_utc": "2026-11-27T20:11:44.420602+00:00",
+    "candidate_version": "v1.1.0-candidate",
+    "candidate_artifact_dir": "/home/bhavanish/cyclone-preparedness-assistant/models/candidates/v1.1.0-candidate",
+    "gates_config_path": "/home/bhavanish/cyclone-preparedness-assistant/configs/model_quality_gates.json",
+    "overall_status": "PASS",
+    "promotion_eligibility": "PROMOTION_ELIGIBLE_PENDING_HUMAN_APPROVAL",
+    "auto_promotion_permitted": false,
+    "failed_gates": [],
+    "checks": [
+      {
+        "name": "candidate_artifacts_exist",
+        "passed": true,
+        "measured": true,
+        "threshold": true,
+        "detail": ""
+      },
+      {
+        "name": "candidate_features_count_26",
+        "passed": true,
+        "measured": 26,
+        "threshold": 26,
+        "detail": ""
+      },
+      {
+        "name": "candidate_scaler_present",
+        "passed": true,
+        "measured": true,
+        "threshold": true,
+        "detail": ""
+      },
+      {
+        "name": "probability_simplex_sum_1",
+        "passed": true,
+        "measured": 0.0,
+        "threshold": "<1e-5",
+        "detail": ""
+      },
+      {
+        "name": "probabilities_finite",
+        "passed": true,
+        "measured": true,
+        "threshold": true,
+        "detail": ""
+      },
+      {
+        "name": "ahp_low_tier_preservation",
+        "passed": true,
+        "measured": 0.956522,
+        "threshold": ">=0.7",
+        "detail": "Scientific invariant: surrogate sensitivity on authoritative AHP Low units"
+      },
+      {
+        "name": "lr_accuracy_gate",
+        "passed": true,
+        "measured": 0.904255,
+        "threshold": ">=0.85",
+        "detail": ""
+      },
+      {
+        "name": "lr_macro_f1_gate",
+        "passed": true,
+        "measured": 0.860751,
+        "threshold": ">=0.8",
+        "detail": ""
+      },
+      {
+        "name": "lr_weighted_f1_gate",
+        "passed": true,
+        "measured": 0.909327,
+        "threshold": ">=0.85",
+        "detail": ""
+      },
+      {
+        "name": "lr_low_tier_recall_gate",
+        "passed": true,
+        "measured": 0.956522,
+        "threshold": ">=0.7",
+        "detail": ""
+      },
+      {
+        "name": "lr_generalization_gap_gate",
+        "passed": true,
+        "measured": 0.037203,
+        "threshold": "<=0.08",
+        "detail": ""
+      }
+    ],
+    "scientific_limitation": "Logistic Regression is an AHP-derived preparedness-tier surrogate, not a cyclone hazard predictor. Its probabilities must not be described as calibrated without calibration evaluation."
+  },
+  "registry_integrity": {
+    "active_version_before": "v1.0.0",
+    "active_version_after": "v1.0.0",
+    "champion_preserved": true,
+    "challenger_registered_as": "v1.1.0-candidate",
+    "challenger_status": "candidate",
+    "auto_promoted": false,
+    "human_approval_required_for_promotion": true
+  },
+  "isolated_rollback_verification": {
+    "isolated_test_only": true,
+    "initial_active_version": "v1.0.0",
+    "promoted_to": "v1.1.0-candidate",
+    "rolled_back_to": "v1.0.0",
+    "rollback_succeeded": true
+  }
+}

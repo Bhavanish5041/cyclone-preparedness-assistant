@@ -1,6 +1,6 @@
 # CYCLONE INTEL: Model Quality & Invariance Verification Report
 
-**Timestamp (UTC):** `2026-11-12T19:03:20.003558+00:00`  
+**Timestamp (UTC):** `2026-11-27T20:12:08.627451+00:00`  
 **Pipeline Status:** `PASSED ✅`  
 **Total Evaluation Samples:** `130`  
 
@@ -52,26 +52,26 @@
 ## 3. Disaggregated Latency & Resource Utilization
 
 ### A. Deterministic Pipeline Latency (Intent Parsing + Extraction + Refusal Gate)
-- **Mean Latency:** `28.51 ms`
-- **Median Latency:** `22.69 ms`
-- **95th Percentile Latency (p95):** `64.34 ms`
-- **Min / Max Latency:** `0.0 ms` / `127.55 ms`
+- **Mean Latency:** `16.67 ms`
+- **Median Latency:** `13.08 ms`
+- **95th Percentile Latency (p95):** `37.22 ms`
+- **Min / Max Latency:** `0.0 ms` / `73.12 ms`
 
 ### B. Deterministic Tool Execution Latency (AHP Scoring & Spatial Assessment)
-- **Mean Execution Latency:** `4.19 ms`
-- **Median Execution Latency:** `4.12 ms`
-- **95th Percentile Latency (p95):** `4.68 ms`
+- **Mean Execution Latency:** `2.42 ms`
+- **Median Execution Latency:** `2.35 ms`
+- **95th Percentile Latency (p95):** `2.51 ms`
 
 ### C. Actual Qwen2.5-0.5B Inference Latency (Local Ollama Engine)
 - **Model:** `qwen2.5:0.5b-instruct`
-- **Mean Generation Latency:** `862.14 ms` (~0.86s)
-- **Median Generation Latency:** `787.78 ms`
-- **95th Percentile Latency (p95):** `1039.89` ms
-- **Throughput:** ~`32.86 tokens/sec` on CPU
+- **Mean Generation Latency:** `1211.03 ms` (~1.21s)
+- **Median Generation Latency:** `611.17 ms`
+- **95th Percentile Latency (p95):** `2414.4` ms
+- **Throughput:** ~`22.3 tokens/sec` on CPU
 
 ### D. Memory Consumption
-- **Initial Process Resident Memory (RSS):** `806.97 MB`
-- **Final Process Resident Memory (RSS):** `806.97 MB`
+- **Initial Process Resident Memory (RSS):** `489.03 MB`
+- **Final Process Resident Memory (RSS):** `489.03 MB`
 - **Net Memory Delta:** `0.0 MB`
 
 ---

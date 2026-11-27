@@ -1,0 +1,773 @@
+{
+  "experiment_metadata": {
+    "phase": "Phase 3 Sprint 3",
+    "title": "Controlled Model Performance Degradation Experiments",
+    "disclaimer": "CONTROLLED ROBUSTNESS & DEGRADATION EXPERIMENT: Baseline and covariate-shift scenarios use unmodified held-out records with verified AHP-derived preparedness tier labels. Feature-perturbation scenarios hold reference AHP labels fixed while perturbing inputs to test surrogate sensitivity; they are SYNTHETIC robustness tests and do NOT represent real cyclone impacts, causal outcomes, or live hazard forecasts.",
+    "generated_at_utc": "2026-11-27T19:56:26.553148+00:00",
+    "seed": 42,
+    "model_artifact_name": "village-preparedness-classifier",
+    "model_artifact_version": "v1.0.0",
+    "dataset_source": "/home/bhavanish/cyclone-preparedness-assistant/data/processed/modelling_dataset.parquet",
+    "evaluation_split": "split_70_15_15 held-out test split",
+    "baseline_sample_size": 282,
+    "reference_sample_size": 1315,
+    "feature_schema": [
+      "dist_coast_km",
+      "elevation_mean",
+      "avg_household_size",
+      "sc_share",
+      "st_share",
+      "vulnerable_pop_share",
+      "road_connectivity_score",
+      "drinking_water_score",
+      "n_hc_10km",
+      "n_phc_chc_10km",
+      "n_gauges_20km",
+      "n_shelters_10km",
+      "cvi_physical",
+      "cvi_social",
+      "has_pucca_road",
+      "has_major_district_road",
+      "bus_connectivity",
+      "log1p_population",
+      "log1p_pop_density_sqkm",
+      "log1p_dist_nearest_shelter_km",
+      "log1p_dist_nearest_hospital_km",
+      "coastal_risk_score",
+      "evacuation_sufficiency",
+      "vulnerability_exposure",
+      "infra_composite",
+      "monitoring_coverage"
+    ],
+    "target_classes": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "chart_file": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_degradation/degradation_comparison.png"
+  },
+  "scenarios": [
+    {
+      "scenario_id": "baseline_holdout_test",
+      "title": "Baseline (Unmodified Held-Out Test Split)",
+      "category": "baseline",
+      "is_synthetic_perturbation": false,
+      "label_semantics": "Exact deterministic AHP tiers on unmodified held-out test split (N=282).",
+      "description": "Unmodified 15% stratified held-out test split matching documented benchmark evaluation.",
+      "perturbation_details": "None. Uses canonical 26 features in strict fit order.",
+      "generation_notes": {
+        "sampling": "exact_unmodified_holdout_test_split"
+      },
+      "seed": 42,
+      "sample_counts": {
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_invalid_samples": 0,
+        "rejection_rate": 0.0,
+        "effective_coverage_accuracy": 0.943262
+      },
+      "schema_validation": {
+        "batch_schema_valid": true,
+        "order_matches_strictly": true,
+        "null_counts": {},
+        "errors": [],
+        "rejection_reasons_sample": []
+      },
+      "distributional_drift": {
+        "drifted_features_count": 0,
+        "total_features_evaluated": 26,
+        "drift_share": 0.0,
+        "dataset_drift_detected": false
+      },
+      "performance_metrics": {
+        "sample_size": 282,
+        "accuracy": 0.9432624113475178,
+        "macro_precision": 0.9325962633857371,
+        "weighted_precision": 0.9428649234304329,
+        "macro_recall": 0.8846630268034951,
+        "weighted_recall": 0.9432624113475178,
+        "macro_f1": 0.9060227871307046,
+        "weighted_f1": 0.9422469456827796,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9659090909090909,
+            "recall": 0.9444444444444444,
+            "f1_score": 0.9550561797752809,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 0.8947368421052632,
+            "recall": 0.7391304347826086,
+            "f1_score": 0.8095238095238095,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.9371428571428572,
+            "recall": 0.9704142011834319,
+            "f1_score": 0.9534883720930233,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              85,
+              0,
+              5
+            ],
+            [
+              0,
+              17,
+              6
+            ],
+            [
+              3,
+              2,
+              164
+            ]
+          ]
+        },
+        "class_balance": {
+          "High": 0.3191489361702128,
+          "Low": 0.08156028368794327,
+          "Medium": 0.599290780141844
+        },
+        "brier_scores": {
+          "High": 0.02361422076996345,
+          "Low": 0.02135620363526584,
+          "Medium": 0.044966479019170176
+        },
+        "log_loss_value": 0.1497937928483115,
+        "boundary_case_count": 7,
+        "boundary_case_ratio": 0.024822695035460994,
+        "ahp_agreement_rate": 0.9432624113475178,
+        "disagreement_counts": {
+          "Low_predicted_as_Medium": 6,
+          "Medium_predicted_as_High": 3,
+          "High_predicted_as_Medium": 5,
+          "Medium_predicted_as_Low": 2
+        }
+      },
+      "low_tier_recall": 0.73913,
+      "delta_vs_baseline": null
+    },
+    {
+      "scenario_id": "covariate_shift_hinterland_weighted",
+      "title": "Covariate Shift \u2014 Inland / Lower-Connectivity Subpopulation (Valid Labels)",
+      "category": "covariate_shift_valid_labels",
+      "is_synthetic_perturbation": false,
+      "label_semantics": "Exact unmodified (X, y) pairs with genuine deterministic AHP labels (importance-weighted).",
+      "description": "Reproducibly resamples N=282 records from the held-out test split with 5x sampling weight for inland / lower-connectivity villages (dist_coast_km >= 15 or road_connectivity_score <= 2.0).",
+      "perturbation_details": "Shifts P(X) via weighted resampling of real held-out units without altering features or labels.",
+      "generation_notes": {
+        "hinterland_share": 0.961
+      },
+      "seed": 42,
+      "sample_counts": {
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_invalid_samples": 0,
+        "rejection_rate": 0.0,
+        "effective_coverage_accuracy": 0.93617
+      },
+      "schema_validation": {
+        "batch_schema_valid": true,
+        "order_matches_strictly": true,
+        "null_counts": {},
+        "errors": [],
+        "rejection_reasons_sample": []
+      },
+      "distributional_drift": {
+        "drifted_features_count": 16,
+        "total_features_evaluated": 26,
+        "drift_share": 0.6154,
+        "dataset_drift_detected": true
+      },
+      "performance_metrics": {
+        "sample_size": 282,
+        "accuracy": 0.9361702127659575,
+        "macro_precision": 0.9159344229519668,
+        "weighted_precision": 0.9359750683005629,
+        "macro_recall": 0.8985196229029246,
+        "weighted_recall": 0.9361702127659575,
+        "macro_f1": 0.9069407076685913,
+        "weighted_f1": 0.9358596551050865,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9538461538461539,
+            "recall": 0.9117647058823529,
+            "f1_score": 0.9323308270676691,
+            "support": 68.0
+          },
+          "Low": {
+            "precision": 0.8518518518518519,
+            "recall": 0.8214285714285714,
+            "f1_score": 0.8363636363636363,
+            "support": 28.0
+          },
+          "Medium": {
+            "precision": 0.9421052631578948,
+            "recall": 0.9623655913978495,
+            "f1_score": 0.9521276595744681,
+            "support": 186.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              62,
+              0,
+              6
+            ],
+            [
+              0,
+              23,
+              5
+            ],
+            [
+              3,
+              4,
+              179
+            ]
+          ]
+        },
+        "class_balance": {
+          "High": 0.24113475177304963,
+          "Low": 0.09929078014184398,
+          "Medium": 0.6595744680851063
+        },
+        "brier_scores": {
+          "High": 0.0231773499089974,
+          "Low": 0.021413789853650153,
+          "Medium": 0.04458291237822069
+        },
+        "log_loss_value": 0.14842794159199027,
+        "boundary_case_count": 7,
+        "boundary_case_ratio": 0.024822695035460994,
+        "ahp_agreement_rate": 0.9361702127659575,
+        "disagreement_counts": {
+          "Low_predicted_as_Medium": 5,
+          "High_predicted_as_Medium": 6,
+          "Medium_predicted_as_Low": 4,
+          "Medium_predicted_as_High": 3
+        }
+      },
+      "low_tier_recall": 0.821429,
+      "delta_vs_baseline": {
+        "accuracy_delta": -0.007092,
+        "macro_f1_delta": 0.000918,
+        "weighted_f1_delta": -0.006387,
+        "low_tier_recall_delta": 0.082298,
+        "ahp_agreement_delta": -0.007092,
+        "effective_coverage_accuracy_delta": -0.007092,
+        "log_loss_delta": -0.001366,
+        "boundary_case_ratio_delta": 0.0
+      }
+    },
+    {
+      "scenario_id": "covariate_shift_coastal_weighted",
+      "title": "Covariate Shift \u2014 High Coastal Proximity Subpopulation (Valid Labels)",
+      "category": "covariate_shift_valid_labels",
+      "is_synthetic_perturbation": false,
+      "label_semantics": "Exact unmodified (X, y) pairs with genuine deterministic AHP labels (importance-weighted).",
+      "description": "Reproducibly resamples N=282 records from the held-out test split with 5x sampling weight for coastal units (dist_coast_km < 15 km).",
+      "perturbation_details": "Shifts P(X) toward coastal corridor units; note lower Low-tier support in coastal strata.",
+      "generation_notes": {
+        "coastal_under_15km_share": 0.7234
+      },
+      "seed": 42,
+      "sample_counts": {
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_invalid_samples": 0,
+        "rejection_rate": 0.0,
+        "effective_coverage_accuracy": 0.932624
+      },
+      "schema_validation": {
+        "batch_schema_valid": true,
+        "order_matches_strictly": true,
+        "null_counts": {},
+        "errors": [],
+        "rejection_reasons_sample": []
+      },
+      "distributional_drift": {
+        "drifted_features_count": 19,
+        "total_features_evaluated": 26,
+        "drift_share": 0.7308,
+        "dataset_drift_detected": true
+      },
+      "performance_metrics": {
+        "sample_size": 282,
+        "accuracy": 0.9326241134751773,
+        "macro_precision": 0.9456715751896475,
+        "weighted_precision": 0.9375290761153362,
+        "macro_recall": 0.8386693223662776,
+        "weighted_recall": 0.9326241134751773,
+        "macro_f1": 0.8759339055774328,
+        "weighted_f1": 0.9318803462669975,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9759036144578314,
+            "recall": 0.9418604651162791,
+            "f1_score": 0.9585798816568047,
+            "support": 172.0
+          },
+          "Low": {
+            "precision": 1.0,
+            "recall": 0.6153846153846154,
+            "f1_score": 0.7619047619047619,
+            "support": 13.0
+          },
+          "Medium": {
+            "precision": 0.8611111111111112,
+            "recall": 0.9587628865979382,
+            "f1_score": 0.9073170731707317,
+            "support": 97.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              162,
+              0,
+              10
+            ],
+            [
+              0,
+              8,
+              5
+            ],
+            [
+              4,
+              0,
+              93
+            ]
+          ]
+        },
+        "class_balance": {
+          "High": 0.6099290780141844,
+          "Low": 0.04609929078014184,
+          "Medium": 0.34397163120567376
+        },
+        "brier_scores": {
+          "High": 0.04384086033163569,
+          "Low": 0.013780714490773316,
+          "Medium": 0.05761299853552053
+        },
+        "log_loss_value": 0.1993655409374769,
+        "boundary_case_count": 9,
+        "boundary_case_ratio": 0.031914893617021274,
+        "ahp_agreement_rate": 0.9326241134751773,
+        "disagreement_counts": {
+          "High_predicted_as_Medium": 10,
+          "Medium_predicted_as_High": 4,
+          "Low_predicted_as_Medium": 5
+        }
+      },
+      "low_tier_recall": 0.615385,
+      "delta_vs_baseline": {
+        "accuracy_delta": -0.010638,
+        "macro_f1_delta": -0.030089,
+        "weighted_f1_delta": -0.010367,
+        "low_tier_recall_delta": -0.123746,
+        "ahp_agreement_delta": -0.010638,
+        "effective_coverage_accuracy_delta": -0.010638,
+        "log_loss_delta": 0.049572,
+        "boundary_case_ratio_delta": 0.007092
+      }
+    },
+    {
+      "scenario_id": "feature_perturbation_moderate",
+      "title": "Feature Perturbation \u2014 Moderate Noise & Connectivity Stress (SYNTHETIC, Fixed Labels)",
+      "category": "feature_perturbation_robustness",
+      "is_synthetic_perturbation": true,
+      "label_semantics": "Reference AHP labels held fixed while features are perturbed. Measures surrogate sensitivity under input perturbation, NOT real-world cyclone outcomes.",
+      "description": "Applies moderate Gaussian noise (0.5*std on CVI/exposure/distances) and 20% binary transport degradation (bus_connectivity, has_pucca_road) to held-out test features.",
+      "perturbation_details": "Additive noise N(0, 0.5*std) on cvi_physical, cvi_social, vulnerability_exposure, log1p_dist_nearest_hospital_km, log1p_dist_nearest_shelter_km; -0.5 on road_connectivity_score and infra_composite (-0.12); 20% flip 1->0 on bus_connectivity and has_pucca_road.",
+      "generation_notes": {
+        "perturbation_severity": "moderate"
+      },
+      "seed": 42,
+      "sample_counts": {
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_invalid_samples": 0,
+        "rejection_rate": 0.0,
+        "effective_coverage_accuracy": 0.890071
+      },
+      "schema_validation": {
+        "batch_schema_valid": true,
+        "order_matches_strictly": true,
+        "null_counts": {},
+        "errors": [],
+        "rejection_reasons_sample": []
+      },
+      "distributional_drift": {
+        "drifted_features_count": 8,
+        "total_features_evaluated": 26,
+        "drift_share": 0.3077,
+        "dataset_drift_detected": false
+      },
+      "performance_metrics": {
+        "sample_size": 282,
+        "accuracy": 0.8900709219858156,
+        "macro_precision": 0.85,
+        "weighted_precision": 0.9028959810874705,
+        "macro_recall": 0.8701312065860561,
+        "weighted_recall": 0.8900709219858156,
+        "macro_f1": 0.8515935517070835,
+        "weighted_f1": 0.8913015221559794,
+        "per_class_metrics": {
+          "High": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1_score": 0.8888888888888888,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 0.6666666666666666,
+            "recall": 0.8695652173913043,
+            "f1_score": 0.7547169811320755,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.8833333333333333,
+            "recall": 0.9408284023668639,
+            "f1_score": 0.9111747851002865,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              72,
+              0,
+              18
+            ],
+            [
+              0,
+              20,
+              3
+            ],
+            [
+              0,
+              10,
+              159
+            ]
+          ]
+        },
+        "class_balance": {
+          "High": 0.3191489361702128,
+          "Low": 0.08156028368794327,
+          "Medium": 0.599290780141844
+        },
+        "brier_scores": {
+          "High": 0.04690409930986419,
+          "Low": 0.029798084897994796,
+          "Medium": 0.07668896021832686
+        },
+        "log_loss_value": 0.250069907072063,
+        "boundary_case_count": 17,
+        "boundary_case_ratio": 0.06028368794326241,
+        "ahp_agreement_rate": 0.8900709219858156,
+        "disagreement_counts": {
+          "High_predicted_as_Medium": 18,
+          "Medium_predicted_as_Low": 10,
+          "Low_predicted_as_Medium": 3
+        }
+      },
+      "low_tier_recall": 0.869565,
+      "delta_vs_baseline": {
+        "accuracy_delta": -0.053191,
+        "macro_f1_delta": -0.054429,
+        "weighted_f1_delta": -0.050945,
+        "low_tier_recall_delta": 0.130435,
+        "ahp_agreement_delta": -0.053191,
+        "effective_coverage_accuracy_delta": -0.053191,
+        "log_loss_delta": 0.100276,
+        "boundary_case_ratio_delta": 0.035461
+      }
+    },
+    {
+      "scenario_id": "feature_perturbation_severe",
+      "title": "Feature Perturbation \u2014 Severe Infrastructure & Access Shift (SYNTHETIC, Fixed Labels)",
+      "category": "feature_perturbation_robustness",
+      "is_synthetic_perturbation": true,
+      "label_semantics": "Reference AHP labels held fixed while features undergo severe synthetic shift. Synthetic stress test only; does NOT represent real cyclone observations.",
+      "description": "Applies Sprint 2-aligned severe infrastructure, facility-distance, and vulnerability perturbations to held-out test features while holding reference AHP labels fixed.",
+      "perturbation_details": "Flips 1->0 on has_pucca_road (40%), has_major_district_road (45%), bus_connectivity (60%); shifts road_connectivity_score (-1.2), infra_composite (-0.28), monitoring_coverage (-0.26), log1p_dist_nearest_shelter_km (+0.85), log1p_dist_nearest_hospital_km (+0.75), cvi_physical (+6.5), and vulnerability_exposure (+0.18), clipped to domain bounds.",
+      "generation_notes": {
+        "perturbation_severity": "severe"
+      },
+      "seed": 42,
+      "sample_counts": {
+        "total_samples": 282,
+        "valid_samples_evaluated": 282,
+        "rejected_invalid_samples": 0,
+        "rejection_rate": 0.0,
+        "effective_coverage_accuracy": 0.397163
+      },
+      "schema_validation": {
+        "batch_schema_valid": true,
+        "order_matches_strictly": true,
+        "null_counts": {},
+        "errors": [],
+        "rejection_reasons_sample": []
+      },
+      "distributional_drift": {
+        "drifted_features_count": 13,
+        "total_features_evaluated": 26,
+        "drift_share": 0.5,
+        "dataset_drift_detected": true
+      },
+      "performance_metrics": {
+        "sample_size": 282,
+        "accuracy": 0.3971631205673759,
+        "macro_precision": 0.5700014610271021,
+        "weighted_precision": 0.6343905962700289,
+        "macro_recall": 0.517532325224633,
+        "weighted_recall": 0.3971631205673759,
+        "macro_f1": 0.31781653872700627,
+        "weighted_f1": 0.3601064542141451,
+        "per_class_metrics": {
+          "High": {
+            "precision": 1.0,
+            "recall": 0.05555555555555555,
+            "f1_score": 0.10526315789473684,
+            "support": 90.0
+          },
+          "Low": {
+            "precision": 0.21296296296296297,
+            "recall": 1.0,
+            "f1_score": 0.3511450381679389,
+            "support": 23.0
+          },
+          "Medium": {
+            "precision": 0.4970414201183432,
+            "recall": 0.4970414201183432,
+            "f1_score": 0.4970414201183432,
+            "support": 169.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              5,
+              0,
+              85
+            ],
+            [
+              0,
+              23,
+              0
+            ],
+            [
+              0,
+              85,
+              84
+            ]
+          ]
+        },
+        "class_balance": {
+          "High": 0.3191489361702128,
+          "Low": 0.08156028368794327,
+          "Medium": 0.599290780141844
+        },
+        "brier_scores": {
+          "High": 0.28610010316162093,
+          "Low": 0.23152156437574342,
+          "Medium": 0.5147979393008968
+        },
+        "log_loss_value": 3.1438579027351055,
+        "boundary_case_count": 13,
+        "boundary_case_ratio": 0.04609929078014184,
+        "ahp_agreement_rate": 0.3971631205673759,
+        "disagreement_counts": {
+          "High_predicted_as_Medium": 85,
+          "Medium_predicted_as_Low": 85
+        }
+      },
+      "low_tier_recall": 1.0,
+      "delta_vs_baseline": {
+        "accuracy_delta": -0.546099,
+        "macro_f1_delta": -0.588206,
+        "weighted_f1_delta": -0.58214,
+        "low_tier_recall_delta": 0.26087,
+        "ahp_agreement_delta": -0.546099,
+        "effective_coverage_accuracy_delta": -0.546099,
+        "log_loss_delta": 2.994064,
+        "boundary_case_ratio_delta": 0.021277
+      }
+    },
+    {
+      "scenario_id": "missingness_data_quality_degradation",
+      "title": "Missingness & Data-Quality Degradation (Strict Rejection, No Imputation)",
+      "category": "data_quality_degradation",
+      "is_synthetic_perturbation": true,
+      "label_semantics": "Exact reference AHP labels on surviving non-corrupted rows; corrupted rows are strictly rejected by schema validation and reported as pipeline failures (no silent imputation).",
+      "description": "Injects systematic NaN missingness (~8% per column across 6 monitoring/infrastructure columns, affecting ~38% of records) into held-out test features and evaluates strict schema gating.",
+      "perturbation_details": "Injects 8% NaNs into elevation_mean, avg_household_size, road_connectivity_score, drinking_water_score, n_gauges_20km, and monitoring_coverage. Rejected rows are NOT imputed.",
+      "generation_notes": {
+        "injected_null_counts": {
+          "elevation_mean": 18,
+          "avg_household_size": 24,
+          "road_connectivity_score": 31,
+          "drinking_water_score": 16,
+          "n_gauges_20km": 24,
+          "monitoring_coverage": 26
+        }
+      },
+      "seed": 42,
+      "sample_counts": {
+        "total_samples": 282,
+        "valid_samples_evaluated": 175,
+        "rejected_invalid_samples": 107,
+        "rejection_rate": 0.3794,
+        "effective_coverage_accuracy": 0.592199
+      },
+      "schema_validation": {
+        "batch_schema_valid": false,
+        "order_matches_strictly": true,
+        "null_counts": {
+          "elevation_mean": 18,
+          "avg_household_size": 24,
+          "road_connectivity_score": 31,
+          "drinking_water_score": 16,
+          "n_gauges_20km": 24,
+          "monitoring_coverage": 26
+        },
+        "errors": [
+          "Feature 'elevation_mean' contains 18 missing (NaN/None) values",
+          "Feature 'avg_household_size' contains 24 missing (NaN/None) values",
+          "Feature 'road_connectivity_score' contains 31 missing (NaN/None) values",
+          "Feature 'drinking_water_score' contains 16 missing (NaN/None) values",
+          "Feature 'n_gauges_20km' contains 24 missing (NaN/None) values",
+          "Feature 'monitoring_coverage' contains 26 missing (NaN/None) values"
+        ],
+        "rejection_reasons_sample": [
+          "row_1: Input schema validation failed: Missing (NaN) values detected: [('elevation_mean', 1), ('n_gauges_20km', 1)]",
+          "row_3: Input schema validation failed: Missing (NaN) values detected: [('monitoring_coverage', 1)]",
+          "row_5: Input schema validation failed: Missing (NaN) values detected: [('monitoring_coverage', 1)]",
+          "row_15: Input schema validation failed: Missing (NaN) values detected: [('elevation_mean', 1)]",
+          "row_17: Input schema validation failed: Missing (NaN) values detected: [('avg_household_size', 1), ('road_connectivity_score', 1)]"
+        ]
+      },
+      "distributional_drift": {
+        "drifted_features_count": 0,
+        "total_features_evaluated": 26,
+        "drift_share": 0.0,
+        "dataset_drift_detected": false
+      },
+      "performance_metrics": {
+        "sample_size": 175,
+        "accuracy": 0.9542857142857143,
+        "macro_precision": 0.9499006415715665,
+        "weighted_precision": 0.9542590456724335,
+        "macro_recall": 0.9311909639239785,
+        "weighted_recall": 0.9542857142857143,
+        "macro_f1": 0.940177286435846,
+        "weighted_f1": 0.9541090826232317,
+        "per_class_metrics": {
+          "High": {
+            "precision": 0.9649122807017544,
+            "recall": 0.9482758620689655,
+            "f1_score": 0.9565217391304348,
+            "support": 58.0
+          },
+          "Low": {
+            "precision": 0.9333333333333333,
+            "recall": 0.875,
+            "f1_score": 0.9032258064516129,
+            "support": 16.0
+          },
+          "Medium": {
+            "precision": 0.9514563106796117,
+            "recall": 0.9702970297029703,
+            "f1_score": 0.9607843137254902,
+            "support": 101.0
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "High",
+            "Low",
+            "Medium"
+          ],
+          "matrix": [
+            [
+              55,
+              0,
+              3
+            ],
+            [
+              0,
+              14,
+              2
+            ],
+            [
+              2,
+              1,
+              98
+            ]
+          ]
+        },
+        "class_balance": {
+          "High": 0.3314285714285714,
+          "Low": 0.09142857142857143,
+          "Medium": 0.5771428571428572
+        },
+        "brier_scores": {
+          "High": 0.022432525914838505,
+          "Low": 0.013048506922977859,
+          "Medium": 0.03547456190952284
+        },
+        "log_loss_value": 0.12058864830198701,
+        "boundary_case_count": 5,
+        "boundary_case_ratio": 0.02857142857142857,
+        "ahp_agreement_rate": 0.9542857142857143,
+        "disagreement_counts": {
+          "Low_predicted_as_Medium": 2,
+          "Medium_predicted_as_High": 2,
+          "High_predicted_as_Medium": 3,
+          "Medium_predicted_as_Low": 1
+        }
+      },
+      "low_tier_recall": 0.875,
+      "delta_vs_baseline": {
+        "accuracy_delta": 0.011023,
+        "macro_f1_delta": 0.034154,
+        "weighted_f1_delta": 0.011862,
+        "low_tier_recall_delta": 0.13587,
+        "ahp_agreement_delta": 0.011023,
+        "effective_coverage_accuracy_delta": -0.351064,
+        "log_loss_delta": -0.029205,
+        "boundary_case_ratio_delta": 0.003749
+      }
+    }
+  ]
+}

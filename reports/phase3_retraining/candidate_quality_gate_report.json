@@ -1,0 +1,90 @@
+{
+  "timestamp_utc": "2026-11-27T20:11:44.420602+00:00",
+  "candidate_version": "v1.1.0-candidate",
+  "candidate_artifact_dir": "/home/bhavanish/cyclone-preparedness-assistant/models/candidates/v1.1.0-candidate",
+  "gates_config_path": "/home/bhavanish/cyclone-preparedness-assistant/configs/model_quality_gates.json",
+  "overall_status": "PASS",
+  "promotion_eligibility": "PROMOTION_ELIGIBLE_PENDING_HUMAN_APPROVAL",
+  "auto_promotion_permitted": false,
+  "failed_gates": [],
+  "checks": [
+    {
+      "name": "candidate_artifacts_exist",
+      "passed": true,
+      "measured": true,
+      "threshold": true,
+      "detail": ""
+    },
+    {
+      "name": "candidate_features_count_26",
+      "passed": true,
+      "measured": 26,
+      "threshold": 26,
+      "detail": ""
+    },
+    {
+      "name": "candidate_scaler_present",
+      "passed": true,
+      "measured": true,
+      "threshold": true,
+      "detail": ""
+    },
+    {
+      "name": "probability_simplex_sum_1",
+      "passed": true,
+      "measured": 0.0,
+      "threshold": "<1e-5",
+      "detail": ""
+    },
+    {
+      "name": "probabilities_finite",
+      "passed": true,
+      "measured": true,
+      "threshold": true,
+      "detail": ""
+    },
+    {
+      "name": "ahp_low_tier_preservation",
+      "passed": true,
+      "measured": 0.956522,
+      "threshold": ">=0.7",
+      "detail": "Scientific invariant: surrogate sensitivity on authoritative AHP Low units"
+    },
+    {
+      "name": "lr_accuracy_gate",
+      "passed": true,
+      "measured": 0.904255,
+      "threshold": ">=0.85",
+      "detail": ""
+    },
+    {
+      "name": "lr_macro_f1_gate",
+      "passed": true,
+      "measured": 0.860751,
+      "threshold": ">=0.8",
+      "detail": ""
+    },
+    {
+      "name": "lr_weighted_f1_gate",
+      "passed": true,
+      "measured": 0.909327,
+      "threshold": ">=0.85",
+      "detail": ""
+    },
+    {
+      "name": "lr_low_tier_recall_gate",
+      "passed": true,
+      "measured": 0.956522,
+      "threshold": ">=0.7",
+      "detail": ""
+    },
+    {
+      "name": "lr_generalization_gap_gate",
+      "passed": true,
+      "measured": 0.037203,
+      "threshold": "<=0.08",
+      "detail": ""
+    }
+  ],
+  "scientific_limitation": "Logistic Regression is an AHP-derived preparedness-tier surrogate, not a cyclone hazard predictor. Its probabilities must not be described as calibrated without calibration evaluation."
+}

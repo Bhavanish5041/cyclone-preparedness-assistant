@@ -1,0 +1,358 @@
+{
+  "scenario_id": "missingness_data_quality_degradation",
+  "title": "Missingness & Data-Quality Degradation (SYNTHETIC)",
+  "category": "data_quality",
+  "is_synthetic": true,
+  "disclaimer": "SYNTHETIC EXPERIMENT DATA ONLY: All comparison batches in this report are reproducibly generated synthetic simulations used to validate distributional drift and data-quality monitoring. They do NOT represent actual observed village surveys, live cyclone impacts, physical hazard forecasts, or predictive performance degradation.",
+  "seed": 42,
+  "sample_counts": {
+    "reference": 1315,
+    "current": 500
+  },
+  "scenario_documentation": {
+    "description": "Simulates upstream ETL / census-join breakage introducing systematic NaN missingness across six features alongside noisy sensor/reporting jitter on two continuous indicators.",
+    "changed_features": [
+      "elevation_mean",
+      "avg_household_size",
+      "road_connectivity_score",
+      "drinking_water_score",
+      "n_gauges_20km",
+      "monitoring_coverage",
+      "dist_coast_km",
+      "cvi_physical"
+    ],
+    "change_mechanism": "Injects NaN values at 12%-20% rates into elevation_mean (18%), avg_household_size (15%), road_connectivity_score (12%), drinking_water_score (12%), n_gauges_20km (20%), and monitoring_coverage (20%), plus additive noise N(0, 0.45*std) on dist_coast_km and cvi_physical.",
+    "domain_rationale": "Tests strict FeatureSchemaValidator gating (zero-tolerance for nulls) and Evidently DataQualityPreset missing-value auditing before any downstream inference occurs.",
+    "expected_drift_signal": "Schema validation FAILS with null_counts > 0; Evidently flags elevated missingness.",
+    "generation_notes": {
+      "injected_null_counts": {
+        "elevation_mean": 89,
+        "avg_household_size": 81,
+        "road_connectivity_score": 66,
+        "drinking_water_score": 61,
+        "n_gauges_20km": 102,
+        "monitoring_coverage": 115
+      }
+    }
+  },
+  "schema_validation": {
+    "is_valid": false,
+    "total_records": 500,
+    "expected_feature_count": 26,
+    "received_feature_count": 26,
+    "missing_features": [],
+    "extra_features": [],
+    "order_matches_strictly": true,
+    "invalid_dtypes": {},
+    "null_counts": {
+      "elevation_mean": 89,
+      "avg_household_size": 81,
+      "road_connectivity_score": 66,
+      "drinking_water_score": 61,
+      "n_gauges_20km": 102,
+      "monitoring_coverage": 115
+    },
+    "infinite_counts": {},
+    "warnings": [],
+    "errors": [
+      "Feature 'elevation_mean' contains 89 missing (NaN/None) values",
+      "Feature 'avg_household_size' contains 81 missing (NaN/None) values",
+      "Feature 'road_connectivity_score' contains 66 missing (NaN/None) values",
+      "Feature 'drinking_water_score' contains 61 missing (NaN/None) values",
+      "Feature 'n_gauges_20km' contains 102 missing (NaN/None) values",
+      "Feature 'monitoring_coverage' contains 115 missing (NaN/None) values"
+    ]
+  },
+  "data_quality_issues": {
+    "schema_valid": false,
+    "order_matches_strictly": true,
+    "null_counts": {
+      "elevation_mean": 89,
+      "avg_household_size": 81,
+      "road_connectivity_score": 66,
+      "drinking_water_score": 61,
+      "n_gauges_20km": 102,
+      "monitoring_coverage": 115
+    },
+    "total_null_cells": 514,
+    "infinite_counts": {},
+    "invalid_dtypes": {},
+    "validation_errors": [
+      "Feature 'elevation_mean' contains 89 missing (NaN/None) values",
+      "Feature 'avg_household_size' contains 81 missing (NaN/None) values",
+      "Feature 'road_connectivity_score' contains 66 missing (NaN/None) values",
+      "Feature 'drinking_water_score' contains 61 missing (NaN/None) values",
+      "Feature 'n_gauges_20km' contains 102 missing (NaN/None) values",
+      "Feature 'monitoring_coverage' contains 115 missing (NaN/None) values"
+    ],
+    "evidently_summary": {
+      "number_of_rows": 500,
+      "number_of_columns": 26,
+      "number_of_missing_values": 514,
+      "number_of_empty_rows": 0,
+      "number_of_empty_columns": 0,
+      "number_of_constant_columns": 0
+    }
+  },
+  "drift_summary": {
+    "total_features_evaluated": 26,
+    "drifted_features_count": 2,
+    "drift_share": 0.0769,
+    "drift_threshold": 0.33,
+    "dataset_drift_detected": false,
+    "drifted_features": [
+      "dist_coast_km",
+      "cvi_physical"
+    ],
+    "max_psi": 1.452664,
+    "mean_psi": 0.077425
+  },
+  "feature_level_drift": [
+    {
+      "feature": "cvi_physical",
+      "ks_statistic": 0.2339,
+      "p_value": 7.010342052912249e-18,
+      "wasserstein_distance": 1.8369,
+      "psi": 1.452664,
+      "drift_detected": true
+    },
+    {
+      "feature": "dist_coast_km",
+      "ks_statistic": 0.1037,
+      "p_value": 0.0007528882900082147,
+      "wasserstein_distance": 2.7866,
+      "psi": 0.186102,
+      "drift_detected": true
+    },
+    {
+      "feature": "log1p_dist_nearest_shelter_km",
+      "ks_statistic": 0.0663,
+      "p_value": 0.07865410520351686,
+      "wasserstein_distance": 0.0941,
+      "psi": 0.032073,
+      "drift_detected": false
+    },
+    {
+      "feature": "coastal_risk_score",
+      "ks_statistic": 0.0658,
+      "p_value": 0.0824989404179569,
+      "wasserstein_distance": 0.0109,
+      "psi": 0.021369,
+      "drift_detected": false
+    },
+    {
+      "feature": "vulnerability_exposure",
+      "ks_statistic": 0.0654,
+      "p_value": 0.0857497285113595,
+      "wasserstein_distance": 0.0125,
+      "psi": 0.02727,
+      "drift_detected": false
+    },
+    {
+      "feature": "elevation_mean",
+      "ks_statistic": 0.0594,
+      "p_value": 0.20970706180006188,
+      "wasserstein_distance": 16.6571,
+      "psi": 0.048309,
+      "drift_detected": false
+    },
+    {
+      "feature": "vulnerable_pop_share",
+      "ks_statistic": 0.0517,
+      "p_value": 0.2766082254549,
+      "wasserstein_distance": 0.0108,
+      "psi": 0.022866,
+      "drift_detected": false
+    },
+    {
+      "feature": "log1p_pop_density_sqkm",
+      "ks_statistic": 0.0514,
+      "p_value": 0.282977135340033,
+      "wasserstein_distance": 0.1209,
+      "psi": 0.034548,
+      "drift_detected": false
+    },
+    {
+      "feature": "cvi_social",
+      "ks_statistic": 0.0499,
+      "p_value": 0.3151834704982951,
+      "wasserstein_distance": 0.3137,
+      "psi": 0.012534,
+      "drift_detected": false
+    },
+    {
+      "feature": "n_phc_chc_10km",
+      "ks_statistic": 0.0482,
+      "p_value": 0.35580731158061435,
+      "wasserstein_distance": 0.2115,
+      "psi": 0.022712,
+      "drift_detected": false
+    },
+    {
+      "feature": "n_hc_10km",
+      "ks_statistic": 0.0474,
+      "p_value": 0.3747228673305438,
+      "wasserstein_distance": 0.7024,
+      "psi": 0.025988,
+      "drift_detected": false
+    },
+    {
+      "feature": "sc_share",
+      "ks_statistic": 0.0448,
+      "p_value": 0.4458015608034612,
+      "wasserstein_distance": 0.0079,
+      "psi": 0.013522,
+      "drift_detected": false
+    },
+    {
+      "feature": "log1p_dist_nearest_hospital_km",
+      "ks_statistic": 0.0432,
+      "p_value": 0.4932808649798687,
+      "wasserstein_distance": 0.0473,
+      "psi": 0.015173,
+      "drift_detected": false
+    },
+    {
+      "feature": "log1p_population",
+      "ks_statistic": 0.0398,
+      "p_value": 0.5969560459641023,
+      "wasserstein_distance": 0.1335,
+      "psi": 0.026628,
+      "drift_detected": false
+    },
+    {
+      "feature": "monitoring_coverage",
+      "ks_statistic": 0.0386,
+      "p_value": 0.7485120022401696,
+      "wasserstein_distance": 0.0083,
+      "psi": 0.018822,
+      "drift_detected": false
+    },
+    {
+      "feature": "avg_household_size",
+      "ks_statistic": 0.0366,
+      "p_value": 0.7715245706947051,
+      "wasserstein_distance": 0.0742,
+      "psi": 0.017763,
+      "drift_detected": false
+    },
+    {
+      "feature": "st_share",
+      "ks_statistic": 0.0329,
+      "p_value": 0.811240902863973,
+      "wasserstein_distance": 0.0041,
+      "psi": 0.007349,
+      "drift_detected": false
+    },
+    {
+      "feature": "n_gauges_20km",
+      "ks_statistic": 0.025,
+      "p_value": 0.9882733332395807,
+      "wasserstein_distance": 0.5342,
+      "psi": 0.0133,
+      "drift_detected": false
+    },
+    {
+      "feature": "infra_composite",
+      "ks_statistic": 0.0207,
+      "p_value": 0.996637266110133,
+      "wasserstein_distance": 0.0109,
+      "psi": 0.010894,
+      "drift_detected": false
+    },
+    {
+      "feature": "evacuation_sufficiency",
+      "ks_statistic": 0.0176,
+      "p_value": 0.9997712910352431,
+      "wasserstein_distance": 0.1005,
+      "psi": 0.001424,
+      "drift_detected": false
+    },
+    {
+      "feature": "drinking_water_score",
+      "ks_statistic": 0.0158,
+      "p_value": 0.9999920286619285,
+      "wasserstein_distance": 0.0152,
+      "psi": 0.000215,
+      "drift_detected": false
+    },
+    {
+      "feature": "road_connectivity_score",
+      "ks_statistic": 0.0079,
+      "p_value": 1.0,
+      "wasserstein_distance": 0.0105,
+      "psi": 0.000955,
+      "drift_detected": false
+    },
+    {
+      "feature": "n_shelters_10km",
+      "ks_statistic": 0.0065,
+      "p_value": 1.0,
+      "wasserstein_distance": 0.0115,
+      "psi": 0.000286,
+      "drift_detected": false
+    },
+    {
+      "feature": "bus_connectivity",
+      "ks_statistic": 0.0055,
+      "p_value": 1.0,
+      "wasserstein_distance": 0.0055,
+      "psi": 0.0002,
+      "drift_detected": false
+    },
+    {
+      "feature": "has_major_district_road",
+      "ks_statistic": 0.0034,
+      "p_value": 1.0,
+      "wasserstein_distance": 0.0034,
+      "psi": 4.7e-05,
+      "drift_detected": false
+    },
+    {
+      "feature": "has_pucca_road",
+      "ks_statistic": 0.0019,
+      "p_value": 1.0,
+      "wasserstein_distance": 0.0019,
+      "psi": 2.8e-05,
+      "drift_detected": false
+    }
+  ],
+  "gradual_window_progression": null,
+  "evidently_reports": {
+    "data_quality": {
+      "report_type": "data_quality",
+      "status": "success",
+      "html_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/missingness_data_quality_degradation/evidently/missingness_data_quality_degradation_data_quality.html",
+      "json_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/missingness_data_quality_degradation/evidently/missingness_data_quality_degradation_data_quality.json",
+      "error_message": null,
+      "generated_at_utc": "2026-11-27T19:51:24.216672+00:00",
+      "target_description": "Input feature distributions, missing values, and column-level summary statistics",
+      "summary_metrics": {
+        "number_of_rows": 500,
+        "number_of_columns": 26,
+        "number_of_missing_values": 514,
+        "number_of_empty_rows": 0,
+        "number_of_empty_columns": 0,
+        "number_of_constant_columns": 0
+      }
+    },
+    "feature_drift": {
+      "report_type": "feature_drift",
+      "status": "success",
+      "html_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/missingness_data_quality_degradation/evidently/missingness_data_quality_degradation_feature_drift.html",
+      "json_path": "/home/bhavanish/cyclone-preparedness-assistant/reports/phase3_drift_simulation/scenarios/missingness_data_quality_degradation/evidently/missingness_data_quality_degradation_feature_drift.json",
+      "error_message": null,
+      "generated_at_utc": "2026-11-27T19:51:24.964062+00:00",
+      "target_description": "Distribution drift across 26 model features (offline training vs test comparison)",
+      "summary_metrics": {
+        "number_of_columns": 26,
+        "number_of_drifted_columns": 2,
+        "share_of_drifted_columns": 0.07692307692307693,
+        "dataset_drift": false
+      }
+    }
+  },
+  "active_alerts": [
+    "CRITICAL: Schema validation failed with 6 fatal errors."
+  ]
+}

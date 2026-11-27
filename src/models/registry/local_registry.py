@@ -88,7 +88,11 @@ class LocalModelRegistry:
 
         return versions[target_v]
 
-    def validate_artifacts(self, model_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    def validate_artifacts(
+        self,
+        model_id: Optional[str] = None,
+        version: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
         """Validate artifact presence and cryptographic SHA256 checksums."""
         target_models = [model_id] if model_id else list(self.data.get("models", {}).keys())
         results = []
@@ -97,8 +101,8 @@ class LocalModelRegistry:
             m_info = self.data["models"].get(m_id)
             if not m_info:
                 continue
-            active_v = m_info.get("active_version")
-            v_info = m_info.get("versions", {}).get(active_v, {})
+            target_v = version or m_info.get("active_version")
+            v_info = m_info.get("versions", {}).get(target_v, {})
 
             artifact_files = v_info.get("artifact_files", [])
             for af in artifact_files:
@@ -106,7 +110,7 @@ class LocalModelRegistry:
                 if "model_tag" in af:
                     results.append({
                         "model_identifier": m_id,
-                        "version": active_v,
+                        "version": target_v,
                         "artifact_type": "ollama_model",
                         "tag": af.get("model_tag"),
                         "digest": af.get("digest"),
@@ -117,12 +121,13 @@ class LocalModelRegistry:
 
                 rel_path = af.get("path")
                 expected_sha = af.get("sha256")
-                full_path = PROJECT_ROOT / rel_path
+                p = Path(rel_path)
+                full_path = p if p.is_absolute() else (PROJECT_ROOT / p)
 
                 if not full_path.exists():
                     results.append({
                         "model_identifier": m_id,
-                        "version": active_v,
+                        "version": target_v,
                         "artifact_path": rel_path,
                         "status": "MISSING",
                         "error": f"File does not exist at {full_path}",
@@ -133,7 +138,7 @@ class LocalModelRegistry:
                 if expected_sha and actual_sha != expected_sha:
                     results.append({
                         "model_identifier": m_id,
-                        "version": active_v,
+                        "version": target_v,
                         "artifact_path": rel_path,
                         "status": "CHECKSUM_MISMATCH",
                         "expected_sha256": expected_sha,
@@ -142,7 +147,7 @@ class LocalModelRegistry:
                 else:
                     results.append({
                         "model_identifier": m_id,
-                        "version": active_v,
+                        "version": target_v,
                         "artifact_path": rel_path,
                         "status": "VALID",
                         "sha256": actual_sha,
@@ -161,6 +166,12 @@ class LocalModelRegistry:
         evaluation_metrics: Dict[str, Any],
         author: str = "pipeline",
         note: str = "",
+        framework: Optional[str] = None,
+        provenance: Optional[Dict[str, Any]] = None,
+        evaluation_date_utc: Optional[str] = None,
+        methodology_note: Optional[str] = None,
+        reproducibility: Optional[Dict[str, Any]] = None,
+        quality_gate_status: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Register a new candidate model version without altering active production aliases.
 
@@ -176,24 +187,57 @@ class LocalModelRegistry:
         if version in versions and versions[version].get("status") == "production":
             raise ValueError(f"Cannot overwrite active production version '{version}' with candidate registration.")
 
-        candidate_entry = {
+        enriched_artifacts: List[Dict[str, Any]] = []
+        for af in artifact_files:
+            entry = dict(af)
+            rel_path = entry.get("path")
+            if rel_path:
+                p = Path(rel_path)
+                full_path = p if p.is_absolute() else (PROJECT_ROOT / p)
+                if full_path.exists():
+                    if "sha256" not in entry:
+                        entry["sha256"] = compute_file_sha256(full_path)
+                    if "size_bytes" not in entry:
+                        entry["size_bytes"] = full_path.stat().st_size
+                    if p.is_absolute():
+                        try:
+                            entry["path"] = str(full_path.relative_to(PROJECT_ROOT))
+                        except ValueError:
+                            pass
+            enriched_artifacts.append(entry)
+
+        now_utc = datetime.now(timezone.utc).isoformat()
+        candidate_entry: Dict[str, Any] = {
             "version": version,
             "status": "candidate",
-            "artifact_files": artifact_files,
+            "artifact_files": enriched_artifacts,
             "input_schema": input_schema,
             "output_schema": output_schema,
             "evaluation_metrics": evaluation_metrics,
-            "registered_at_utc": datetime.now(timezone.utc).isoformat(),
-            "history": [
-                {
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                    "action": "registered_candidate",
-                    "status": "candidate",
-                    "author": author,
-                    "note": note,
-                }
-            ],
+            "registered_at_utc": now_utc,
         }
+        if framework is not None:
+            candidate_entry["framework"] = framework
+        if provenance is not None:
+            candidate_entry["provenance"] = provenance
+        if evaluation_date_utc is not None:
+            candidate_entry["evaluation_date_utc"] = evaluation_date_utc
+        if methodology_note is not None:
+            candidate_entry["methodology_note"] = methodology_note
+        if reproducibility is not None:
+            candidate_entry["reproducibility"] = reproducibility
+        if quality_gate_status is not None:
+            candidate_entry["quality_gate_status"] = quality_gate_status
+
+        candidate_entry["history"] = [
+            {
+                "timestamp": now_utc,
+                "action": "registered_candidate",
+                "status": "candidate",
+                "author": author,
+                "note": note,
+            }
+        ]
         versions[version] = candidate_entry
         self.save()
         logger.info(

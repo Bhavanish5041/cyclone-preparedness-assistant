@@ -1,6 +1,7 @@
 """Model inference and local model registry endpoints."""
 
 import logging
+import time
 from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
@@ -18,6 +19,10 @@ from src.assistant.tools.community import resolve_community_row
 from src.features.inference_features import engineer_inference_features
 from src.models.load_registered_model import RegisteredModelContainer
 from src.models.registry.local_registry import LocalModelRegistry
+from src.monitoring.prometheus_metrics import (
+    record_inference_error,
+    record_inference_success,
+)
 
 logger = logging.getLogger("api_models")
 
@@ -50,6 +55,7 @@ def predict_model_tier(
     Enforces deterministic AHP precedence: AHP scores cannot be downgraded by surrogate ML inference.
     """
     if model is None:
+        record_inference_error("model_unavailable")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Surrogate ML model container is not loaded. Deterministic AHP assessments remain fully active.",
@@ -67,6 +73,7 @@ def predict_model_tier(
         try:
             X_aligned = engineer_inference_features(request.features)
         except ValueError as err:
+            record_inference_error("validation_error")
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Feature validation failed: {err}",
@@ -88,6 +95,7 @@ def predict_model_tier(
         try:
             row = resolve_community_row(service.ranked_df, request.area_id)
         except Exception as e:
+            record_inference_error("not_found")
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Community identifier '{request.area_id}' not found: {e}",
@@ -103,28 +111,33 @@ def predict_model_tier(
         try:
             X_aligned = engineer_inference_features(row.to_dict())
         except ValueError as err:
+            record_inference_error("validation_error")
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Feature engineering failed for record: {err}",
             )
 
     else:
+        record_inference_error("validation_error")
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Request must provide either 'area_id' (village name or Census PC11 ID) or a 'features' dictionary.",
         )
 
     # Execute inference
+    inf_start = time.perf_counter()
     try:
         preds = model.predict(X_aligned)
         predicted_tier = str(preds[0])
         prob_dict_raw = model.predict_proba(X_aligned)
     except Exception as exc:
-        logger.error(f"Inference execution failed: {exc}")
+        record_inference_error("runtime_error")
+        logger.error("Inference execution failed", extra={"error_type": type(exc).__name__})
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Inference execution failed: {exc}",
         )
+    inf_duration = time.perf_counter() - inf_start
 
     # Reconstruct formatted probabilities
     probs = {
@@ -158,9 +171,25 @@ def predict_model_tier(
             + OPERATIONAL_PRECEDENCE_NOTE
         )
 
+    model_version = getattr(model, "artifact_version", "v1.0.0")
+    agreement_status = None
+    if ahp_agreement is True:
+        agreement_status = "FULL_AGREEMENT"
+    elif ahp_agreement is False:
+        agreement_status = "BORDERLINE_DISAGREEMENT"
+
+    record_inference_success(
+        duration_seconds=inf_duration,
+        predicted_tier=predicted_tier,
+        is_boundary=is_boundary,
+        model_version=model_version,
+        ahp_tier=ahp_tier,
+        agreement_status=agreement_status,
+    )
+
     return ModelPredictionResponse(
         model_name="village-preparedness-classifier",
-        model_version=getattr(model, "artifact_version", "v1.0.0"),
+        model_version=model_version,
         area_id=area_id,
         village_name=village_name,
         district_name=district_name,

@@ -4,6 +4,17 @@ Provides schema validation, empirical performance evaluation, statistical drift 
 and Evidently AI integration hooks for the Cyclone Preparedness Assistant.
 """
 
+# Evidently AI 0.7.23 references pandas.core.dtypes.common.infer_dtype_from_object,
+# which was relocated in pandas 3.x. Provide compatibility alias before importing model_quality.
+try:
+    import pandas.core.dtypes.common as _pd_common
+    import pandas._libs.lib as _pd_lib
+
+    if not hasattr(_pd_common, "infer_dtype_from_object"):
+        _pd_common.infer_dtype_from_object = _pd_lib.infer_dtype
+except Exception:
+    pass
+
 from src.monitoring.model_quality import (
     AHP_TARGET_MEANING,
     CATEGORICAL_FEATURES,
@@ -48,6 +59,18 @@ from src.monitoring.prometheus_metrics import (
     record_inference_success,
     set_model_status,
 )
+from src.monitoring.synthetic_drift import (
+    DEFAULT_PHASE3_DRIFT_DIR,
+    DEFAULT_SCENARIO_ORDER,
+    SCENARIO_SPECS,
+    SYNTHETIC_EXPERIMENT_DISCLAIMER,
+    DriftScenarioSpec,
+    SimulatedBatch,
+    SyntheticDriftGenerator,
+    load_reference_dataset,
+    render_markdown_report,
+    run_drift_simulation,
+)
 
 __all__ = [
     "AHP_TARGET_MEANING",
@@ -89,4 +112,14 @@ __all__ = [
     "record_inference_error",
     "record_inference_success",
     "set_model_status",
+    "DEFAULT_PHASE3_DRIFT_DIR",
+    "DEFAULT_SCENARIO_ORDER",
+    "SCENARIO_SPECS",
+    "SYNTHETIC_EXPERIMENT_DISCLAIMER",
+    "DriftScenarioSpec",
+    "SimulatedBatch",
+    "SyntheticDriftGenerator",
+    "load_reference_dataset",
+    "render_markdown_report",
+    "run_drift_simulation",
 ]

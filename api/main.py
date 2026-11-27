@@ -31,7 +31,7 @@ from api.dependencies import (
     get_service,
     get_service_singleton,
 )
-from api.middleware.request_id import RequestIDMiddleware
+from api.middleware.request_id import RequestIDMiddleware, configure_structured_logging
 from api.routers import (
     analytics_router,
     assistant_router,
@@ -54,11 +54,7 @@ from src.monitoring.prometheus_metrics import (
     set_model_status,
 )
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
-)
+configure_structured_logging(level=logging.INFO)
 logger = logging.getLogger("cyclone_api")
 
 
@@ -184,7 +180,10 @@ async def prometheus_metrics_middleware(request: Request, call_next):
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Centralized exception handler to ensure consistent JSON error responses."""
-    logger.exception(f"Unhandled error processing {request.method} {request.url.path}: {exc}")
+    logger.error(
+        f"Unhandled error processing {request.method} {request.url.path}",
+        extra={"status_code": status.HTTP_500_INTERNAL_SERVER_ERROR, "error_type": type(exc).__name__},
+    )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={

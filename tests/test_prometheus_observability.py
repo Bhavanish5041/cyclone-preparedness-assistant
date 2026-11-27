@@ -14,10 +14,12 @@ Verifies:
 
 from pathlib import Path
 import time
+from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 import pytest
 import yaml
 
+from api.dependencies import get_model
 from api.main import app
 from src.monitoring.prometheus_metrics import (
     ALLOWED_AGREEMENT_STATUSES,
@@ -27,6 +29,7 @@ from src.monitoring.prometheus_metrics import (
     HTTP_REQUESTS_TOTAL,
     MODEL_AHP_DISAGREEMENTS_TOTAL,
     MODEL_BOUNDARY_CASES_TOTAL,
+    MODEL_INFERENCE_DURATION_SECONDS,
     MODEL_INFERENCE_ERRORS_TOTAL,
     MODEL_INFERENCE_REQUESTS_TOTAL,
     MODEL_INFO,
@@ -258,3 +261,78 @@ def test_docker_compose_prometheus_service_definition():
     # Verify persistent volume
     volumes = compose_data.get("volumes", {})
     assert "prometheus_data" in volumes
+
+
+def test_primary_models_predict_records_success_metrics(client: TestClient):
+    """Verify primary /api/models/predict endpoint records success, duration, tier, and AHP agreement metrics."""
+    before_success = MODEL_INFERENCE_REQUESTS_TOTAL.labels(status="success")._value.get()
+    before_high = MODEL_PREDICTIONS_TIER_TOTAL.labels(tier="High")._value.get()
+    before_agree = MODEL_AHP_DISAGREEMENTS_TOTAL.labels(
+        agreement_status="FULL_AGREEMENT",
+        ahp_tier="High",
+        predicted_tier="High",
+    )._value.get()
+
+    resp = client.post("/api/models/predict", json={"area_id": "Tallur"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["predicted_tier"] == "High"
+    assert data["deterministic_ahp_tier"] == "High"
+
+    assert MODEL_INFERENCE_REQUESTS_TOTAL.labels(status="success")._value.get() == before_success + 1
+    assert MODEL_PREDICTIONS_TIER_TOTAL.labels(tier="High")._value.get() == before_high + 1
+    assert (
+        MODEL_AHP_DISAGREEMENTS_TOTAL.labels(
+            agreement_status="FULL_AGREEMENT",
+            ahp_tier="High",
+            predicted_tier="High",
+        )._value.get()
+        == before_agree + 1
+    )
+
+    metrics_text = client.get("/metrics").text
+    assert 'cyclone_http_requests_total{endpoint="/models/predict",method="POST",status_code="200"}' in metrics_text
+    assert 'cyclone_model_inference_duration_seconds_count{model_version="' in metrics_text
+    assert "Tallur" not in metrics_text
+
+
+def test_primary_models_predict_records_error_metrics(client: TestClient):
+    """Verify primary /api/models/predict endpoint classifies and records all error metric types."""
+    before_err_total = MODEL_INFERENCE_REQUESTS_TOTAL.labels(status="error")._value.get()
+    before_404 = MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="not_found")._value.get()
+    before_422 = MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="validation_error")._value.get()
+    before_503 = MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="model_unavailable")._value.get()
+    before_500 = MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="runtime_error")._value.get()
+
+    # 1. Not found (404)
+    r_404 = client.post("/api/models/predict", json={"area_id": "NonExistentVillage999999"})
+    assert r_404.status_code == 404
+
+    # 2. Validation error (422) - missing inputs & incomplete feature dict
+    r_422_empty = client.post("/api/models/predict", json={})
+    assert r_422_empty.status_code == 422
+    r_422_feats = client.post("/api/models/predict", json={"features": {"dist_coast_km": 1.0}})
+    assert r_422_feats.status_code == 422
+
+    # 3. Model unavailable (503) and runtime failure (500)
+    try:
+        app.dependency_overrides[get_model] = lambda: None
+        r_503 = client.post("/api/models/predict", json={"area_id": "Tallur"})
+        assert r_503.status_code == 503
+
+        failing_model = MagicMock()
+        failing_model.predict.side_effect = RuntimeError("simulated inference crash")
+        app.dependency_overrides[get_model] = lambda: failing_model
+        r_500 = client.post("/api/models/predict", json={"area_id": "Tallur"})
+        assert r_500.status_code == 500
+    finally:
+        app.dependency_overrides.pop(get_model, None)
+
+    assert MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="not_found")._value.get() == before_404 + 1
+    assert MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="validation_error")._value.get() == before_422 + 2
+    assert MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="model_unavailable")._value.get() == before_503 + 1
+    assert MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type="runtime_error")._value.get() == before_500 + 1
+    assert MODEL_INFERENCE_REQUESTS_TOTAL.labels(status="error")._value.get() == before_err_total + 5
+
+    metrics_text = client.get("/metrics").text
+    assert "NonExistentVillage999999" not in metrics_text

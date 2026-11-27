@@ -1,0 +1,905 @@
+{
+  "phase": "Phase 3 Sprint 4",
+  "timestamp_utc": "2026-11-27T20:11:43.994953+00:00",
+  "policy_config": {
+    "accuracy_min": 0.85,
+    "macro_f1_min": 0.8,
+    "weighted_f1_min": 0.85,
+    "low_tier_recall_min": 0.7,
+    "drift_share_threshold": 0.33,
+    "psi_alert_threshold": 0.25,
+    "boundary_case_ratio_alert": 0.15,
+    "max_rejection_rate": 0.0,
+    "require_human_approval": true,
+    "allow_auto_promote": false
+  },
+  "signals_evaluated": 11,
+  "retrain_recommended_count": 1,
+  "decisions": [
+    {
+      "decision_id": "retrain_dec_c581b3a205d4",
+      "timestamp_utc": "2026-11-27T20:11:43.994723+00:00",
+      "signal_id": "sprint2::baseline_no_drift",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 2 Synthetic Drift Report (drift_simulation_summary.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "NO_ACTION_HEALTHY",
+      "trigger_types": [
+        "none"
+      ],
+      "reasons": [
+        "All data-quality, drift, and performance signals are within policy bounds."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 500,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": null
+        },
+        "data_drift": {
+          "drift_share": 0.0,
+          "drifted_features_count": 0,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": false,
+          "max_psi": 0.036222,
+          "drifted_features": []
+        },
+        "prediction_drift": null,
+        "performance": {
+          "evaluated": false,
+          "sample_size": 0,
+          "accuracy": null,
+          "macro_f1": null,
+          "weighted_f1": null,
+          "low_tier_recall": null,
+          "log_loss_value": null,
+          "label_validity": "unlabelled"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "baseline",
+          "title": "Baseline Production Traffic (SYNTHETIC \u2014 No Significant Drift)"
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_0e3145e8b91f",
+      "timestamp_utc": "2026-11-27T20:11:43.994765+00:00",
+      "signal_id": "sprint2::sudden_covariate_drift",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 2 Synthetic Drift Report (drift_simulation_summary.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "INVESTIGATE_DRIFT_AND_MONITOR",
+      "trigger_types": [
+        "data_drift"
+      ],
+      "reasons": [
+        "Covariate drift detected: 12/26 features (46.2%, max_psi=13.0439).",
+        "Drift observed without verified performance degradation; drift alone is not proof of degradation."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 500,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": null
+        },
+        "data_drift": {
+          "drift_share": 0.4615,
+          "drifted_features_count": 12,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": true,
+          "max_psi": 13.043876,
+          "drifted_features": [
+            "dist_coast_km",
+            "elevation_mean",
+            "sc_share",
+            "vulnerable_pop_share",
+            "cvi_physical",
+            "cvi_social",
+            "log1p_population",
+            "log1p_pop_density_sqkm",
+            "log1p_dist_nearest_shelter_km",
+            "log1p_dist_nearest_hospital_km",
+            "coastal_risk_score",
+            "vulnerability_exposure"
+          ]
+        },
+        "prediction_drift": null,
+        "performance": {
+          "evaluated": false,
+          "sample_size": 0,
+          "accuracy": null,
+          "macro_f1": null,
+          "weighted_f1": null,
+          "low_tier_recall": null,
+          "log_loss_value": null,
+          "label_validity": "unlabelled"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "covariate_drift",
+          "title": "Sudden Covariate Drift \u2014 High-Exposure Coastal & Demographic Shift (SYNTHETIC)"
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_32de504025a7",
+      "timestamp_utc": "2026-11-27T20:11:43.994790+00:00",
+      "signal_id": "sprint2::gradual_covariate_drift",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 2 Synthetic Drift Report (drift_simulation_summary.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "INVESTIGATE_DRIFT_AND_MONITOR",
+      "trigger_types": [
+        "data_drift"
+      ],
+      "reasons": [
+        "Covariate drift detected: 11/26 features (42.3%, max_psi=1.6317).",
+        "Drift observed without verified performance degradation; drift alone is not proof of degradation."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 500,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": null
+        },
+        "data_drift": {
+          "drift_share": 0.4231,
+          "drifted_features_count": 11,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": true,
+          "max_psi": 1.631673,
+          "drifted_features": [
+            "road_connectivity_score",
+            "drinking_water_score",
+            "n_hc_10km",
+            "n_phc_chc_10km",
+            "n_gauges_20km",
+            "n_shelters_10km",
+            "bus_connectivity",
+            "log1p_dist_nearest_shelter_km",
+            "log1p_dist_nearest_hospital_km",
+            "infra_composite",
+            "monitoring_coverage"
+          ]
+        },
+        "prediction_drift": null,
+        "performance": {
+          "evaluated": false,
+          "sample_size": 0,
+          "accuracy": null,
+          "macro_f1": null,
+          "weighted_f1": null,
+          "low_tier_recall": null,
+          "log_loss_value": null,
+          "label_validity": "unlabelled"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "gradual_drift",
+          "title": "Gradual Covariate Drift \u2014 Progressive Infrastructure & Accessibility Shift (SYNTHETIC)"
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_bf48906688d6",
+      "timestamp_utc": "2026-11-27T20:11:43.994812+00:00",
+      "signal_id": "sprint2::missingness_data_quality_degradation",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 2 Synthetic Drift Report (drift_simulation_summary.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "DATA_REMEDIATION_AND_PIPELINE_FIX",
+      "trigger_types": [
+        "data_quality_failure",
+        "data_drift"
+      ],
+      "reasons": [
+        "Data-quality failure detected (schema_valid=False, rejected=500/500, null_cells=514, inf_cells=0). Remediate upstream data pipeline before any retraining.",
+        "Covariate drift detected: 2/26 features (7.7%, max_psi=1.4527).",
+        "Retraining suppressed: corrupted/missing inputs must be fixed via pipeline remediation, not model fitting."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": false,
+          "total_samples": 500,
+          "rejected_samples": 500,
+          "rejection_rate": 1.0,
+          "null_cell_count": 514,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": null
+        },
+        "data_drift": {
+          "drift_share": 0.0769,
+          "drifted_features_count": 2,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": false,
+          "max_psi": 1.452664,
+          "drifted_features": [
+            "dist_coast_km",
+            "cvi_physical"
+          ]
+        },
+        "prediction_drift": null,
+        "performance": {
+          "evaluated": false,
+          "sample_size": 0,
+          "accuracy": null,
+          "macro_f1": null,
+          "weighted_f1": null,
+          "low_tier_recall": null,
+          "log_loss_value": null,
+          "label_validity": "unlabelled"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "data_quality",
+          "title": "Missingness & Data-Quality Degradation (SYNTHETIC)"
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_2cdeb07cfe2e",
+      "timestamp_utc": "2026-11-27T20:11:43.994829+00:00",
+      "signal_id": "sprint2::synthetic_cyclone_impact_shift",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 2 Synthetic Drift Report (drift_simulation_summary.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "INVESTIGATE_DRIFT_AND_MONITOR",
+      "trigger_types": [
+        "data_drift"
+      ],
+      "reasons": [
+        "Covariate drift detected: 14/26 features (53.8%, max_psi=12.7054).",
+        "Drift observed without verified performance degradation; drift alone is not proof of degradation."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 500,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": null
+        },
+        "data_drift": {
+          "drift_share": 0.5385,
+          "drifted_features_count": 14,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": true,
+          "max_psi": 12.705363,
+          "drifted_features": [
+            "road_connectivity_score",
+            "drinking_water_score",
+            "n_gauges_20km",
+            "n_shelters_10km",
+            "cvi_physical",
+            "has_pucca_road",
+            "has_major_district_road",
+            "bus_connectivity",
+            "log1p_dist_nearest_shelter_km",
+            "log1p_dist_nearest_hospital_km",
+            "evacuation_sufficiency",
+            "vulnerability_exposure",
+            "infra_composite",
+            "monitoring_coverage"
+          ]
+        },
+        "prediction_drift": null,
+        "performance": {
+          "evaluated": false,
+          "sample_size": 0,
+          "accuracy": null,
+          "macro_f1": null,
+          "weighted_f1": null,
+          "low_tier_recall": null,
+          "log_loss_value": null,
+          "label_validity": "unlabelled"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "synthetic_stress_shift",
+          "title": "Cyclone-Impact-Inspired Distribution Shift (SYNTHETIC \u2014 NOT REAL CYCLONE DATA)"
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_d0868e7864fe",
+      "timestamp_utc": "2026-11-27T20:11:43.994850+00:00",
+      "signal_id": "sprint3::baseline_holdout_test",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 3 Degradation Report (degradation_experiment_results.json)",
+      "is_synthetic_evidence": false,
+      "should_retrain": false,
+      "recommended_action": "NO_ACTION_HEALTHY",
+      "trigger_types": [
+        "none"
+      ],
+      "reasons": [
+        "All data-quality, drift, and performance signals are within policy bounds."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 282,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": 0.943262
+        },
+        "data_drift": {
+          "drift_share": 0.0,
+          "drifted_features_count": 0,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": false,
+          "max_psi": 0.0,
+          "drifted_features": []
+        },
+        "prediction_drift": {
+          "prediction_drift_detected": false,
+          "max_psi": 0.0,
+          "boundary_case_ratio": 0.024822695035460994,
+          "ahp_disagreement_rate": 0.056738
+        },
+        "performance": {
+          "evaluated": true,
+          "sample_size": 282,
+          "accuracy": 0.9432624113475178,
+          "macro_f1": 0.9060227871307046,
+          "weighted_f1": 0.9422469456827796,
+          "low_tier_recall": 0.73913,
+          "log_loss_value": 0.1497937928483115,
+          "label_validity": "valid_ahp_labels"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "baseline",
+          "is_synthetic_perturbation": false
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_d155f42559e8",
+      "timestamp_utc": "2026-11-27T20:11:43.994869+00:00",
+      "signal_id": "sprint3::covariate_shift_hinterland_weighted",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 3 Degradation Report (degradation_experiment_results.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "INVESTIGATE_DRIFT_AND_MONITOR",
+      "trigger_types": [
+        "data_drift"
+      ],
+      "reasons": [
+        "Covariate drift detected: 16/26 features (61.5%, max_psi=0.0000).",
+        "Drift observed without verified performance degradation; drift alone is not proof of degradation."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 282,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": 0.93617
+        },
+        "data_drift": {
+          "drift_share": 0.6154,
+          "drifted_features_count": 16,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": true,
+          "max_psi": 0.0,
+          "drifted_features": []
+        },
+        "prediction_drift": {
+          "prediction_drift_detected": false,
+          "max_psi": 0.0,
+          "boundary_case_ratio": 0.024822695035460994,
+          "ahp_disagreement_rate": 0.06383
+        },
+        "performance": {
+          "evaluated": true,
+          "sample_size": 282,
+          "accuracy": 0.9361702127659575,
+          "macro_f1": 0.9069407076685913,
+          "weighted_f1": 0.9358596551050865,
+          "low_tier_recall": 0.821429,
+          "log_loss_value": 0.14842794159199027,
+          "label_validity": "valid_ahp_labels"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "covariate_shift_valid_labels",
+          "is_synthetic_perturbation": false
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_fbde8b85141a",
+      "timestamp_utc": "2026-11-27T20:11:43.994890+00:00",
+      "signal_id": "sprint3::covariate_shift_coastal_weighted",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 3 Degradation Report (degradation_experiment_results.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": true,
+      "recommended_action": "RETRAIN_CANDIDATE_WITH_HUMAN_REVIEW",
+      "trigger_types": [
+        "data_drift",
+        "performance_degradation"
+      ],
+      "reasons": [
+        "Covariate drift detected: 19/26 features (73.1%, max_psi=0.0000).",
+        "Performance gate breach (valid_ahp_labels): low_tier_recall=0.6154 < 0.7.",
+        "Valid-label performance threshold breached; Challenger retraining recommended for human-reviewed gate evaluation."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 282,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": 0.932624
+        },
+        "data_drift": {
+          "drift_share": 0.7308,
+          "drifted_features_count": 19,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": true,
+          "max_psi": 0.0,
+          "drifted_features": []
+        },
+        "prediction_drift": {
+          "prediction_drift_detected": false,
+          "max_psi": 0.0,
+          "boundary_case_ratio": 0.031914893617021274,
+          "ahp_disagreement_rate": 0.067376
+        },
+        "performance": {
+          "evaluated": true,
+          "sample_size": 282,
+          "accuracy": 0.9326241134751773,
+          "macro_f1": 0.8759339055774328,
+          "weighted_f1": 0.9318803462669975,
+          "low_tier_recall": 0.615385,
+          "log_loss_value": 0.1993655409374769,
+          "label_validity": "valid_ahp_labels"
+        },
+        "breached_performance_gates": [
+          "low_tier_recall=0.6154 < 0.7"
+        ],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "covariate_shift_valid_labels",
+          "is_synthetic_perturbation": false
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_e686d75d89d4",
+      "timestamp_utc": "2026-11-27T20:11:43.994906+00:00",
+      "signal_id": "sprint3::feature_perturbation_moderate",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 3 Degradation Report (degradation_experiment_results.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "NO_ACTION_HEALTHY",
+      "trigger_types": [
+        "none"
+      ],
+      "reasons": [
+        "All data-quality, drift, and performance signals are within policy bounds."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 282,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": 0.890071
+        },
+        "data_drift": {
+          "drift_share": 0.3077,
+          "drifted_features_count": 8,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": false,
+          "max_psi": 0.0,
+          "drifted_features": []
+        },
+        "prediction_drift": {
+          "prediction_drift_detected": false,
+          "max_psi": 0.0,
+          "boundary_case_ratio": 0.06028368794326241,
+          "ahp_disagreement_rate": 0.109929
+        },
+        "performance": {
+          "evaluated": true,
+          "sample_size": 282,
+          "accuracy": 0.8900709219858156,
+          "macro_f1": 0.8515935517070835,
+          "weighted_f1": 0.8913015221559794,
+          "low_tier_recall": 0.869565,
+          "log_loss_value": 0.250069907072063,
+          "label_validity": "synthetic_fixed_labels"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "feature_perturbation_robustness",
+          "is_synthetic_perturbation": true
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_9c3604fad3ea",
+      "timestamp_utc": "2026-11-27T20:11:43.994926+00:00",
+      "signal_id": "sprint3::feature_perturbation_severe",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 3 Degradation Report (degradation_experiment_results.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "STRESS_TEST_SENSITIVITY_ALERT_ONLY",
+      "trigger_types": [
+        "data_drift",
+        "performance_degradation"
+      ],
+      "reasons": [
+        "Covariate drift detected: 13/26 features (50.0%, max_psi=0.0000).",
+        "Performance gate breach (synthetic_fixed_labels): accuracy=0.3972 < 0.85; macro_f1=0.3178 < 0.8; weighted_f1=0.3601 < 0.85.",
+        "Metric drop occurred under synthetic fixed-label perturbation (not real label shift); logging robustness alert without triggering retraining."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": true,
+          "total_samples": 282,
+          "rejected_samples": 0,
+          "rejection_rate": 0.0,
+          "null_cell_count": 0,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": 0.397163
+        },
+        "data_drift": {
+          "drift_share": 0.5,
+          "drifted_features_count": 13,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": true,
+          "max_psi": 0.0,
+          "drifted_features": []
+        },
+        "prediction_drift": {
+          "prediction_drift_detected": false,
+          "max_psi": 0.0,
+          "boundary_case_ratio": 0.04609929078014184,
+          "ahp_disagreement_rate": 0.602837
+        },
+        "performance": {
+          "evaluated": true,
+          "sample_size": 282,
+          "accuracy": 0.3971631205673759,
+          "macro_f1": 0.31781653872700627,
+          "weighted_f1": 0.3601064542141451,
+          "low_tier_recall": 1.0,
+          "log_loss_value": 3.1438579027351055,
+          "label_validity": "synthetic_fixed_labels"
+        },
+        "breached_performance_gates": [
+          "accuracy=0.3972 < 0.85",
+          "macro_f1=0.3178 < 0.8",
+          "weighted_f1=0.3601 < 0.85"
+        ],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "feature_perturbation_robustness",
+          "is_synthetic_perturbation": true
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    },
+    {
+      "decision_id": "retrain_dec_0d0192542dfe",
+      "timestamp_utc": "2026-11-27T20:11:43.994944+00:00",
+      "signal_id": "sprint3::missingness_data_quality_degradation",
+      "model_identifier": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "signal_provenance": "Phase 3 Sprint 3 Degradation Report (degradation_experiment_results.json)",
+      "is_synthetic_evidence": true,
+      "should_retrain": false,
+      "recommended_action": "DATA_REMEDIATION_AND_PIPELINE_FIX",
+      "trigger_types": [
+        "data_quality_failure"
+      ],
+      "reasons": [
+        "Data-quality failure detected (schema_valid=False, rejected=107/282, null_cells=139, inf_cells=0). Remediate upstream data pipeline before any retraining.",
+        "Retraining suppressed: corrupted/missing inputs must be fixed via pipeline remediation, not model fitting."
+      ],
+      "evidence": {
+        "data_quality": {
+          "schema_valid": false,
+          "total_samples": 282,
+          "rejected_samples": 107,
+          "rejection_rate": 0.3794,
+          "null_cell_count": 139,
+          "infinite_cell_count": 0,
+          "effective_coverage_accuracy": 0.592199
+        },
+        "data_drift": {
+          "drift_share": 0.0,
+          "drifted_features_count": 0,
+          "total_features_evaluated": 26,
+          "dataset_drift_detected": false,
+          "max_psi": 0.0,
+          "drifted_features": []
+        },
+        "prediction_drift": {
+          "prediction_drift_detected": false,
+          "max_psi": 0.0,
+          "boundary_case_ratio": 0.02857142857142857,
+          "ahp_disagreement_rate": 0.045714
+        },
+        "performance": {
+          "evaluated": true,
+          "sample_size": 175,
+          "accuracy": 0.9542857142857143,
+          "macro_f1": 0.940177286435846,
+          "weighted_f1": 0.9541090826232317,
+          "low_tier_recall": 0.875,
+          "log_loss_value": 0.12058864830198701,
+          "label_validity": "valid_ahp_labels"
+        },
+        "breached_performance_gates": [],
+        "policy_thresholds": {
+          "accuracy_min": 0.85,
+          "macro_f1_min": 0.8,
+          "weighted_f1_min": 0.85,
+          "low_tier_recall_min": 0.7,
+          "drift_share_threshold": 0.33,
+          "psi_alert_threshold": 0.25,
+          "boundary_case_ratio_alert": 0.15,
+          "max_rejection_rate": 0.0,
+          "require_human_approval": true,
+          "allow_auto_promote": false
+        },
+        "notes": {
+          "scenario_category": "data_quality_degradation",
+          "is_synthetic_perturbation": true
+        }
+      },
+      "auto_promote_permitted": false,
+      "human_approval_required": true,
+      "safety_invariants": [
+        "AHP deterministic assessments retain absolute operational precedence.",
+        "ML surrogate must never downgrade authoritative AHP Low tiers.",
+        "Distributional drift alone does not trigger automatic model replacement.",
+        "Retraining requires explicit human review and quality-gate passage prior to promotion."
+      ]
+    }
+  ]
+}

@@ -61,10 +61,10 @@ class ExplainPreparednessAssessmentTool(BaseTool):
 
     name = "explain_preparedness_assessment"
     description = (
-        "Retrieve the authoritative multi-criteria preparedness evaluation for a specific community: deterministic "
-        "AHP index (0-100), 5 domain sub-scores (medical, shelters, infrastructure, early warning, socioeconomic), "
-        "priority band (Band 1 Critical to Band 4 Adequate), within-band and overall priority ranks, surrogate "
-        "Logistic Regression concordance and boundary margin, and plain-English factor synthesis."
+        "Retrieve the authoritative multi-criteria AHP preparedness evaluation for ONE specific community: "
+        "deterministic AHP composite score (0-100), 5 domain sub-scores (medical, shelters, infrastructure, early "
+        "warning, socioeconomic), priority band (Band 1 Critical to Band 4 Adequate), within-band and overall ranks, "
+        "surrogate Logistic Regression concordance, and priority explanation."
     )
     input_schema = ExplainPreparednessAssessmentInput
 
@@ -142,10 +142,10 @@ class GetInterventionRecommendationsTool(BaseTool):
 
     name = "get_intervention_recommendations"
     description = (
-        "Retrieve verified, evidence-grounded operational advisories and field inspection checklists for an "
-        "administrative unit. Generated deterministically based on empirical thresholds (shelter score < 20, "
-        "hospital distance > 20 km, coastal proximity < 5 km, unpaved road access) distinguishing archetype-specific "
-        "rules for Dakshina Kannada/Udupi and the independent 3-sector fallback for Uttara Kannada."
+        "Recommend prioritized operational policy interventions, mitigation actions, and DDMA field inspection checklists "
+        "for ONE specific community, derived deterministically from empirical thresholds (shelter score < 20, hospital "
+        "distance > 20 km, coastal proximity < 5 km, unpaved road access). Use for action/recommendation requests rather "
+        "than raw infrastructure distribution inspection or multi-village ranking."
     )
     input_schema = GetInterventionRecommendationsInput
 

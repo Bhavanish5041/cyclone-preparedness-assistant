@@ -12,8 +12,14 @@ import asyncio
 import json
 import logging
 import os
+import time
 from typing import Any, Dict, List, Optional
 import httpx
+
+from src.monitoring.slm_telemetry import (
+    get_current_slm_stage,
+    record_slm_inference,
+)
 
 
 def _get_config_var(name: str, default: str = "") -> str:
@@ -111,6 +117,8 @@ class OllamaClient:
         self._owns_http_client = http_client is None
         self._loop = None
         self._semaphore = asyncio.Semaphore(1)
+        self._slm_metric_seq = 0
+        self._last_inference_meta: Optional[Dict[str, Any]] = None
 
     @property
     def provider_name(self) -> str:
@@ -156,6 +164,45 @@ class OllamaClient:
         except Exception:
             return False
 
+    @property
+    def last_inference_meta(self) -> Optional[Dict[str, Any]]:
+        """Metadata from the most recent Ollama generate/chat invocation."""
+        return self._last_inference_meta
+
+    def _record_client_call(
+        self,
+        stage: str,
+        status: str,
+        duration_seconds: float,
+        data: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        eval_count = None
+        eval_duration_ns = None
+        if isinstance(data, dict):
+            raw_ec = data.get("eval_count")
+            raw_ed = data.get("eval_duration")
+            if isinstance(raw_ec, int) and raw_ec > 0:
+                eval_count = raw_ec
+            if isinstance(raw_ed, int) and raw_ed > 0:
+                eval_duration_ns = raw_ed
+
+        self._slm_metric_seq += 1
+        self._last_inference_meta = {
+            "stage": stage,
+            "status": status,
+            "latency_ms": round(duration_seconds * 1000.0, 2),
+            "eval_count": eval_count,
+            "eval_duration_ns": eval_duration_ns,
+        }
+        record_slm_inference(
+            stage=stage,
+            status=status,
+            duration_seconds=duration_seconds,
+            model_name=self._model,
+            eval_count=eval_count,
+            eval_duration_ns=eval_duration_ns,
+        )
+
     async def chat(
         self,
         messages: List[Dict[str, str]],
@@ -163,6 +210,9 @@ class OllamaClient:
     ) -> str:
         """Send chat messages to Ollama /api/chat with bounded CPU concurrency."""
         async with self._semaphore:
+            stage = get_current_slm_stage()
+            if stage == "generate":
+                stage = "chat"
             client = self._get_http_client()
             payload = {
                 "model": self._model,
@@ -172,6 +222,7 @@ class OllamaClient:
                     "temperature": temperature,
                 },
             }
+            t0 = time.perf_counter()
             try:
                 resp = await client.post(
                     f"{self._base_url}/api/chat",
@@ -179,21 +230,27 @@ class OllamaClient:
                     headers={"Content-Type": "application/json"},
                 )
             except httpx.TimeoutException as exc:
+                self._record_client_call(stage, "timeout", time.perf_counter() - t0)
                 raise OllamaTimeoutError(f"Ollama request timed out after {self._timeout}s: {exc}") from exc
             except httpx.ConnectError as exc:
+                self._record_client_call(stage, "unavailable", time.perf_counter() - t0)
                 raise OllamaConnectionError(f"Failed to connect to Ollama at {self._base_url}: {exc}") from exc
             except Exception as exc:
+                self._record_client_call(stage, "error", time.perf_counter() - t0)
                 raise OllamaClientError(f"Ollama HTTP communication failed: {exc}") from exc
 
             if resp.status_code != 200:
+                self._record_client_call(stage, "response_error", time.perf_counter() - t0)
                 raise OllamaResponseError(f"Ollama returned HTTP {resp.status_code}: {resp.text}")
 
             try:
                 data = resp.json()
                 msg = data.get("message", {})
                 content = msg.get("content", "")
+                self._record_client_call(stage, "success", time.perf_counter() - t0, data=data)
                 return str(content).strip()
             except Exception as exc:
+                self._record_client_call(stage, "response_error", time.perf_counter() - t0)
                 raise OllamaResponseError(f"Failed to parse Ollama response JSON: {exc}") from exc
 
     async def generate(
@@ -206,6 +263,7 @@ class OllamaClient:
     ) -> str:
         """Send prompt to Ollama /api/generate with bounded CPU concurrency."""
         async with self._semaphore:
+            stage = get_current_slm_stage()
             client = self._get_http_client()
             payload: Dict[str, Any] = {
                 "model": self._model,
@@ -220,6 +278,7 @@ class OllamaClient:
             if system:
                 payload["system"] = system
 
+            t0 = time.perf_counter()
             try:
                 resp = await client.post(
                     f"{self._base_url}/api/generate",
@@ -227,19 +286,26 @@ class OllamaClient:
                     headers={"Content-Type": "application/json"},
                 )
             except httpx.TimeoutException as exc:
+                self._record_client_call(stage, "timeout", time.perf_counter() - t0)
                 raise OllamaTimeoutError(f"Ollama request timed out after {self._timeout}s: {exc}") from exc
             except httpx.ConnectError as exc:
+                self._record_client_call(stage, "unavailable", time.perf_counter() - t0)
                 raise OllamaConnectionError(f"Failed to connect to Ollama at {self._base_url}: {exc}") from exc
             except Exception as exc:
+                self._record_client_call(stage, "error", time.perf_counter() - t0)
                 raise OllamaClientError(f"Ollama HTTP communication failed: {exc}") from exc
 
             if resp.status_code != 200:
+                self._record_client_call(stage, "response_error", time.perf_counter() - t0)
                 raise OllamaResponseError(f"Ollama returned HTTP {resp.status_code}: {resp.text}")
 
             try:
                 data = resp.json()
-                return str(data.get("response", "")).strip()
+                result = str(data.get("response", "")).strip()
+                self._record_client_call(stage, "success", time.perf_counter() - t0, data=data)
+                return result
             except Exception as exc:
+                self._record_client_call(stage, "response_error", time.perf_counter() - t0)
                 raise OllamaResponseError(f"Failed to parse Ollama response JSON: {exc}") from exc
 
 

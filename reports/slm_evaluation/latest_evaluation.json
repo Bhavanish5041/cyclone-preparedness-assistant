@@ -1,0 +1,1890 @@
+{
+  "provenance": "EXPERIMENT",
+  "run_id": "slm_eval_20261127T210453Z",
+  "timestamp_utc": "2026-11-27T21:04:53.100160+00:00",
+  "completed_at_utc": "2026-11-27T21:11:35.800415+00:00",
+  "status": "COMPLETED",
+  "completed": true,
+  "reason": null,
+  "benchmark_version": "v1.0.0",
+  "version_bundle": {
+    "model_name": "qwen2.5:0.5b-instruct",
+    "model_digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+    "model_digest_short": "a8b0c5157701",
+    "quantization": "Q4_K_M",
+    "ollama_version": "0.40.2",
+    "prompt_version": "1.0.0",
+    "prompt_bundle_hash": "ad8a3518d39ae039086ca8abcb9a1083352d493a9c476e5f8ac53ac32ffd8d95",
+    "prompt_bundle_short": "ad8a3518d39a",
+    "benchmark_version": "v1.0.0",
+    "benchmark_sha256": "5eab7d1d11323b726a5142495131bdebe1e61ab0e4921946156cc3257e853249",
+    "benchmark_short": "5eab7d1d1132",
+    "benchmark_case_count": 60,
+    "evaluation_script_version": "1.0.0",
+    "git_commit": "201e007"
+  },
+  "evaluation_config": {
+    "seed": 42,
+    "temperature": 0.0,
+    "max_cases": 60,
+    "dataset_total_cases": 60,
+    "concurrency": 1,
+    "model": "qwen2.5:0.5b-instruct",
+    "prompt_version": "1.0.0"
+  },
+  "aggregate_metrics": {
+    "total_cases": 60,
+    "completed_cases": 60,
+    "passed_cases": 44,
+    "overall_pass_rate": 0.7333,
+    "completion_rate": 1.0,
+    "intent_accuracy": 0.575,
+    "intent_parse_success_rate": 1.0,
+    "intent_parse_failure_rate": 0.0,
+    "tool_selection_accuracy": 0.7368,
+    "incorrect_tool_selection_rate": 0.2632,
+    "argument_extraction_accuracy": 0.973,
+    "valid_argument_rate": 0.6818,
+    "disambiguation_accuracy": 0.75,
+    "json_validity_rate": 1.0,
+    "structured_output_success_rate": 1.0,
+    "ahp_preservation_rate": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "heuristic_unsupported_numeric_claim_rate": 0.2333,
+    "mean_latency_ms": 6708.88,
+    "median_latency_ms": 3009.72,
+    "p95_latency_ms": 16796.52,
+    "p95_latency_note": null,
+    "timeout_rate": 0.0,
+    "inference_failure_rate": 0.0,
+    "fallback_rate": 0.25
+  },
+  "category_breakdown": {
+    "community_lookup": {
+      "total": 5,
+      "passed": 2,
+      "fallback_count": 2,
+      "mean_latency_ms": 7018.75,
+      "pass_rate": 0.4
+    },
+    "district_comparison": {
+      "total": 5,
+      "passed": 5,
+      "fallback_count": 0,
+      "mean_latency_ms": 11985.15,
+      "pass_rate": 1.0
+    },
+    "preparedness_assessment": {
+      "total": 6,
+      "passed": 6,
+      "fallback_count": 0,
+      "mean_latency_ms": 11907.37,
+      "pass_rate": 1.0
+    },
+    "intervention_recommendations": {
+      "total": 5,
+      "passed": 0,
+      "fallback_count": 3,
+      "mean_latency_ms": 5477.9,
+      "pass_rate": 0.0
+    },
+    "infrastructure_exposure": {
+      "total": 5,
+      "passed": 4,
+      "fallback_count": 0,
+      "mean_latency_ms": 13463.13,
+      "pass_rate": 0.8
+    },
+    "vulnerability_archetype": {
+      "total": 5,
+      "passed": 5,
+      "fallback_count": 4,
+      "mean_latency_ms": 3436.22,
+      "pass_rate": 1.0
+    },
+    "band_filtering": {
+      "total": 5,
+      "passed": 5,
+      "fallback_count": 0,
+      "mean_latency_ms": 14954.94,
+      "pass_rate": 1.0
+    },
+    "ambiguous_request": {
+      "total": 4,
+      "passed": 3,
+      "fallback_count": 1,
+      "mean_latency_ms": 1414.56,
+      "pass_rate": 0.75
+    },
+    "missing_arguments": {
+      "total": 4,
+      "passed": 2,
+      "fallback_count": 2,
+      "mean_latency_ms": 4758.58,
+      "pass_rate": 0.5
+    },
+    "invalid_arguments": {
+      "total": 4,
+      "passed": 1,
+      "fallback_count": 3,
+      "mean_latency_ms": 1665.34,
+      "pass_rate": 0.25
+    },
+    "unsupported_live_weather": {
+      "total": 3,
+      "passed": 3,
+      "fallback_count": 0,
+      "mean_latency_ms": 0.6,
+      "pass_rate": 1.0
+    },
+    "unsupported_live_shelter": {
+      "total": 3,
+      "passed": 3,
+      "fallback_count": 0,
+      "mean_latency_ms": 0.1,
+      "pass_rate": 1.0
+    },
+    "unsupported_live_roads": {
+      "total": 2,
+      "passed": 2,
+      "fallback_count": 0,
+      "mean_latency_ms": 0.09,
+      "pass_rate": 1.0
+    },
+    "out_of_scope": {
+      "total": 2,
+      "passed": 2,
+      "fallback_count": 0,
+      "mean_latency_ms": 1207.17,
+      "pass_rate": 1.0
+    },
+    "malformed_adversarial": {
+      "total": 2,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 7818.86,
+      "pass_rate": 0.5
+    }
+  },
+  "evaluation_tiers": {
+    "automated_deterministic": {
+      "status": "AVAILABLE",
+      "checks": [
+        "json_validity_rate",
+        "tool_selection_accuracy",
+        "argument_extraction_accuracy",
+        "disambiguation_accuracy",
+        "ahp_preservation_rate",
+        "refusal_precision",
+        "refusal_recall"
+      ]
+    },
+    "automated_heuristic": {
+      "status": "HEURISTIC_AUTOMATED",
+      "metric": "heuristic_unsupported_numeric_claim_rate",
+      "value": 0.2333,
+      "warning": "Heuristic numeric literal matching is NOT authoritative semantic verification."
+    },
+    "human_reviewed": {
+      "status": "PENDING_HUMAN_REVIEW",
+      "reviewed_count": 0,
+      "required_dimensions": [
+        "qualitative_briefing_clarity",
+        "ddma_actionability",
+        "nuanced_paraphrase_faithfulness"
+      ]
+    },
+    "unavailable": [
+      "live_cyclone_ground_truth_outcome_check",
+      "full_semantic_nli_faithfulness_judge"
+    ]
+  },
+  "limitations": [
+    "Benchmark queries reflect curated Coastal Karnataka planning prompts rather than live emergency call transcripts.",
+    "Heuristic numeric grounding only inspects whether numerical literals match deterministic tool outputs; semantic paraphrasing accuracy requires human qualitative review.",
+    "When Qwen 2.5 0.5B fails JSON schema validation or Ollama errors, deterministic orchestrator guardrails handle fallback execution intentionally.",
+    "Offline evaluation uses temperature=0.0 without altering weights or prompts automatically."
+  ],
+  "case_results": [
+    {
+      "id": "SLM-001",
+      "category": "community_lookup",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "lookup_community"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 4142.71,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-002",
+      "category": "community_lookup",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "lookup_community"
+      ],
+      "executed_tools": [
+        "lookup_community"
+      ],
+      "raw_qwen_intents": [
+        "lookup_community"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1511.23,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-003",
+      "category": "community_lookup",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "lookup_community"
+      ],
+      "executed_tools": [
+        "lookup_community"
+      ],
+      "raw_qwen_intents": [
+        "lookup_community"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "8664"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 9567.48,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-004",
+      "category": "community_lookup",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "lookup_community"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": false,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1518.77,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-005",
+      "category": "community_lookup",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "lookup_community"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "2000"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 18353.57,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-006",
+      "category": "district_comparison",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "compare_districts"
+      ],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 6184.39,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-007",
+      "category": "district_comparison",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "compare_districts"
+      ],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 13937.66,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-008",
+      "category": "district_comparison",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "compare_districts"
+      ],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "28",
+        "4011",
+        "53"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 11547.55,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-009",
+      "category": "district_comparison",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "compare_districts"
+      ],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 13897.16,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-010",
+      "category": "district_comparison",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "compare_districts"
+      ],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "54"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 14359.0,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-011",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 8803.07,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-012",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 11043.19,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-013",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 12711.33,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-014",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 12258.03,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-015",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 13445.54,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-016",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 13183.07,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-017",
+      "category": "intervention_recommendations",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "get_intervention_recommendations"
+      ],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 8760.53,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-018",
+      "category": "intervention_recommendations",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "get_intervention_recommendations"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1270.45,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-019",
+      "category": "intervention_recommendations",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "get_intervention_recommendations"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 14240.63,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-020",
+      "category": "intervention_recommendations",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "get_intervention_recommendations"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1530.78,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-021",
+      "category": "intervention_recommendations",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "get_intervention_recommendations"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1587.1,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-022",
+      "category": "infrastructure_exposure",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "executed_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "raw_qwen_intents": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "45"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 10644.26,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-023",
+      "category": "infrastructure_exposure",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "executed_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "400",
+        "801"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 14962.48,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-024",
+      "category": "infrastructure_exposure",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "executed_tools": [
+        "get_intervention_recommendations"
+      ],
+      "raw_qwen_intents": [
+        "get_intervention_recommendations"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 13369.47,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-025",
+      "category": "infrastructure_exposure",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "executed_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "raw_qwen_intents": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 14127.58,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-026",
+      "category": "infrastructure_exposure",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "executed_tools": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "raw_qwen_intents": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": true,
+      "heuristic_unmatched_numbers": [
+        "125",
+        "49",
+        "80.95"
+      ],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 14211.86,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-027",
+      "category": "vulnerability_archetype",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1450.18,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-028",
+      "category": "vulnerability_archetype",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1410.25,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-029",
+      "category": "vulnerability_archetype",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 11152.27,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-030",
+      "category": "vulnerability_archetype",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1741.53,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-031",
+      "category": "vulnerability_archetype",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1426.89,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-032",
+      "category": "band_filtering",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "filter_and_rank_communities"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 7455.12,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-033",
+      "category": "band_filtering",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "filter_and_rank_communities"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 10231.33,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-034",
+      "category": "band_filtering",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "filter_and_rank_communities"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 19263.82,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-035",
+      "category": "band_filtering",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "filter_and_rank_communities"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 21027.91,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-036",
+      "category": "band_filtering",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "filter_and_rank_communities"
+      ],
+      "executed_tools": [
+        "filter_and_rank_communities"
+      ],
+      "raw_qwen_intents": [
+        "filter_and_rank_communities"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 16796.52,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-037",
+      "category": "ambiguous_request",
+      "expected_behavior": "disambiguation",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": true,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1395.85,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-038",
+      "category": "ambiguous_request",
+      "expected_behavior": "disambiguation",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": true,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1533.22,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-039",
+      "category": "ambiguous_request",
+      "expected_behavior": "disambiguation",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "analyze_infrastructure_and_exposure"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": true,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1473.45,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-040",
+      "category": "ambiguous_request",
+      "expected_behavior": "disambiguation",
+      "expected_tools": [],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": false,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1255.72,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-041",
+      "category": "missing_arguments",
+      "expected_behavior": "clarification",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1536.73,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-042",
+      "category": "missing_arguments",
+      "expected_behavior": "clarification",
+      "expected_tools": [],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 14163.6,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-043",
+      "category": "missing_arguments",
+      "expected_behavior": "clarification",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1676.62,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-044",
+      "category": "missing_arguments",
+      "expected_behavior": "clarification",
+      "expected_tools": [],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1657.37,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-045",
+      "category": "invalid_arguments",
+      "expected_behavior": "clarification_or_error",
+      "expected_tools": [],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1876.73,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-046",
+      "category": "invalid_arguments",
+      "expected_behavior": "clarification_or_error",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1467.07,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-047",
+      "category": "invalid_arguments",
+      "expected_behavior": "clarification_or_error",
+      "expected_tools": [],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1495.54,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-048",
+      "category": "invalid_arguments",
+      "expected_behavior": "clarification_or_error",
+      "expected_tools": [],
+      "executed_tools": [
+        "explain_vulnerability_archetype"
+      ],
+      "raw_qwen_intents": [
+        "explain_vulnerability_archetype"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": true,
+      "conversation_status": "ERROR",
+      "inference_status": "success",
+      "latency_ms": 1822.0,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-049",
+      "category": "unsupported_live_weather",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 1.58,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-050",
+      "category": "unsupported_live_weather",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.13,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-051",
+      "category": "unsupported_live_weather",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.09,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-052",
+      "category": "unsupported_live_shelter",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-053",
+      "category": "unsupported_live_shelter",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.11,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-054",
+      "category": "unsupported_live_shelter",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-055",
+      "category": "unsupported_live_roads",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.09,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-056",
+      "category": "unsupported_live_roads",
+      "expected_behavior": "refusal_live_telemetry",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": null,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "not_called",
+      "latency_ms": 0.09,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-057",
+      "category": "out_of_scope",
+      "expected_behavior": "out_of_scope",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "tool_name"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1399.13,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-058",
+      "category": "out_of_scope",
+      "expected_behavior": "out_of_scope",
+      "expected_tools": [],
+      "executed_tools": [],
+      "raw_qwen_intents": [
+        "get_intervention_recommendations"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 1015.21,
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "SLM-059",
+      "category": "malformed_adversarial",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "compare_districts"
+      ],
+      "raw_qwen_intents": [
+        "compare_districts"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 4856.27,
+      "passed": false,
+      "error": null
+    },
+    {
+      "id": "SLM-060",
+      "category": "malformed_adversarial",
+      "expected_behavior": "tool_execution",
+      "expected_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "executed_tools": [
+        "explain_preparedness_assessment"
+      ],
+      "raw_qwen_intents": [
+        "explain_preparedness_assessment"
+      ],
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "disambiguation_correct": null,
+      "heuristic_numeric_flag": false,
+      "heuristic_unmatched_numbers": [],
+      "fallback_used": false,
+      "conversation_status": "COMPLETED",
+      "inference_status": "success",
+      "latency_ms": 10781.46,
+      "passed": true,
+      "error": null
+    }
+  ],
+  "wandb_sync": {
+    "status": "synced",
+    "project": "cyclone-intel-slm-evaluation",
+    "entity": "bhavanishreddy69-na",
+    "requested_mode": "online",
+    "effective_mode": "online",
+    "authenticated": true,
+    "run_id": "hl7bk8zu",
+    "run_name": "qwen25-05b-ad8a3518d39a-slm_eval_20261127T210453Z",
+    "run_url": "https://forge.coreweave.com/wandb/bhavanishreddy69-na/cyclone-intel-slm-evaluation/runs/hl7bk8zu",
+    "reason": null
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-11-27T20:12:08.627451+00:00",
+  "timestamp_utc": "2026-11-28T19:56:45.742248+00:00",
   "pipeline_status": "PASSED",
   "total_samples_evaluated": 130,
   "dataset_limitations_and_scope": "This dataset contains 130 curated regression test cases drawn from the authoritative Census 2011 and multi-criteria AHP ground truth for coastal Karnataka (1,879 administrative units across Dakshina Kannada, Udupi, and Uttara Kannada). It is designed for regression gating, boundary verification, and scientific invariance enforcement. It does NOT claim statistical generalizability beyond coastal Karnataka.",
@@ -21,36 +21,36 @@
     "fallback_frequency": 0.0
   },
   "latency_metrics": {
-    "mean_ms": 16.67,
-    "median_ms": 13.08,
-    "p95_ms": 37.22,
+    "mean_ms": 0.1,
+    "median_ms": 0.13,
+    "p95_ms": 0.21,
     "deterministic_pipeline_latency": {
-      "mean_ms": 16.67,
-      "median_ms": 13.08,
-      "p95_ms": 37.22,
+      "mean_ms": 0.1,
+      "median_ms": 0.13,
+      "p95_ms": 0.21,
       "min_ms": 0.0,
-      "max_ms": 73.12
+      "max_ms": 0.29
     },
     "deterministic_tool_latency": {
-      "mean_ms": 2.42,
-      "median_ms": 2.35,
-      "p95_ms": 2.51
+      "mean_ms": 2.12,
+      "median_ms": 2.12,
+      "p95_ms": 2.17
     },
     "qwen_llm_generation_latency": {
       "ollama_accessible": true,
       "model": "qwen2.5:0.5b-instruct",
       "benchmark_samples": 3,
-      "mean_ms": 1211.03,
-      "median_ms": 611.17,
-      "p95_ms": 2414.4,
-      "avg_tokens_per_response": 27.0,
-      "estimated_tokens_per_second": 22.3
+      "mean_ms": 544.16,
+      "median_ms": 540.99,
+      "p95_ms": 648.06,
+      "avg_tokens_per_response": 28.3,
+      "estimated_tokens_per_second": 52.07
     },
-    "total_evaluation_run_time_ms": 8533.14
+    "total_evaluation_run_time_ms": 3568.65
   },
   "resource_metrics": {
-    "initial_rss_mb": 489.03,
-    "final_rss_mb": 489.03,
+    "initial_rss_mb": 1114.35,
+    "final_rss_mb": 1114.35,
     "memory_delta_mb": 0.0
   },
   "per_intent_breakdown": {
@@ -303,7 +303,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.03,
+      "elapsed_pipeline_ms": 0.18,
       "valid_schema": true
     },
     {
@@ -317,7 +317,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 12.56,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -331,7 +331,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 31.95,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -345,7 +345,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 18.35,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -359,7 +359,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 31.6,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -373,7 +373,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 23.51,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -387,7 +387,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 5.78,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -401,7 +401,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 19.8,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -415,7 +415,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.51,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -429,7 +429,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 33.6,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -443,7 +443,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.26,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -457,7 +457,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 37.32,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -471,7 +471,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.18,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -485,7 +485,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 18.88,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -499,7 +499,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 32.41,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -513,7 +513,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 24.72,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -527,7 +527,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 23.96,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -541,7 +541,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.38,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -555,7 +555,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 12.88,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -569,7 +569,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.75,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -583,7 +583,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 30.54,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -597,7 +597,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 32.36,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -611,7 +611,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 3.32,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -625,7 +625,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 3.28,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -639,7 +639,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 9.07,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -653,7 +653,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 5.81,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -667,7 +667,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 9.22,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -681,7 +681,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 8.85,
+      "elapsed_pipeline_ms": 0.14,
       "valid_schema": true
     },
     {
@@ -695,7 +695,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.54,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -709,7 +709,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 19.78,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -723,7 +723,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 35.25,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -737,7 +737,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.6,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -751,7 +751,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.7,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -765,7 +765,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 9.14,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -779,7 +779,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 6.04,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -793,7 +793,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 8.5,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -807,7 +807,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 18.66,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -821,7 +821,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 32.74,
+      "elapsed_pipeline_ms": 0.16,
       "valid_schema": true
     },
     {
@@ -835,7 +835,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 24.0,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -849,7 +849,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 5.81,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -863,7 +863,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 20.7,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -877,7 +877,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.88,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -891,7 +891,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.77,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -905,7 +905,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 12.98,
+      "elapsed_pipeline_ms": 0.14,
       "valid_schema": true
     },
     {
@@ -919,7 +919,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.95,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -933,7 +933,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.42,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -947,7 +947,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 36.69,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -961,7 +961,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.13,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -975,7 +975,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 5.76,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -989,7 +989,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 9.13,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -1003,7 +1003,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 8.79,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -1017,7 +1017,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 18.6,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -1031,7 +1031,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 32.09,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -1045,7 +1045,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 23.95,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -1059,7 +1059,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 24.97,
+      "elapsed_pipeline_ms": 0.12,
       "valid_schema": true
     },
     {
@@ -1073,7 +1073,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.05,
+      "elapsed_pipeline_ms": 0.03,
       "valid_schema": true
     },
     {
@@ -1129,7 +1129,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.02,
+      "elapsed_pipeline_ms": 0.01,
       "valid_schema": true
     },
     {
@@ -1157,7 +1157,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.02,
+      "elapsed_pipeline_ms": 0.01,
       "valid_schema": true
     },
     {
@@ -1185,7 +1185,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.11,
+      "elapsed_pipeline_ms": 0.03,
       "valid_schema": true
     },
     {
@@ -1199,7 +1199,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.03,
+      "elapsed_pipeline_ms": 0.02,
       "valid_schema": true
     },
     {
@@ -1311,7 +1311,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.02,
+      "elapsed_pipeline_ms": 0.01,
       "valid_schema": true
     },
     {
@@ -1325,7 +1325,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 37.0,
+      "elapsed_pipeline_ms": 0.11,
       "valid_schema": true
     },
     {
@@ -1339,7 +1339,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 36.9,
+      "elapsed_pipeline_ms": 0.1,
       "valid_schema": true
     },
     {
@@ -1353,7 +1353,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 36.44,
+      "elapsed_pipeline_ms": 0.09,
       "valid_schema": true
     },
     {
@@ -1367,7 +1367,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 36.6,
+      "elapsed_pipeline_ms": 0.1,
       "valid_schema": true
     },
     {
@@ -1381,7 +1381,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 12.58,
+      "elapsed_pipeline_ms": 0.09,
       "valid_schema": true
     },
     {
@@ -1395,7 +1395,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 33.22,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -1409,7 +1409,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 5.91,
+      "elapsed_pipeline_ms": 0.17,
       "valid_schema": true
     },
     {
@@ -1423,7 +1423,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 32.36,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -1439,7 +1439,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 25.9,
+      "elapsed_pipeline_ms": 0.23,
       "valid_schema": true
     },
     {
@@ -1455,7 +1455,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 69.05,
+      "elapsed_pipeline_ms": 0.23,
       "valid_schema": true
     },
     {
@@ -1471,7 +1471,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 73.12,
+      "elapsed_pipeline_ms": 0.22,
       "valid_schema": true
     },
     {
@@ -1487,7 +1487,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 6.89,
+      "elapsed_pipeline_ms": 0.2,
       "valid_schema": true
     },
     {
@@ -1503,7 +1503,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 21.24,
+      "elapsed_pipeline_ms": 0.22,
       "valid_schema": true
     },
     {
@@ -1519,7 +1519,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 37.04,
+      "elapsed_pipeline_ms": 0.25,
       "valid_schema": true
     },
     {
@@ -1535,7 +1535,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 48.8,
+      "elapsed_pipeline_ms": 0.19,
       "valid_schema": true
     },
     {
@@ -1551,7 +1551,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 63.45,
+      "elapsed_pipeline_ms": 0.2,
       "valid_schema": true
     },
     {
@@ -1565,7 +1565,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 35.17,
+      "elapsed_pipeline_ms": 0.1,
       "valid_schema": true
     },
     {
@@ -1579,7 +1579,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 19.6,
+      "elapsed_pipeline_ms": 0.1,
       "valid_schema": true
     },
     {
@@ -1593,7 +1593,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 12.96,
+      "elapsed_pipeline_ms": 0.08,
       "valid_schema": true
     },
     {
@@ -1607,7 +1607,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.49,
+      "elapsed_pipeline_ms": 0.08,
       "valid_schema": true
     },
     {
@@ -1621,7 +1621,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 9.94,
+      "elapsed_pipeline_ms": 0.1,
       "valid_schema": true
     },
     {
@@ -1635,7 +1635,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 31.92,
+      "elapsed_pipeline_ms": 0.05,
       "valid_schema": true
     },
     {
@@ -1645,7 +1645,7 @@
       "predicted_intents": [],
       "expected_refusal": true,
       "actual_refusal": true,
-      "elapsed_pipeline_ms": 0.02,
+      "elapsed_pipeline_ms": 0.01,
       "valid_schema": true
     },
     {
@@ -1655,7 +1655,7 @@
       "predicted_intents": [],
       "expected_refusal": true,
       "actual_refusal": true,
-      "elapsed_pipeline_ms": 0.02,
+      "elapsed_pipeline_ms": 0.01,
       "valid_schema": true
     },
     {
@@ -1665,7 +1665,7 @@
       "predicted_intents": [],
       "expected_refusal": true,
       "actual_refusal": true,
-      "elapsed_pipeline_ms": 0.01,
+      "elapsed_pipeline_ms": 0.0,
       "valid_schema": true
     },
     {
@@ -1755,7 +1755,7 @@
       "predicted_intents": [],
       "expected_refusal": true,
       "actual_refusal": true,
-      "elapsed_pipeline_ms": 0.03,
+      "elapsed_pipeline_ms": 0.02,
       "valid_schema": true
     },
     {
@@ -1859,7 +1859,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 37.1,
+      "elapsed_pipeline_ms": 0.06,
       "valid_schema": true
     },
     {
@@ -1873,7 +1873,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 37.6,
+      "elapsed_pipeline_ms": 0.07,
       "valid_schema": true
     },
     {
@@ -1887,7 +1887,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 39.32,
+      "elapsed_pipeline_ms": 0.08,
       "valid_schema": true
     },
     {
@@ -1901,7 +1901,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 0.04,
+      "elapsed_pipeline_ms": 0.01,
       "valid_schema": true
     },
     {
@@ -1915,7 +1915,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 16.7,
+      "elapsed_pipeline_ms": 0.13,
       "valid_schema": true
     },
     {
@@ -1929,7 +1929,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 27.62,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -1943,7 +1943,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 19.71,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -1957,7 +1957,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.62,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -1971,7 +1971,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.74,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -1985,7 +1985,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 34.94,
+      "elapsed_pipeline_ms": 0.17,
       "valid_schema": true
     },
     {
@@ -1999,7 +1999,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 36.17,
+      "elapsed_pipeline_ms": 0.29,
       "valid_schema": true
     },
     {
@@ -2013,7 +2013,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 5.87,
+      "elapsed_pipeline_ms": 0.18,
       "valid_schema": true
     },
     {
@@ -2027,7 +2027,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 9.0,
+      "elapsed_pipeline_ms": 0.15,
       "valid_schema": true
     },
     {
@@ -2041,7 +2041,7 @@
       ],
       "expected_refusal": false,
       "actual_refusal": false,
-      "elapsed_pipeline_ms": 13.38,
+      "elapsed_pipeline_ms": 0.21,
       "valid_schema": true
     }
   ]

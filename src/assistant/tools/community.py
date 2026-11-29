@@ -168,9 +168,9 @@ class LookupCommunityTool(BaseTool):
 
     name = "lookup_community"
     description = (
-        "Search and resolve administrative units across coastal Karnataka (1,879 units across Dakshina Kannada, "
-        "Udupi, and Uttara Kannada) by village name, Census 2011 PC11 ID, or SHRID. Returns standard identifiers, "
-        "district, priority band, and authoritative AHP preparedness score."
+        "Single-community geographic and identifier lookup across coastal Karnataka (1,879 units across Dakshina Kannada, "
+        "Udupi, and Uttara Kannada) by village name, Census 2011 PC11 ID, or SHRID. Use to locate a specific village, "
+        "verify spelling/district, or retrieve its PC11/SHRID identifiers (NOT for ranking multiple communities)."
     )
     input_schema = LookupCommunityInput
 
@@ -250,10 +250,10 @@ class AnalyzeInfrastructureAndExposureTool(BaseTool):
 
     name = "analyze_infrastructure_and_exposure"
     description = (
-        "Inspect granular physical infrastructure and exposure indicators for a specific community: geodesic "
-        "distance to coast, apex hospital and PHC proximities, local cyclone shelters within 10 km, all-weather "
-        "pucca road connectivity, drinking water score, and demographic baselines with explicit Census 2011 "
-        "provenance and operational caveats."
+        "Inspect granular physical infrastructure presence, facility distribution, and hazard exposure for ONE specific "
+        "community: geodesic coastal distance, elevation, Cyclone Tauktae impact, apex hospital/PHC/local clinic proximities, "
+        "cyclonic shelters within 10 km, pucca road connectivity, drinking water access, and demographic baselines with "
+        "Census 2011 caveats (use this for infrastructure/exposure analysis rather than policy intervention advisories)."
     )
     input_schema = AnalyzeInfrastructureAndExposureInput
 

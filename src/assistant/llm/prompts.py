@@ -331,40 +331,98 @@ def format_district_comparison_response(
 def format_band_filter_response(
     filter_data: Dict[str, Any],
     query: str,
+    deterministic_mode: bool = True,
 ) -> str:
-    """Format priority band filter roster response from filter_and_rank_communities tool output."""
+    """Format priority band and ranking roster response without losing rank order or evidence fields."""
     filters = filter_data.get("applied_filters", {})
-    band = filters.get("priority_band") or filter_data.get("priority_band") or "Filtered Roster"
-    total_matching = filter_data.get("total_matching", filter_data.get("total_matching_units", 0))
-    returned_count = filter_data.get("returned_count", 0)
+    band = filters.get("priority_band") or filter_data.get("priority_band")
+    district = filters.get("district")
+    sort_by = filters.get("sort_by", "overall_priority_rank")
+    ascending = filters.get("ascending", True)
+    total_matching = int(filter_data.get("total_matching", filter_data.get("total_matching_units", 0)) or 0)
+    returned_count = int(filter_data.get("returned_count", 0) or 0)
+    offset = int(filter_data.get("offset", 0) or 0)
+    limit = int(filter_data.get("limit", returned_count or 10) or 10)
     units = filter_data.get("units") or filter_data.get("communities", [])
 
+    scope_bits = []
+    if band:
+        scope_bits.append(str(band))
+    if district:
+        scope_bits.append(str(district))
+    header_label = " | ".join(scope_bits) if scope_bits else "All Priority Bands & Districts"
+    mode_suffix = " (Deterministic Mode)" if deterministic_mode else ""
+
+    if total_matching == 0 or returned_count == 0:
+        showing_note = "0 matching administrative units found for the specified filters."
+    else:
+        end_idx = offset + returned_count
+        showing_note = (
+            f"Showing ranks {offset + 1}-{end_idx} of **{total_matching}** matching units "
+            f"(page limit {limit}; sorted deterministically by `{sort_by}`)."
+            if total_matching > end_idx
+            else f"Showing all **{returned_count}** of **{total_matching}** matching units."
+        )
+
+    filter_parts = [f"Priority Band = `{band}`" if band else "Priority Band = All Bands"]
+    filter_parts.append(f"District = `{district}`" if district else "District = All Coastal Districts")
+    order_dir = "ascending" if ascending else "descending"
+    filter_parts.append(f"Sorted by `{sort_by}` ({order_dir})")
+
+    notice = (
+        "> **System Notice:** Direct local decision-support evaluation active. Units retrieved from authoritative multi-criteria ranking."
+        if deterministic_mode
+        else "> **Authoritative Roster:** Ordered directly from deterministic AHP rankings and Census 2011 administrative records."
+    )
+
+    show_sort_metric = bool(sort_by and sort_by not in ("overall_priority_rank", "preparedness_score", "band_rank"))
+
     sections = [
-        f"### Priority Band Roster: {band} (Deterministic Mode)",
+        f"### Community Ranking Roster: {header_label}{mode_suffix}",
         "",
-        "> **System Notice:** Direct local decision-support evaluation active. Units retrieved from authoritative multi-criteria ranking.",
+        notice,
         "",
-        f"- **Filter Applied:** Priority Band = `{band}`",
-        f"- **Total Matching Units Across Study Area:** **{total_matching}** (showing top {returned_count} ranked by priority)",
+        f"- **Filters Applied:** {' | '.join(filter_parts)}",
+        f"- **Coverage Transparency:** {showing_note}",
         "",
-        "#### Top Ranked Units for Pre-Landfall Focus",
-        "| Overall Rank | Village Name | District | Taluk | Census PC11 ID | AHP Score | Band Rank |",
-        "|---|---|---|---|---|---|---|",
     ]
 
-    for comm in units:
-        rank = comm.get("overall_priority_rank", "N/A")
-        name = comm.get("village_name", "Unknown")
-        dist = comm.get("district_name", "N/A")
-        taluk = comm.get("subdistrict_name", "N/A")
-        if isinstance(taluk, str):
-            taluk = taluk.strip()
-        pc11 = comm.get("pc11_id", "N/A")
-        score = comm.get("preparedness_score", 0.0)
-        b_rank = comm.get("band_rank", "N/A")
-        sections.append(
-            f"| #{rank} | **{name}** | {dist} | {taluk} | `{pc11}` | **{score:.2f}** | #{b_rank} |"
-        )
+    if units:
+        if show_sort_metric:
+            sections.extend([
+                "#### Top Ranked Units for Pre-Landfall Focus",
+                f"| Overall Rank | Village Name | District | Taluk | Census PC11 ID | Priority Band | AHP Score | Band Rank | `{sort_by}` |",
+                "|---|---|---|---|---|---|---|---|---|",
+            ])
+        else:
+            sections.extend([
+                "#### Top Ranked Units for Pre-Landfall Focus",
+                "| Overall Rank | Village Name | District | Taluk | Census PC11 ID | Priority Band | AHP Score | Band Rank |",
+                "|---|---|---|---|---|---|---|---|",
+            ])
+
+        for comm in units:
+            rank = comm.get("overall_priority_rank", "N/A")
+            name = comm.get("village_name", "Unknown")
+            dist = comm.get("district_name", "N/A")
+            taluk = comm.get("subdistrict_name", "N/A")
+            if isinstance(taluk, str):
+                taluk = taluk.strip()
+            pc11 = comm.get("pc11_id", "N/A")
+            u_band = comm.get("priority_band", band or "N/A")
+            raw_score = comm.get("preparedness_score")
+            score_str = f"{float(raw_score):.2f}" if isinstance(raw_score, (int, float)) else "N/A"
+            b_rank = comm.get("band_rank", "N/A")
+            if show_sort_metric:
+                sm = comm.get("sort_metric_value")
+                sm_str = f"{float(sm):.2f}" if isinstance(sm, (int, float)) else "N/A"
+                sections.append(
+                    f"| #{rank} | **{name}** | {dist} | {taluk} | `{pc11}` | `{u_band}` | **{score_str}** | #{b_rank} | {sm_str} |"
+                )
+            else:
+                sections.append(
+                    f"| #{rank} | **{name}** | {dist} | {taluk} | `{pc11}` | `{u_band}` | **{score_str}** | #{b_rank} |"
+                )
 
     sections.extend([
         "",

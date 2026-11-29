@@ -2,7 +2,7 @@
 
 > **Platform Version:** 2.0.0  
 > **Specification:** OpenAPI 3.1.0  
-> **Total Registered Endpoints:** 37  
+> **Total Registered Endpoints:** 51  
 > **Base URL:** `/api` (Production canonical application `api.main:app`)  
 
 ## Overview and Architectural Principles
@@ -28,9 +28,10 @@
 - [Analytics](#analytics) (4 endpoints) — Authoritative AHP distributions, surrogate model performance diagnostics, and operational distributions.
 - [Priority Bands](#priority-bands) (0 endpoints) — Four-tier operational resource prioritization (Band 1 Critical to Band 4 Adequate) distributions.
 - [Vulnerability Clusters](#vulnerability-clusters) (1 endpoints) — K-Means (k=4) unsupervised vulnerability archetypes and Uttara Kannada fallback documentation.
-- [Infrastructure and Interventions](#infrastructure-and-interventions) (2 endpoints) — Domain-specific infrastructure deficit analysis and targeted physical intervention recommendations.
+- [Infrastructure and Interventions](#infrastructure-and-interventions) (3 endpoints) — Domain-specific infrastructure deficit analysis and targeted physical intervention recommendations.
 - [Model Inference](#model-inference) (2 endpoints) — Empirical surrogate Logistic Regression classifier inference and probability output generation.
 - [Model Registry](#model-registry) (2 endpoints) — Local Git-compatible Model Registry catalog inspection, artifact provenance, and version metadata.
+- [MLOps Monitoring & Governance](#mlops-monitoring) (13 endpoints) — Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.
 - [Assistant](#assistant) (2 endpoints) — Conversational spatial decision support with deterministic AHP tool grounding and refusal gates.
 - [Legacy Compatibility Routes](#legacy-v1) (9 endpoints) — Backward-compatible REST endpoints preserving contract compatibility with v1 clients.
 
@@ -536,6 +537,25 @@ curl -s http://localhost:8000/api/v1/archetypes
 ## Infrastructure and Interventions
 *Domain-specific infrastructure deficit analysis and targeted physical intervention recommendations.*
 
+### `GET /api/mlops/infrastructure`
+
+**Purpose**: Retrieve live in-process Prometheus operational metrics and API readiness  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/infrastructure
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/infrastructure"
+}
+```
+
 ### `POST /api/simulation/compare`
 
 **Purpose**: Compare baseline and counterfactual policy scenarios  
@@ -797,6 +817,311 @@ curl -s http://localhost:8000/api/models/registry/{model_id}
 {
   "status": "success",
   "endpoint": "/api/models/registry/{model_id}"
+}
+```
+
+---
+## MLOps Monitoring & Governance
+*Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.*
+
+### `GET /api/mlops/experiments`
+
+**Purpose**: Retrieve allowlisted Sprint 2 drift, Sprint 3 degradation, and Sprint 4 retraining/challenger reports  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/experiments
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/experiments"
+}
+```
+
+### `GET /api/mlops/overview`
+
+**Purpose**: Read-only MLOps overview combining live health, registry, and Phase 3 experiment summaries  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/overview
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/overview"
+}
+```
+
+### `GET /api/mlops/registry`
+
+**Purpose**: Retrieve read-only multi-version model registry catalog and SHA256 artifact checks  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/registry
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/registry"
+}
+```
+
+### `GET /api/mlops/slm/evaluations`
+
+**Purpose**: List historical SLM benchmark evaluation runs  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/evaluations
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/evaluations"
+}
+```
+
+### `GET /api/mlops/slm/evaluations/compare`
+
+**Purpose**: Compare metrics and prompt/model versions across two SLM evaluation runs  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Query Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `run_a` | `Yes` | `string` | Baseline run_id |
+| `run_b` | `Yes` | `string` | Target run_id |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/evaluations/compare
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/evaluations/compare"
+}
+```
+
+### `GET /api/mlops/slm/evaluations/latest`
+
+**Purpose**: Retrieve latest offline SLM benchmark evaluation report or explicit UNAVAILABLE envelope  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/evaluations/latest
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/evaluations/latest"
+}
+```
+
+### `POST /api/mlops/slm/evaluations/run`
+
+**Purpose**: Start a safe asynchronous SLM benchmark evaluation job (single-flight locked)  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `202, 422`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Request Body Schema**:
+```json
+{
+  "preset": {
+    "type": "string",
+    "enum": [
+      "quick_15",
+      "standard_30",
+      "full_60"
+    ],
+    "title": "Preset",
+    "description": "Safe bounded benchmark preset ('quick_15', 'standard_30', or 'full_60').",
+    "default": "quick_15"
+  },
+  "wandb_mode": {
+    "type": "string",
+    "enum": [
+      "offline",
+      "online",
+      "disabled"
+    ],
+    "title": "Wandb Mode",
+    "description": "Weights & Biases sync mode ('offline', 'online', or 'disabled').",
+    "default
+```
+
+**Example Request**:
+```bash
+curl -X POST http://localhost:8000/api/mlops/slm/evaluations/run \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "path": "/api/mlops/slm/evaluations/run"
+}
+```
+
+### `GET /api/mlops/slm/evaluations/status`
+
+**Purpose**: Poll latest SLM background evaluation job progress and status  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/evaluations/status
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/evaluations/status"
+}
+```
+
+### `GET /api/mlops/slm/evaluations/status/{job_id}`
+
+**Purpose**: Poll a specific SLM background evaluation job progress and status  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Path Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `job_id` | `Yes` | `string` | — |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/evaluations/status/{job_id}
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/evaluations/status/{job_id}"
+}
+```
+
+### `GET /api/mlops/slm/evaluations/{run_id}`
+
+**Purpose**: Retrieve complete JSON report for a specific historical SLM evaluation run  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Path Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `run_id` | `Yes` | `string` | — |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/evaluations/{run_id}
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/evaluations/{run_id}"
+}
+```
+
+### `GET /api/mlops/slm/health`
+
+**Purpose**: Probe local Ollama daemon & Qwen 2.5 0.5B availability (AVAILABLE, UNAVAILABLE, MODEL_NOT_FOUND, UNKNOWN)  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Query Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `refresh` | `No` | `boolean` | Bypass short TTL probe cache |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/health
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/health"
+}
+```
+
+### `GET /api/mlops/slm/metrics`
+
+**Purpose**: Retrieve live SLM Prometheus counters/latencies and bounded usage drift signals  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/metrics
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/metrics"
+}
+```
+
+### `GET /api/mlops/slm/overview`
+
+**Purpose**: Retrieve unified SLM MLOps overview combining LIVE health/telemetry, EXPERIMENT evaluations, W&B sync, and governance  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
+
+**Query Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `refresh` | `No` | `boolean` | Force fresh Ollama /api/tags & /api/version metadata probe |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/slm/overview
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/slm/overview"
 }
 ```
 

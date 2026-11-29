@@ -19,7 +19,7 @@ Cardinality & Security Safeguards:
 
 import logging
 import time
-from typing import Optional, Set
+from typing import Any, Dict, Optional, Set
 
 from fastapi import Request, Response
 from prometheus_client import (
@@ -284,3 +284,103 @@ def get_metrics_response() -> Response:
         content=data,
         media_type=CONTENT_TYPE_LATEST,
     )
+
+
+def get_prometheus_snapshot() -> Dict[str, Any]:
+    """Collect a structured snapshot of live in-process Prometheus metrics without altering REGISTRY."""
+    http_total = 0.0
+    http_4xx = 0.0
+    http_5xx = 0.0
+    http_by_endpoint: Dict[str, float] = {}
+    http_lat_count = 0.0
+    http_lat_sum = 0.0
+
+    inf_success = 0.0
+    inf_error = 0.0
+    inf_lat_count = 0.0
+    inf_lat_sum = 0.0
+    tier_counts: Dict[str, float] = {}
+    boundary_counts: Dict[str, float] = {}
+    error_counts: Dict[str, float] = {}
+    ahp_agreements: Dict[str, float] = {}
+    model_loaded = False
+    model_info: Optional[Dict[str, str]] = None
+
+    for family in REGISTRY.collect():
+        name = family.name
+        for sample in family.samples:
+            sname = sample.name
+            labels = sample.labels
+            val = float(sample.value)
+
+            if sname == "cyclone_http_requests_total":
+                http_total += val
+                sc = labels.get("status_code", "")
+                if sc.startswith("4"):
+                    http_4xx += val
+                elif sc.startswith("5"):
+                    http_5xx += val
+                ep = labels.get("endpoint", "unknown")
+                http_by_endpoint[ep] = http_by_endpoint.get(ep, 0.0) + val
+            elif sname == "cyclone_http_request_duration_seconds_count":
+                http_lat_count += val
+            elif sname == "cyclone_http_request_duration_seconds_sum":
+                http_lat_sum += val
+            elif sname == "cyclone_model_inference_requests_total":
+                if labels.get("status") == "success":
+                    inf_success += val
+                elif labels.get("status") == "error":
+                    inf_error += val
+            elif sname == "cyclone_model_inference_duration_seconds_count":
+                inf_lat_count += val
+            elif sname == "cyclone_model_inference_duration_seconds_sum":
+                inf_lat_sum += val
+            elif sname == "cyclone_model_predictions_tier_total":
+                t = labels.get("tier", "unknown")
+                tier_counts[t] = tier_counts.get(t, 0.0) + val
+            elif sname == "cyclone_model_boundary_cases_total":
+                t = labels.get("tier", "unknown")
+                boundary_counts[t] = boundary_counts.get(t, 0.0) + val
+            elif sname == "cyclone_model_inference_errors_total":
+                et = labels.get("error_type", "other")
+                error_counts[et] = error_counts.get(et, 0.0) + val
+            elif sname == "cyclone_model_ahp_disagreements_total":
+                st = labels.get("agreement_status", "NONE")
+                ahp_agreements[st] = ahp_agreements.get(st, 0.0) + val
+            elif sname == "cyclone_model_loaded":
+                model_loaded = val >= 1.0
+            elif sname == "cyclone_model_info" and val >= 1.0:
+                model_info = {
+                    "artifact_name": labels.get("artifact_name", ""),
+                    "artifact_version": labels.get("artifact_version", ""),
+                }
+
+    inf_total = inf_success + inf_error
+    http_err_total = http_4xx + http_5xx
+
+    return {
+        "source": "in_process_prometheus_registry",
+        "model_loaded": model_loaded,
+        "model_info": model_info,
+        "http": {
+            "requests_total": int(http_total),
+            "client_errors_4xx": int(http_4xx),
+            "server_errors_5xx": int(http_5xx),
+            "error_rate": round(http_err_total / http_total, 6) if http_total > 0 else None,
+            "avg_latency_ms": round((http_lat_sum / http_lat_count) * 1000.0, 3) if http_lat_count > 0 else None,
+            "top_endpoints": dict(sorted(http_by_endpoint.items(), key=lambda kv: kv[1], reverse=True)[:10]),
+        },
+        "inference": {
+            "requests_total": int(inf_total),
+            "success_count": int(inf_success),
+            "error_count": int(inf_error),
+            "error_rate": round(inf_error / inf_total, 6) if inf_total > 0 else None,
+            "avg_latency_ms": round((inf_lat_sum / inf_lat_count) * 1000.0, 3) if inf_lat_count > 0 else None,
+            "predictions_by_tier": {k: int(v) for k, v in tier_counts.items()},
+            "boundary_cases_by_tier": {k: int(v) for k, v in boundary_counts.items()},
+            "errors_by_type": {k: int(v) for k, v in error_counts.items()},
+            "ahp_agreement_counts": {k: int(v) for k, v in ahp_agreements.items()},
+        },
+        "has_live_http_traffic": http_total > 0,
+        "has_live_inference_traffic": inf_total > 0,
+    }

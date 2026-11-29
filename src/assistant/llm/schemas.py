@@ -189,6 +189,10 @@ class ChatResponse(BaseModel):
         ...,
         description="Total round-trip processing duration in milliseconds.",
     )
+    stage_latencies_ms: Optional[Dict[str, float]] = Field(
+        None,
+        description="Per-stage latency breakdown in milliseconds (intent_extraction, tool_execution, evidence_preparation, synthesis, total).",
+    )
     scientific_precedence_note: str = Field(
         ...,
         description="Mandatory scientific governance notice reinforcing AHP precedence and Census baseline limitations.",
@@ -213,5 +217,9 @@ class QwenIntentParse(BaseModel):
     clarification_question: Optional[str] = Field(
         None,
         description="Clarification prompt to return if needs_clarification is True.",
+    )
+    parse_fallback_reason: Optional[str] = Field(
+        None,
+        description="Internal error reason if Stage-1 Ollama intent extraction failed over to deterministic parsing.",
     )
 

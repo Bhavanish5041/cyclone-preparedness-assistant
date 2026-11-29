@@ -55,6 +55,7 @@ Phase 3 operationalizes production observability, distributional drift monitorin
 - [Sprint 2 Report: Synthetic Production Drift Simulation](file:///home/bhavanish/cyclone-preparedness-assistant/docs/phase3/experiments/sprint2_drift_simulation.md)
 - [Sprint 3 Report: Controlled Performance Degradation Experiment](file:///home/bhavanish/cyclone-preparedness-assistant/docs/phase3/experiments/sprint3_performance_degradation.md)
 - [Sprint 4 Report: Retraining Trigger & Champion vs Challenger](file:///home/bhavanish/cyclone-preparedness-assistant/docs/phase3/experiments/sprint4_retraining_challenger.md)
+- [SLM Monitoring, Evaluation & Governance (`qwen2.5:0.5b-instruct`)](file:///home/bhavanish/cyclone-preparedness-assistant/docs/phase3/slm_monitoring_and_governance.md) — Dedicated local SLM Prometheus telemetry, Ollama health checks, 60-query benchmark, W&B project `cyclone-intel-slm-evaluation`, prompt hashing, usage drift, and MLOps dashboard integration.
 
 ### Experiment Runners, Reports & Tests
 - **Sprint 2 Runner & Reports:**

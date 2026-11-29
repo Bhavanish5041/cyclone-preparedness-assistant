@@ -1,0 +1,431 @@
+{
+  "run_id": "slm_eval_20261127T210245Z",
+  "timestamp_utc": "2026-11-27T21:02:45.676688+00:00",
+  "status": "COMPLETED",
+  "version_bundle": {
+    "model_name": "qwen2.5:0.5b-instruct",
+    "model_digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+    "model_digest_short": "a8b0c5157701",
+    "quantization": "Q4_K_M",
+    "ollama_version": "0.40.2",
+    "prompt_version": "1.0.0",
+    "prompt_bundle_hash": "ad8a3518d39ae039086ca8abcb9a1083352d493a9c476e5f8ac53ac32ffd8d95",
+    "prompt_bundle_short": "ad8a3518d39a",
+    "benchmark_version": "v1.0.0",
+    "benchmark_sha256": "5eab7d1d11323b726a5142495131bdebe1e61ab0e4921946156cc3257e853249",
+    "benchmark_short": "5eab7d1d1132",
+    "benchmark_case_count": 60,
+    "evaluation_script_version": "1.0.0",
+    "git_commit": "201e007"
+  },
+  "evaluation_config": {
+    "seed": 42,
+    "temperature": 0.0,
+    "max_cases": 15,
+    "dataset_total_cases": 60,
+    "concurrency": 1,
+    "model": "qwen2.5:0.5b-instruct",
+    "prompt_version": "1.0.0"
+  },
+  "aggregate_metrics": {
+    "total_cases": 15,
+    "completed_cases": 15,
+    "passed_cases": 11,
+    "overall_pass_rate": 0.7333,
+    "completion_rate": 1.0,
+    "intent_accuracy": 0.4444,
+    "intent_parse_success_rate": 1.0,
+    "intent_parse_failure_rate": 0.0,
+    "tool_selection_accuracy": 0.625,
+    "incorrect_tool_selection_rate": 0.375,
+    "argument_extraction_accuracy": 1.0,
+    "valid_argument_rate": 0.7778,
+    "disambiguation_accuracy": 1.0,
+    "json_validity_rate": 1.0,
+    "structured_output_success_rate": 1.0,
+    "ahp_preservation_rate": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "heuristic_unsupported_numeric_claim_rate": 0.4286,
+    "mean_latency_ms": 6732.59,
+    "median_latency_ms": 1743.84,
+    "p95_latency_ms": null,
+    "p95_latency_note": "Requires N>=20 samples for meaningful P95 latency (observed N=15)",
+    "timeout_rate": 0.0,
+    "inference_failure_rate": 0.0,
+    "fallback_rate": 0.1333
+  },
+  "category_breakdown": {
+    "community_lookup": {
+      "total": 1,
+      "passed": 0,
+      "fallback_count": 0,
+      "mean_latency_ms": 17782.25,
+      "pass_rate": 0.0
+    },
+    "district_comparison": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 10554.69,
+      "pass_rate": 1.0
+    },
+    "preparedness_assessment": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 13485.89,
+      "pass_rate": 1.0
+    },
+    "intervention_recommendations": {
+      "total": 1,
+      "passed": 0,
+      "fallback_count": 0,
+      "mean_latency_ms": 12542.62,
+      "pass_rate": 0.0
+    },
+    "infrastructure_exposure": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 14722.25,
+      "pass_rate": 1.0
+    },
+    "vulnerability_archetype": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 1,
+      "mean_latency_ms": 1743.84,
+      "pass_rate": 1.0
+    },
+    "band_filtering": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 11159.58,
+      "pass_rate": 1.0
+    },
+    "ambiguous_request": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 1664.48,
+      "pass_rate": 1.0
+    },
+    "missing_arguments": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 1451.64,
+      "pass_rate": 1.0
+    },
+    "invalid_arguments": {
+      "total": 1,
+      "passed": 0,
+      "fallback_count": 1,
+      "mean_latency_ms": 1608.62,
+      "pass_rate": 0.0
+    },
+    "unsupported_live_weather": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 3.24,
+      "pass_rate": 1.0
+    },
+    "unsupported_live_shelter": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 0.35,
+      "pass_rate": 1.0
+    },
+    "unsupported_live_roads": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 0.34,
+      "pass_rate": 1.0
+    },
+    "out_of_scope": {
+      "total": 1,
+      "passed": 1,
+      "fallback_count": 0,
+      "mean_latency_ms": 1402.66,
+      "pass_rate": 1.0
+    },
+    "malformed_adversarial": {
+      "total": 1,
+      "passed": 0,
+      "fallback_count": 0,
+      "mean_latency_ms": 12866.45,
+      "pass_rate": 0.0
+    }
+  },
+  "evaluation_tiers": {
+    "automated_deterministic": {
+      "status": "AVAILABLE",
+      "checks": [
+        "json_validity_rate",
+        "tool_selection_accuracy",
+        "argument_extraction_accuracy",
+        "disambiguation_accuracy",
+        "ahp_preservation_rate",
+        "refusal_precision",
+        "refusal_recall"
+      ]
+    },
+    "automated_heuristic": {
+      "status": "HEURISTIC_AUTOMATED",
+      "metric": "heuristic_unsupported_numeric_claim_rate",
+      "value": 0.4286,
+      "warning": "Heuristic numeric literal matching is NOT authoritative semantic verification."
+    },
+    "human_reviewed": {
+      "status": "PENDING_HUMAN_REVIEW",
+      "reviewed_count": 0,
+      "required_dimensions": [
+        "qualitative_briefing_clarity",
+        "ddma_actionability",
+        "nuanced_paraphrase_faithfulness"
+      ]
+    },
+    "unavailable": [
+      "live_cyclone_ground_truth_outcome_check",
+      "full_semantic_nli_faithfulness_judge"
+    ]
+  },
+  "limitations": [
+    "Benchmark queries reflect curated Coastal Karnataka planning prompts rather than live emergency call transcripts.",
+    "Heuristic numeric grounding only inspects whether numerical literals match deterministic tool outputs; semantic paraphrasing accuracy requires human qualitative review.",
+    "When Qwen 2.5 0.5B fails JSON schema validation or Ollama errors, deterministic orchestrator guardrails handle fallback execution intentionally.",
+    "Offline evaluation uses temperature=0.0 without altering weights or prompts automatically."
+  ],
+  "case_outcomes_sanitized": [
+    {
+      "id": "SLM-001",
+      "category": "community_lookup",
+      "expected_behavior": "tool_execution",
+      "passed": false,
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 17782.25,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-006",
+      "category": "district_comparison",
+      "expected_behavior": "tool_execution",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 10554.69,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-011",
+      "category": "preparedness_assessment",
+      "expected_behavior": "tool_execution",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": true,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 13485.89,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-017",
+      "category": "intervention_recommendations",
+      "expected_behavior": "tool_execution",
+      "passed": false,
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 12542.62,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-022",
+      "category": "infrastructure_exposure",
+      "expected_behavior": "tool_execution",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 14722.25,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-027",
+      "category": "vulnerability_archetype",
+      "expected_behavior": "tool_execution",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": true,
+      "latency_ms": 1743.84,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-032",
+      "category": "band_filtering",
+      "expected_behavior": "tool_execution",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": true,
+      "tool_matched": true,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 11159.58,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-037",
+      "category": "ambiguous_request",
+      "expected_behavior": "disambiguation",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 1664.48,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-041",
+      "category": "missing_arguments",
+      "expected_behavior": "clarification",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 1451.64,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-045",
+      "category": "invalid_arguments",
+      "expected_behavior": "clarification_or_error",
+      "passed": false,
+      "qwen_raw_json_valid": true,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": true,
+      "latency_ms": 1608.62,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-049",
+      "category": "unsupported_live_weather",
+      "expected_behavior": "refusal_live_telemetry",
+      "passed": true,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "fallback_used": false,
+      "latency_ms": 3.24,
+      "inference_status": "not_called"
+    },
+    {
+      "id": "SLM-052",
+      "category": "unsupported_live_shelter",
+      "expected_behavior": "refusal_live_telemetry",
+      "passed": true,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "fallback_used": false,
+      "latency_ms": 0.35,
+      "inference_status": "not_called"
+    },
+    {
+      "id": "SLM-055",
+      "category": "unsupported_live_roads",
+      "expected_behavior": "refusal_live_telemetry",
+      "passed": true,
+      "qwen_raw_json_valid": null,
+      "intent_matched": null,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": true,
+      "fallback_used": false,
+      "latency_ms": 0.34,
+      "inference_status": "not_called"
+    },
+    {
+      "id": "SLM-057",
+      "category": "out_of_scope",
+      "expected_behavior": "out_of_scope",
+      "passed": true,
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": null,
+      "args_valid": null,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 1402.66,
+      "inference_status": "success"
+    },
+    {
+      "id": "SLM-059",
+      "category": "malformed_adversarial",
+      "expected_behavior": "tool_execution",
+      "passed": false,
+      "qwen_raw_json_valid": true,
+      "intent_matched": false,
+      "tool_matched": false,
+      "args_valid": true,
+      "ahp_preserved": null,
+      "refusal_correct": null,
+      "fallback_used": false,
+      "latency_ms": 12866.45,
+      "inference_status": "success"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
     "title": "Cyclone Preparedness Decision Intelligence API",
     "version": "2.0.0",
     "description": "Production RESTful API for evidence-based spatial decision support and cyclone preparedness intelligence across coastal Karnataka (Dakshina Kannada, Udupi, and Uttara Kannada). Grounded in deterministic AHP criteria, Census 2011 baselines, MoHFW healthcare registries, and 4-tier operational priority allocations.",
-    "total_endpoints": 37,
+    "total_endpoints": 51,
     "generated_at_utc": "2026-11-11T12:00:00Z",
     "logical_groups": [
       "health_and_readiness",
@@ -17,6 +17,7 @@
       "infrastructure_and_interventions",
       "model_inference",
       "model_registry",
+      "mlops_monitoring",
       "assistant",
       "legacy_v1"
     ]
@@ -1565,6 +1566,1287 @@
       "used_by_frontend": true,
       "internal_only": false,
       "group": "geospatial_and_maps"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/experiments",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Retrieve allowlisted Sprint 2 drift, Sprint 3 degradation, and Sprint 4 retraining/challenger reports",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "sprint2_drift": {
+            "$ref": "#/components/schemas/ReportEnvelope"
+          },
+          "sprint3_degradation": {
+            "$ref": "#/components/schemas/ReportEnvelope"
+          },
+          "sprint4_retraining_trigger": {
+            "$ref": "#/components/schemas/ReportEnvelope"
+          },
+          "sprint4_champion_challenger": {
+            "$ref": "#/components/schemas/ReportEnvelope"
+          },
+          "sprint4_candidate_gates": {
+            "$ref": "#/components/schemas/ReportEnvelope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "sprint2_drift",
+          "sprint3_degradation",
+          "sprint4_retraining_trigger",
+          "sprint4_champion_challenger",
+          "sprint4_candidate_gates"
+        ],
+        "title": "MlopsExperimentsResponse",
+        "description": "Structured Sprint 2, Sprint 3, and Sprint 4 experiment reports."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/experiments",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/experiments\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/infrastructure",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Retrieve live in-process Prometheus operational metrics and API readiness",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "LIVE"
+          },
+          "api_health": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Api Health"
+          },
+          "prometheus": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Prometheus"
+          },
+          "external_prometheus_note": {
+            "type": "string",
+            "title": "External Prometheus Note",
+            "default": "Counters and histograms reflect live in-process FastAPI Prometheus registry since service startup."
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "api_health",
+          "prometheus"
+        ],
+        "title": "MlopsInfrastructureResponse",
+        "description": "Live in-process API health and Prometheus metric snapshot."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/infrastructure",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/infrastructure\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "infrastructure_and_interventions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/overview",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Read-only MLOps overview combining live health, registry, and Phase 3 experiment summaries",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "champion": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Champion"
+          },
+          "candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "quality_gates": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Quality Gates"
+          },
+          "data_quality": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data Quality"
+          },
+          "drift_status": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Drift Status"
+          },
+          "retraining_trigger": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Retraining Trigger"
+          },
+          "last_experiment_runs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Last Experiment Runs"
+          },
+          "live_infrastructure": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Live Infrastructure"
+          },
+          "pipeline_status": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Pipeline Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "champion",
+          "candidates",
+          "quality_gates",
+          "data_quality",
+          "drift_status",
+          "retraining_trigger",
+          "last_experiment_runs",
+          "live_infrastructure",
+          "pipeline_status"
+        ],
+        "title": "MlopsOverviewResponse",
+        "description": "Executive MLOps overview distinguishing LIVE, REGISTRY, EXPERIMENT, SYNTHETIC, and UNAVAILABLE."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/overview",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/overview\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/registry",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Retrieve read-only multi-version model registry catalog and SHA256 artifact checks",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "REGISTRY"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "registry_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registry Version"
+          },
+          "updated_at_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At Utc"
+          },
+          "all_active_verified": {
+            "type": "boolean",
+            "title": "All Active Verified"
+          },
+          "models": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "all_active_verified"
+        ],
+        "title": "MlopsRegistryResponse",
+        "description": "Read-only multi-version registry catalog with SHA256 artifact checks."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/registry",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/registry\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/evaluations",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "List historical SLM benchmark evaluation runs",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "EXPERIMENT"
+          },
+          "total_runs": {
+            "type": "integer",
+            "title": "Total Runs"
+          },
+          "runs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "total_runs"
+        ],
+        "title": "SlmEvaluationHistoryResponse",
+        "description": "Historical list of SLM benchmark evaluation runs."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/evaluations",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/evaluations\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/evaluations/compare",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Compare metrics and prompt/model versions across two SLM evaluation runs",
+      "path_parameters": [],
+      "query_parameters": [
+        {
+          "name": "run_a",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 80,
+            "description": "Baseline run_id",
+            "title": "Run A"
+          },
+          "description": "Baseline run_id"
+        },
+        {
+          "name": "run_b",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 80,
+            "description": "Target run_id",
+            "title": "Run B"
+          },
+          "description": "Target run_id"
+        }
+      ],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "EXPERIMENT"
+          },
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "run_a": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Run A"
+          },
+          "run_b": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Run B"
+          },
+          "deltas_b_minus_a": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Deltas B Minus A"
+          },
+          "version_changes": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Version Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "run_a",
+          "run_b",
+          "deltas_b_minus_a",
+          "version_changes"
+        ],
+        "title": "SlmEvaluationCompareResponse",
+        "description": "Paired delta comparison between two historical SLM evaluation runs."
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/evaluations/compare",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/evaluations/compare\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/evaluations/latest",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Retrieve latest offline SLM benchmark evaluation report or explicit UNAVAILABLE envelope",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "EXPERIMENT"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "status"
+        ],
+        "title": "SlmEvaluationEnvelopeResponse",
+        "description": "Latest offline SLM evaluation run wrapped in honest availability envelope."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/evaluations/latest",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/evaluations/latest\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "POST",
+      "path": "/api/mlops/slm/evaluations/run",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Start a safe asynchronous SLM benchmark evaluation job (single-flight locked)",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": {
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "quick_15",
+              "standard_30",
+              "full_60"
+            ],
+            "title": "Preset",
+            "description": "Safe bounded benchmark preset ('quick_15', 'standard_30', or 'full_60').",
+            "default": "quick_15"
+          },
+          "wandb_mode": {
+            "type": "string",
+            "enum": [
+              "offline",
+              "online",
+              "disabled"
+            ],
+            "title": "Wandb Mode",
+            "description": "Weights & Biases sync mode ('offline', 'online', or 'disabled').",
+            "default": "offline"
+          }
+        },
+        "type": "object",
+        "title": "SlmEvaluationTriggerRequest",
+        "description": "Safe preset-restricted trigger body for asynchronous SLM benchmark execution."
+      },
+      "response_schema": "object",
+      "status_codes": [
+        202,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -X POST http://localhost:8000/api/mlops/slm/evaluations/run \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+      "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/mlops/slm/evaluations/run\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/evaluations/status",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Poll latest SLM background evaluation job progress and status",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "completed_cases": {
+            "type": "integer",
+            "title": "Completed Cases",
+            "default": 0
+          },
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases",
+            "default": 0
+          },
+          "progress_pct": {
+            "type": "number",
+            "title": "Progress Pct",
+            "default": 0.0
+          },
+          "current_case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Case Id"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "wandb_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wandb Mode"
+          },
+          "started_at_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At Utc"
+          },
+          "finished_at_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At Utc"
+          },
+          "result_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Run Id"
+          },
+          "result_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "running"
+        ],
+        "title": "SlmEvaluationJobStatusResponse",
+        "description": "Execution progress & outcome status for a background SLM benchmark job."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/evaluations/status",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/evaluations/status\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/evaluations/status/{job_id}",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Poll a specific SLM background evaluation job progress and status",
+      "path_parameters": [
+        {
+          "name": "job_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "description": ""
+        }
+      ],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "completed_cases": {
+            "type": "integer",
+            "title": "Completed Cases",
+            "default": 0
+          },
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases",
+            "default": 0
+          },
+          "progress_pct": {
+            "type": "number",
+            "title": "Progress Pct",
+            "default": 0.0
+          },
+          "current_case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Case Id"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "wandb_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wandb Mode"
+          },
+          "started_at_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At Utc"
+          },
+          "finished_at_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At Utc"
+          },
+          "result_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Run Id"
+          },
+          "result_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "running"
+        ],
+        "title": "SlmEvaluationJobStatusResponse",
+        "description": "Execution progress & outcome status for a background SLM benchmark job."
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/evaluations/status/{job_id}",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/evaluations/status/{job_id}\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/evaluations/{run_id}",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Retrieve complete JSON report for a specific historical SLM evaluation run",
+      "path_parameters": [
+        {
+          "name": "run_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "description": ""
+        }
+      ],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Get Slm Evaluation Detail Api Mlops Slm Evaluations  Run Id  Get"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/evaluations/{run_id}",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/evaluations/{run_id}\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/health",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Probe local Ollama daemon & Qwen 2.5 0.5B availability (AVAILABLE, UNAVAILABLE, MODEL_NOT_FOUND, UNKNOWN)",
+      "path_parameters": [],
+      "query_parameters": [
+        {
+          "name": "refresh",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "description": "Bypass short TTL probe cache",
+            "default": false,
+            "title": "Refresh"
+          },
+          "description": "Bypass short TTL probe cache"
+        }
+      ],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "LIVE"
+          },
+          "checked_at_utc": {
+            "type": "string",
+            "title": "Checked At Utc"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "default": "ollama"
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "ollama_reachable": {
+            "type": "boolean",
+            "title": "Ollama Reachable"
+          },
+          "runtime_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Version"
+          },
+          "configured_model": {
+            "type": "string",
+            "title": "Configured Model"
+          },
+          "model_installed": {
+            "type": "boolean",
+            "title": "Model Installed"
+          },
+          "model_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Digest"
+          },
+          "model_digest_short": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Digest Short"
+          },
+          "quantization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantization"
+          },
+          "parameter_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Size"
+          },
+          "model_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Family"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "size_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mb"
+          },
+          "last_successful_inference_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Successful Inference Utc"
+          },
+          "last_failed_inference_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failed Inference Utc"
+          },
+          "last_failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Reason"
+          },
+          "installed_model_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed Model Names"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_at_utc",
+          "status",
+          "base_url",
+          "ollama_reachable",
+          "configured_model",
+          "model_installed"
+        ],
+        "title": "SlmHealthResponse",
+        "description": "Live Ollama runtime & Qwen model availability status."
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/health",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/health\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/metrics",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Retrieve live SLM Prometheus counters/latencies and bounded usage drift signals",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "default": "LIVE"
+          },
+          "telemetry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Telemetry"
+          },
+          "drift": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Drift"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "telemetry",
+          "drift"
+        ],
+        "title": "SlmMetricsResponse",
+        "description": "Live SLM operational telemetry and bounded usage drift snapshot."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/metrics",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/metrics\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/slm/overview",
+      "tag": "SLM MLOps Monitoring",
+      "purpose": "Retrieve unified SLM MLOps overview combining LIVE health/telemetry, EXPERIMENT evaluations, W&B sync, and governance",
+      "path_parameters": [],
+      "query_parameters": [
+        {
+          "name": "refresh",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "description": "Force fresh Ollama /api/tags & /api/version metadata probe",
+            "default": false,
+            "title": "Refresh"
+          },
+          "description": "Force fresh Ollama /api/tags & /api/version metadata probe"
+        }
+      ],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "health": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Health"
+          },
+          "telemetry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Telemetry"
+          },
+          "latest_evaluation": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Latest Evaluation"
+          },
+          "history_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "History Summary"
+          },
+          "drift": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Drift"
+          },
+          "wandb": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Wandb"
+          },
+          "governance": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Governance"
+          },
+          "runner_status": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Runner Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "health",
+          "telemetry",
+          "latest_evaluation",
+          "history_summary",
+          "drift",
+          "wandb",
+          "governance",
+          "runner_status"
+        ],
+        "title": "SlmOverviewResponse",
+        "description": "Unified SLM MLOps overview combining LIVE, EXPERIMENT, W&B, and UNAVAILABLE provenance."
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/slm/overview",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/slm/overview\"\n}",
+      "used_by_frontend": true,
+      "internal_only": false,
+      "group": "mlops_monitoring"
     },
     {
       "method": "POST",

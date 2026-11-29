@@ -41,8 +41,10 @@ from api.routers import (
     health_router,
     legacy_v1_router,
     maps_router,
+    mlops_router,
     models_router,
     simulation_router,
+    slm_router,
 )
 from src.assistant.decision_support import DecisionSupportService
 from src.assistant.llm.orchestrator import ToolCallingOrchestrator
@@ -53,6 +55,7 @@ from src.monitoring.prometheus_metrics import (
     record_http_request,
     set_model_status,
 )
+from src.monitoring.slm_health import check_slm_health_async
 
 configure_structured_logging(level=logging.INFO)
 logger = logging.getLogger("cyclone_api")
@@ -87,6 +90,17 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(
             f"FastAPI startup aborted: failed to load required W&B model artifact '{artifact_address}': {e}"
         ) from e
+
+    # Non-blocking metadata probe for local SLM runtime availability gauges
+    try:
+        slm_health = await check_slm_health_async(timeout_seconds=0.8)
+        logger.info(
+            "SLM runtime probe completed: status=%s model=%s",
+            slm_health.get("status"),
+            slm_health.get("configured_model"),
+        )
+    except Exception as slm_exc:
+        logger.warning("Initial SLM metadata probe skipped: %s", slm_exc)
 
     yield
     logger.info("Cyclone Preparedness backend shut down successfully.")
@@ -260,6 +274,8 @@ app.include_router(communities_router, prefix=api_prefix)
 app.include_router(maps_router, prefix=api_prefix)
 app.include_router(analytics_router, prefix=api_prefix)
 app.include_router(models_router, prefix=api_prefix)
+app.include_router(mlops_router, prefix=api_prefix)
+app.include_router(slm_router, prefix=api_prefix)
 app.include_router(simulation_router, prefix=api_prefix)
 app.include_router(assistant_router, prefix=api_prefix)
 

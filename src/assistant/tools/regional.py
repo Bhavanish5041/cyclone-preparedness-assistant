@@ -71,9 +71,9 @@ class CompareDistrictsTool(BaseTool):
 
     name = "compare_districts"
     description = (
-        "Generate authoritative comparative cross-tabulations and metric distributions between two coastal "
-        "districts (Dakshina Kannada, Udupi, Uttara Kannada): total units, priority band breakdowns, Band 1 "
-        "Critical proportions, average AHP preparedness scores, coastal distances, and clustering coverage methodology."
+        "Compare TWO coastal districts side by side (Dakshina Kannada, Udupi, Uttara Kannada): unit counts, priority band "
+        "distributions, Band 1 Critical proportions, mean AHP scores, coastal distances, and clustering methodology. "
+        "ONLY use when two coastal districts are explicitly compared (never for a single district or single community)."
     )
     input_schema = CompareDistrictsInput
 
@@ -207,12 +207,34 @@ class FilterAndRankCommunitiesInput(BaseModel):
         description="Pagination offset index (default 0).",
     )
 
-    @field_validator("priority_band")
+    @field_validator("priority_band", mode="before")
     @classmethod
-    def validate_priority_band(cls, v: Optional[str]) -> Optional[str]:
+    def validate_priority_band(cls, v: Any) -> Optional[str]:
         if v is None:
             return None
+        if isinstance(v, bool):
+            raise ValueError(
+                f"Invalid priority_band '{v}'. Boolean values are not allowed; allowed values: {sorted(VALID_PRIORITY_BANDS)} or integers 1-4."
+            )
+        band_int_map = {
+            1: "BAND_1_CRITICAL",
+            2: "BAND_2_SPECIALIZED",
+            3: "BAND_3_MODERATE",
+            4: "BAND_4_ADEQUATE",
+        }
+        if isinstance(v, int):
+            if v in band_int_map:
+                return band_int_map[v]
+            raise ValueError(
+                f"Invalid priority_band integer '{v}'. Allowed integer bands: 1, 2, 3, 4."
+            )
+        if not isinstance(v, str):
+            raise ValueError(
+                f"Invalid priority_band '{v}' ({type(v).__name__}). Allowed values: {sorted(VALID_PRIORITY_BANDS)} or integers 1-4."
+            )
         clean = v.strip().upper()
+        if clean in {"1", "2", "3", "4"}:
+            return band_int_map[int(clean)]
         if clean not in VALID_PRIORITY_BANDS:
             raise ValueError(
                 f"Invalid priority_band '{v}'. Allowed values: {sorted(VALID_PRIORITY_BANDS)}."
@@ -247,9 +269,9 @@ class FilterAndRankCommunitiesTool(BaseTool):
 
     name = "filter_and_rank_communities"
     description = (
-        "Filter and deterministically rank administrative units by priority band (e.g. BAND_1_CRITICAL) and/or "
-        "district, sorted by priority rank, AHP preparedness score, coastal proximity, or shelter score. "
-        "Enforces a strict maximum limit of 20 units per query to ensure compact, high-relevance payloads."
+        "Filter, list, and rank MULTIPLE administrative units by priority band (e.g. BAND_1_CRITICAL) and/or district, "
+        "sorted by overall priority rank, AHP preparedness score, coastal distance, shelter score, medical score, or "
+        "population (capped at 20 units). Use for multi-community rosters/rankings rather than looking up one community."
     )
     input_schema = FilterAndRankCommunitiesInput
 

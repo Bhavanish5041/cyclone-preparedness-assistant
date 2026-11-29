@@ -42,6 +42,7 @@ import {
 import { CircleMarker, MapContainer, TileLayer, Tooltip as LTooltip, useMap } from 'react-leaflet';
 import ReactMarkdown from 'react-markdown';
 import 'leaflet/dist/leaflet.css';
+import { MlopsView } from './components/mlops/MlopsView';
 
 /* ───────────────────────────── CONFIG ───────────────────────────── */
 
@@ -1505,13 +1506,14 @@ const AssistantView: React.FC<{
 
 /* ───────────────────────────── SHELL ───────────────────────────── */
 
-type ViewKey = 'overview' | 'map' | 'communities' | 'districts' | 'analytics' | 'assistant';
+type ViewKey = 'overview' | 'map' | 'communities' | 'districts' | 'analytics' | 'mlops' | 'assistant';
 const NAV: { key: ViewKey; icon: React.ElementType; label: string }[] = [
   { key: 'overview', icon: LayoutGrid, label: 'Overview' },
   { key: 'map', icon: MapIcon, label: 'Preparedness Map' },
   { key: 'communities', icon: Building2, label: 'Communities' },
   { key: 'districts', icon: Landmark, label: 'Districts' },
   { key: 'analytics', icon: BarChart3, label: 'Analytics' },
+  { key: 'mlops', icon: Gauge, label: 'MLOps' },
   { key: 'assistant', icon: Bot, label: 'AI Assistant' },
 ];
 
@@ -1668,6 +1670,7 @@ export const App: React.FC = () => {
       case 'communities': return <CommunitiesView key={JSON.stringify(opts)} init={opts} openCommunity={setDrawer} />;
       case 'districts': return <DistrictsView focus={opts.district} go={go} />;
       case 'analytics': return <AnalyticsView />;
+      case 'mlops': return <MlopsView />;
       case 'assistant': return <AssistantView context={chatCtx} clearContext={() => setChatCtx(null)} demoMode={demoMode} clearKey={chatResetKey} />;
     }
   })();

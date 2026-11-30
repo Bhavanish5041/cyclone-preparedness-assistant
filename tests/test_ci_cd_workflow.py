@@ -119,7 +119,7 @@ def test_ci_runs_on_github_hosted_runners(ci_workflow_data):
 
 
 def test_cd_workflow_single_job_and_safety_gates(cd_workflow_data):
-    """Verify CD deployment workflow safety, manual approvals, and single-job consolidation."""
+    """Verify CD deployment workflow safety, self-hosted runner target, and single-job consolidation."""
     # Must only trigger on workflow_dispatch (manual)
     triggers = cd_workflow_data.get("on") or cd_workflow_data.get(True, {})
     assert "workflow_dispatch" in triggers
@@ -132,12 +132,25 @@ def test_cd_workflow_single_job_and_safety_gates(cd_workflow_data):
 
     cd_job = jobs["job-7-protected-cd-deployment"]
     assert "environment" in cd_job
-    assert cd_job.get("runs-on") == "ubuntu-latest"
+    assert cd_job.get("runs-on") == ["self-hosted", "linux", "cyclone-runner"]
+    job_if = cd_job.get("if", "")
+    assert "workflow_dispatch" in job_if
+    assert "Bhavanish5041/cyclone-preparedness-assistant" in job_if
 
     # Verify least-privilege permissions
     perms = cd_workflow_data.get("permissions", {})
     assert perms.get("packages") == "read"
     assert perms.get("contents") == "read"
+
+    # Verify GHCR login, W&B cache seeding, branch/commit provenance checks, and post-deploy validation
+    step_names = [step.get("name", "") for step in cd_job.get("steps", [])]
+    step_scripts = "\n".join(step.get("run", "") for step in cd_job.get("steps", []))
+    assert any("GHCR" in name for name in step_names), "CD workflow must authenticate to GHCR"
+    assert any("W&B" in name for name in step_names), "CD workflow must seed offline W&B artifact cache"
+    assert "validate_deployment.py" in step_scripts, "CD workflow must run post-deploy validation"
+    assert "refs/heads/master" in step_scripts, "CD workflow must restrict production deployments to master"
+    assert "compare/master" in step_scripts, "CD workflow must verify target commit belongs to master"
+    assert "CYCLONE_DEPLOY_STATE_DIR" in step_scripts, "CD workflow must persist deployment state outside checkout"
 
 
 def test_cd_workflow_immutable_image_tag_enforcement(cd_workflow_data):
@@ -270,4 +283,3 @@ def test_ghcr_image_normalization_bash_simulation():
         # Verify the entire repository path before the tag colon is lowercase
         repo_part = line.split(":")[1].replace("//", "")
         assert repo_part == repo_part.lower(), f"Repository part {repo_part} is not lowercase"
-

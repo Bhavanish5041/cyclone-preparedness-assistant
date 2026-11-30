@@ -42,7 +42,7 @@ flowchart TD
 | **4** | `job-4-model-quality-gates` | `ci-cd.yml` | **CI** | Automatic after Job 3 | `job-3-model-smoke-tests` | Central model risk & quality gates (`src/models/quality_checks.py`), promotion eligibility verification, reports upload | Fails workflow if accuracy < 0.85, Macro F1 < 0.80, Silhouette < 0.30, or mean ARI < 0.95 |
 | **5** | `job-5-api-swagger-integration` | `ci-cd.yml` | **CI** | Automatic after Job 4 | `job-4-model-quality-gates` | Full API integration testing (`tests/test_swagger_api.py`), Swagger/OpenAPI validation, negative payload tests | Fails workflow if any endpoint returns unexpected status or malformed schema |
 | **6** | `job-6-docker-validation` | `ci-cd.yml` | **CI** | Automatic after Job 5 | `job-5-api-swagger-integration` | Docker Compose config validation, image builds for API, Frontend, Dashboard; GHCR publish on master | Fails workflow on Docker build failure or compose syntax error |
-| **7** | `job-7-protected-cd-deployment` | `manual-deploy.yml` | **CD** | `workflow_dispatch` only | *Manual* (Requires `CONFIRM-DEPLOY` token + GitHub Environment approval) | Protected zero-downtime deployment, health verification timeout, automatic rollback guard, audit log upload | Aborts immediately on unconfirmed token, mutable tag, or failed post-deploy health check |
+| **7** | `job-7-protected-cd-deployment` | `manual-deploy.yml` | **CD** | `workflow_dispatch` only (`[self-hosted, linux, cyclone-runner]`) | *Manual* (Requires `CONFIRM-DEPLOY` token + GitHub Environment approval) | Protected zero-downtime deployment to Ubuntu laptop, GHCR auth, port-80 conflict guard, health verification, automatic rollback guard, post-deploy validation, audit log upload | Aborts immediately on unconfirmed token, untrusted branch/commit, mutable/mismatched tag, port-80 conflict, or failed health check |
 
 ---
 
@@ -105,13 +105,16 @@ flowchart TD
   - On `master` push only: Tags and publishes immutable images (`sha-<commit_sha>`) to GHCR (`ghcr.io/bhavanish5041/cyclone-preparedness-assistant/...`).
 
 ### Job 7: Protected CD Deployment, Health Verification & Rollback
-- **Purpose**: Execute safe, zero-downtime production deployment with rollback protection.
+- **Purpose**: Execute safe, zero-downtime deployment to the dedicated self-hosted Ubuntu laptop runner (`[self-hosted, linux, cyclone-runner]`) with rollback protection.
 - **Security Safeguards**:
-  - Manual trigger only (`workflow_dispatch`). Untrusted PR code cannot execute.
-  - Requires safety token: `confirm_deployment: CONFIRM-DEPLOY`
-  - Prohibits mutable tags (`latest`, `master`, `main`); mandates immutable `sha-*` or `v*` tags.
-  - GitHub Environment approval gate (`environment: production`).
-  - Automatic rollback guard if health checks fail within 60 seconds.
+  - Manual trigger only (`workflow_dispatch`) restricted to `Bhavanish5041/cyclone-preparedness-assistant`. Untrusted PR code cannot execute.
+  - Production and staging deployments are restricted to `refs/heads/master` and commits verified as `master` ancestors (`compare/master`).
+  - Requires safety token: `confirm_deployment: CONFIRM-DEPLOY`.
+  - Prohibits mutable tags (`latest`, `master`, `main`); mandates immutable `sha-*` (matching the target commit SHA) or `v*` tags.
+  - GitHub Environment approval gate (`environment: simulation | staging | production`).
+  - Uses a cached runner virtualenv (`$HOME/.cache/cyclone-runner-venv`) without altering the project `.venv`, seeds the offline W&B artifact cache, and stores persistent deployment/rollback state outside the runner checkout (`CYCLONE_DEPLOY_STATE_DIR`).
+  - Authenticates to GHCR via `GITHUB_TOKEN` (`packages: read`), blocks unsafe `frontend` cutover if standalone `cyclone-nginx` owns port 80 (allowing independent `api` / `dashboard` deployment), and executes `scripts/validate_deployment.py` post-cutover (non-simulation runs).
+  - Automatic rollback guard if health checks fail within 60 seconds; simulation mode (`--simulate`) runs isolated `docker-compose.test.yml` containers on ports `8008`/`8088` and tears them down without touching production.
   - Artifact upload: `logs/deployment.log`.
 
 ---

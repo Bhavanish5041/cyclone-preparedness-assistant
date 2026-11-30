@@ -1,23 +1,23 @@
-name: CD Pipeline - Controlled Production Deployment
+name: CD Pipeline - Controlled Production Deployment (Self-Hosted Runner)
 
 # Strict manual trigger only — NEVER runs automatically on push or pull request.
-# Untrusted PR code is NEVER permitted to execute in production or on runners.
+# Untrusted PR code is NEVER permitted to execute on the self-hosted laptop runner.
 on:
   workflow_dispatch:
     inputs:
       target_environment:
         description: "Target deployment environment"
         required: true
-        default: "production"
+        default: "simulation"
         type: choice
         options:
-          - production
-          - staging
           - simulation
+          - staging
+          - production
       image_tag:
-        description: "Exact immutable Docker image tag to deploy (e.g., sha-1221e7c). Mutable 'latest' is strictly forbidden."
+        description: "Exact immutable Docker image tag published by CI (e.g., sha-00a4149 or vX.Y.Z). Mutable 'latest' is strictly forbidden."
         required: true
-        default: "sha-1221e7c"
+        default: "sha-0000000"
         type: string
       git_commit_sha:
         description: "Git Commit SHA to deploy (optional; defaults to triggering workflow commit SHA)"
@@ -25,16 +25,17 @@ on:
         default: ""
         type: string
       services:
-        description: "Services to deploy ('auto' detects changed services only)"
+        description: "Services to deploy ('api,dashboard' deploys backend without touching port-80 frontend; 'auto' detects changed services)"
         required: true
         default: "auto"
         type: choice
         options:
           - auto
-          - all
+          - api,dashboard
           - api
-          - frontend
           - dashboard
+          - frontend
+          - all
       confirm_deployment:
         description: "Explicit safety confirmation phrase (must type 'CONFIRM-DEPLOY')"
         required: true
@@ -61,33 +62,42 @@ concurrency:
 
 jobs:
   # ============================================================================
-  # JOB 7: Protected CD Deployment, Health Verification & Rollback
+  # JOB 7: Protected Self-Hosted CD Deployment, Health Verification & Rollback
   # ============================================================================
   job-7-protected-cd-deployment:
     name: "7 · Protected CD Deployment, Verification & Rollback"
     environment:
       name: ${{ github.event.inputs.target_environment }}
-    runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: [self-hosted, linux, cyclone-runner]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'Bhavanish5041/cyclone-preparedness-assistant' }}
     steps:
-      - name: Validate Safety Gates, Confirm Token & Immutable Tag
+      - name: Validate Safety Gates, Branch Provenance, Commit & Immutable Tag
         id: resolve_target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+
+          if [ "${{ github.repository }}" != "Bhavanish5041/cyclone-preparedness-assistant" ]; then
+            echo "CRITICAL: Deployment aborted. Repository '${{ github.repository }}' is not authorized."
+            exit 1
+          fi
+
           if [ "${{ github.event.inputs.confirm_deployment }}" != "CONFIRM-DEPLOY" ]; then
             echo "CRITICAL: Deployment aborted. You must enter 'CONFIRM-DEPLOY' to trigger deployment."
             exit 1
           fi
 
-          IMAGE_TAG="${{ github.event.inputs.image_tag }}"
           TARGET_ENV="${{ github.event.inputs.target_environment }}"
-          if [ "$TARGET_ENV" = "production" ]; then
-            if [ "$IMAGE_TAG" = "latest" ] || [ "$IMAGE_TAG" = "master" ] || [ "$IMAGE_TAG" = "main" ]; then
-              echo "CRITICAL POLICY VIOLATION: Deploying mutable tag '$IMAGE_TAG' to production is strictly forbidden."
-              echo "Production deployments must specify an exact immutable tag produced by CI (e.g., sha-<commit_sha> or vX.Y.Z)."
+          REF="${{ github.ref }}"
+          if [ "$TARGET_ENV" = "production" ] || [ "$TARGET_ENV" = "staging" ]; then
+            if [ "$REF" != "refs/heads/master" ]; then
+              echo "CRITICAL POLICY VIOLATION: '$TARGET_ENV' deployments are restricted to 'refs/heads/master' (got '$REF')."
               exit 1
             fi
-            if ! echo "$IMAGE_TAG" | grep -E -q '^(sha-[0-9a-zA-Z._-]+|v[0-9]+(\.[0-9]+)*(-[a-zA-Z0-9.]+)?)$'; then
-              echo "CRITICAL: Image tag '$IMAGE_TAG' does not conform to required immutable tag format (sha-<short_sha> or vX.Y.Z)."
+          else
+            if [ "$REF" != "refs/heads/master" ] && [ "$REF" != "refs/heads/main" ]; then
+              echo "CRITICAL POLICY VIOLATION: Self-hosted runner execution is restricted to 'master'/'main' (got '$REF')."
               exit 1
             fi
           fi
@@ -98,14 +108,67 @@ jobs:
             RESOLVED_SHA="${{ github.sha }}"
             echo "Notice: git_commit_sha is unset or 'HEAD'. Using triggering workflow commit SHA: $RESOLVED_SHA"
           elif echo "$RAW_COMMIT" | grep -E -q '^[0-9a-fA-F]{40}$'; then
-            RESOLVED_SHA="$RAW_COMMIT"
-            echo "Using validated full commit SHA: $RESOLVED_SHA"
+            RESOLVED_SHA="${RAW_COMMIT,,}"
+            echo "Using explicit full commit SHA: $RESOLVED_SHA"
+          elif echo "$RAW_COMMIT" | grep -E -q '^[0-9a-fA-F]{7,39}$'; then
+            RESOLVED_SHA=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/commits/$RAW_COMMIT" | \
+              python3 -c "import sys, json; print(json.load(sys.stdin).get('sha', ''))" 2>/dev/null || true)
+            RESOLVED_SHA="${RESOLVED_SHA,,}"
+            if ! echo "$RESOLVED_SHA" | grep -E -q '^[0-9a-f]{40}$'; then
+              echo "CRITICAL: Could not resolve short commit SHA '$RAW_COMMIT' in '${{ github.repository }}'."
+              exit 1
+            fi
+            echo "Resolved short SHA '$RAW_COMMIT' to full commit SHA: $RESOLVED_SHA"
           else
-            RESOLVED_SHA="${{ github.sha }}"
-            echo "Resolved commit SHA: $RESOLVED_SHA"
+            echo "CRITICAL: Invalid git_commit_sha '$RAW_COMMIT'. Must be empty, 'HEAD', or a 7-40 char hex SHA."
+            exit 1
           fi
 
-          echo "target_commit=$RESOLVED_SHA" >> $GITHUB_OUTPUT
+          # Verify target commit exists in repository and, for production/staging, is an approved master commit
+          COMMIT_HTTP=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/commits/$RESOLVED_SHA")
+          if [ "$COMMIT_HTTP" != "200" ]; then
+            echo "CRITICAL: Target commit '$RESOLVED_SHA' was not found in '${{ github.repository }}' (HTTP $COMMIT_HTTP)."
+            exit 1
+          fi
+
+          if [ "$TARGET_ENV" = "production" ] || [ "$TARGET_ENV" = "staging" ]; then
+            COMPARE_STATUS=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/compare/master...$RESOLVED_SHA" | \
+              python3 -c "import sys, json; print(json.load(sys.stdin).get('status', ''))" 2>/dev/null || true)
+            if [ "$COMPARE_STATUS" != "identical" ] && [ "$COMPARE_STATUS" != "behind" ]; then
+              echo "CRITICAL POLICY VIOLATION: Commit '$RESOLVED_SHA' is not on 'master' (compare status='$COMPARE_STATUS')."
+              exit 1
+            fi
+            echo "Verified commit '$RESOLVED_SHA' is an approved 'master' commit (status=$COMPARE_STATUS)."
+          fi
+
+          IMAGE_TAG="${{ github.event.inputs.image_tag }}"
+          IMAGE_TAG="$(echo "$IMAGE_TAG" | xargs)"
+          IMAGE_TAG_LOWER="${IMAGE_TAG,,}"
+          if [ -z "$IMAGE_TAG" ] || [ "$IMAGE_TAG_LOWER" = "latest" ] || [ "$IMAGE_TAG_LOWER" = "master" ] || [ "$IMAGE_TAG_LOWER" = "main" ] || [ "$IMAGE_TAG_LOWER" = "staging" ] || [ "$IMAGE_TAG_LOWER" = "dev" ] || [ "$IMAGE_TAG_LOWER" = "head" ]; then
+            echo "CRITICAL POLICY VIOLATION: Deploying mutable or empty tag '$IMAGE_TAG' is strictly forbidden."
+            echo "Deployments must specify an exact immutable tag produced by CI (e.g., sha-<7char_sha> or vX.Y.Z)."
+            exit 1
+          fi
+
+          if ! echo "$IMAGE_TAG" | grep -E -q '^(sha-[0-9a-fA-F]{7,40}|v[0-9]+(\.[0-9]+)*(-[a-zA-Z0-9.]+)?)$'; then
+            echo "CRITICAL: Image tag '$IMAGE_TAG' does not conform to required immutable tag format (sha-<7+ hex> or vX.Y.Z)."
+            exit 1
+          fi
+
+          if echo "$IMAGE_TAG" | grep -E -q '^sha-'; then
+            TAG_SHA="${IMAGE_TAG#sha-}"
+            TAG_SHA_LOWER="${TAG_SHA,,}"
+            if [ "$TAG_SHA_LOWER" = "0000000" ] || [[ "${RESOLVED_SHA,,}" != "${TAG_SHA_LOWER}"* ]]; then
+              echo "CRITICAL POLICY VIOLATION: Immutable image tag '$IMAGE_TAG' does not match target commit '$RESOLVED_SHA'."
+              echo "Expected tag prefix 'sha-${RESOLVED_SHA:0:7}' matching the CI build for this commit."
+              exit 1
+            fi
+          fi
+
+          echo "target_commit=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
           echo "Explicit confirmation received. Target Environment: $TARGET_ENV"
           echo "Verified Immutable Image Tag: $IMAGE_TAG"
           echo "Target Commit SHA: $RESOLVED_SHA"
@@ -113,29 +176,66 @@ jobs:
       - name: Check out target commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.resolve_target.outputs.target_commit || github.sha }}
+          ref: ${{ steps.resolve_target.outputs.target_commit }}
           lfs: true
 
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Install dependencies
+      - name: Prepare Runner Python Environment (Cached)
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          set -euo pipefail
+          RUNNER_VENV="$HOME/.cache/cyclone-runner-venv"
+          REQ_HASH_FILE="$RUNNER_VENV/.requirements.sha256"
+          CURRENT_HASH=$(sha256sum requirements.txt | awk '{print $1}')
+
+          if [ ! -x "$RUNNER_VENV/bin/python" ] || [ ! -x "$RUNNER_VENV/bin/pytest" ]; then
+            echo "Initializing dedicated runner virtualenv at $RUNNER_VENV..."
+            python3 -m venv "$RUNNER_VENV"
+          fi
+
+          STORED_HASH=""
+          if [ -f "$REQ_HASH_FILE" ]; then
+            STORED_HASH=$(cat "$REQ_HASH_FILE")
+          fi
+
+          if [ "$CURRENT_HASH" != "$STORED_HASH" ]; then
+            echo "Installing/updating runner Python dependencies for requirements.txt ($CURRENT_HASH)..."
+            "$RUNNER_VENV/bin/pip" install --upgrade pip
+            "$RUNNER_VENV/bin/pip" install -r requirements.txt pytest
+            echo "$CURRENT_HASH" > "$REQ_HASH_FILE"
+          else
+            echo "Reusing cached runner virtualenv at $RUNNER_VENV (requirements.txt unchanged)."
+          fi
+
+          echo "$RUNNER_VENV/bin" >> "$GITHUB_PATH"
+
+      - name: Seed Offline W&B Artifact Cache
+        run: |
+          CACHE_DEST=".wandb_artifacts_cache/bhavanishreddy69-na_cyclone-preparedness-assistant_village-preparedness-classifier_v0"
+          mkdir -p "$CACHE_DEST"
+          cp -r models/render_artifact/. "$CACHE_DEST"/
 
       - name: Verify Model Registry and Artifact Integrity
         run: |
-          python scripts/model_registry_cli.py validate
+          python3 scripts/model_registry_cli.py validate
 
       - name: Run Model Quality Gates Regression
+        env:
+          PYTHONPATH: .
+          WANDB_MODE: offline
+          WANDB_CACHE_DIR: .wandb_artifacts_cache
         run: |
           pytest tests/test_model_quality_gates.py -v
 
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: ${{ github.event.inputs.target_environment != 'simulation' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Execute Controlled Deployment with Health Verification and Rollback Guard
         run: |
+          set -euo pipefail
           SIM_FLAG=""
           if [ "${{ github.event.inputs.target_environment }}" = "simulation" ]; then
             SIM_FLAG="--simulate"
@@ -145,13 +245,22 @@ jobs:
           REPO_OWNER="${REPO_OWNER:-${{ github.repository_owner }}}"
           REPO_OWNER="${REPO_OWNER,,}"
 
+          export CYCLONE_DEPLOY_STATE_DIR="${CYCLONE_DEPLOY_STATE_DIR:-$HOME/.local/state/cyclone-intel-deploy}"
+          mkdir -p "$CYCLONE_DEPLOY_STATE_DIR" logs
+
           python3 scripts/deploy_production.py \
             --image-tag "${{ github.event.inputs.image_tag }}" \
-            --commit-sha "${{ steps.resolve_target.outputs.target_commit || github.sha }}" \
+            --commit-sha "${{ steps.resolve_target.outputs.target_commit }}" \
             --repo-owner "$REPO_OWNER" \
             --services "${{ github.event.inputs.services }}" \
             --health-timeout 60 \
+            --log-file logs/deployment.log \
             $SIM_FLAG
+
+      - name: Execute Local Post-Deployment Validation Suite
+        if: ${{ github.event.inputs.target_environment != 'simulation' }}
+        run: |
+          python3 scripts/validate_deployment.py --proxy-url http://127.0.0.1 --api-url http://127.0.0.1:8000
 
       - name: Execute Post-Deployment Smoke Tests
         if: ${{ github.event.inputs.public_tunnel_url != '' && github.event.inputs.enable_smoke_tests == 'true' }}

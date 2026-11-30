@@ -32,11 +32,23 @@ from typing import Any, Dict, List, Optional, Tuple
 import urllib.error
 import urllib.request
 
+
+def resolve_state_dir() -> Path:
+    """Return persistent host state directory outside ephemeral runner checkout."""
+    env_dir = os.environ.get("CYCLONE_DEPLOY_STATE_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser()
+    return Path.home() / ".local" / "state" / "cyclone-intel-deploy"
+
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LOGS_DIR = PROJECT_ROOT / "logs"
-DEPLOYMENT_STATE_FILE = PROJECT_ROOT / ".deployment_state.json"
-ROLLBACK_BACKUP_FILE = LOGS_DIR / "rollback_state.json"
-DEPLOYMENT_LOCK_FILE = LOGS_DIR / ".deploy.lock"
+STATE_DIR = resolve_state_dir()
+DEPLOYMENT_STATE_FILE = STATE_DIR / "deployment_state.json"
+ROLLBACK_BACKUP_FILE = STATE_DIR / "rollback_state.json"
+DEPLOYMENT_LOCK_FILE = STATE_DIR / ".deploy.lock"
+LEGACY_DEPLOYMENT_STATE_FILE = PROJECT_ROOT / ".deployment_state.json"
+LEGACY_ROLLBACK_BACKUP_FILE = LOGS_DIR / "rollback_state.json"
 
 SERVICE_METADATA = {
     "api": {
@@ -347,6 +359,40 @@ def get_container_info(container_name: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def detect_port_80_conflict() -> Optional[str]:
+    """Detect whether standalone cyclone-nginx or another non-frontend container owns port 80."""
+    nginx_info = get_container_info("cyclone-nginx")
+    if nginx_info and nginx_info.get("status") == "running":
+        return (
+            "Standalone container 'cyclone-nginx' is running and holds host port 80 "
+            "(serving Cloudflare Tunnel -> http://127.0.0.1:80). Frontend container cutover is blocked "
+            "until a controlled port-80 handoff is executed. Deploy 'api' and/or 'dashboard' "
+            "independently instead (e.g., services=api or services=api,dashboard)."
+        )
+
+    ps_proc = run_command(
+        ["docker", "ps", "--filter", "status=running", "--format", "{{.Names}}\t{{.Ports}}"],
+        check=False,
+    )
+    if ps_proc.returncode == 0 and isinstance(getattr(ps_proc, "stdout", None), str):
+        for line in ps_proc.stdout.splitlines():
+            if not line.strip():
+                continue
+            parts = line.split("\t", 1)
+            name = parts[0].strip()
+            ports = parts[1] if len(parts) > 1 else ""
+            if name in {"cyclone-frontend", "cyclone-ci-frontend-test"}:
+                continue
+            if name == "cyclone-nginx" or re.search(r"(?:^|[,\s])(?:\[::\]|0\.0\.0\.0|127\.0\.0\.1)?:80->", ports):
+                return (
+                    f"Running container '{name}' conflicts with host port 80 ({ports or 'host-networked'}). "
+                    "Frontend container cutover is blocked until port 80 ownership is handed off. "
+                    "Deploy 'api' and/or 'dashboard' independently instead."
+                )
+
+    return None
+
+
 def execute_preflight_checks(
     logger: logging.Logger,
     image_tag: str,
@@ -395,7 +441,15 @@ def execute_preflight_checks(
         return False
     logger.info(f"  ✅ Preflight: Docker Compose configuration '{compose_file}' is valid.")
 
-    # 5. Image Pre-pull and Provenance Verification (All target services upfront)
+    # 5. Port-80 / cyclone-nginx Conflict Guard for Frontend Cutover
+    if not is_simulation and "frontend" in services:
+        port_80_conflict = detect_port_80_conflict()
+        if port_80_conflict:
+            logger.critical(f"Preflight check failed: {port_80_conflict}")
+            return False
+        logger.info("  ✅ Preflight: Port 80 ownership verified safe for frontend cutover.")
+
+    # 6. Image Pre-pull and Provenance Verification (All target services upfront)
     if not is_simulation:
         for svc in services:
             meta = SERVICE_METADATA.get(svc)
@@ -485,9 +539,14 @@ def detect_changed_services(
 
     # Auto-detection mode using git diff or last deployed state
     last_state = {}
-    if DEPLOYMENT_STATE_FILE.exists():
+    state_file = (
+        DEPLOYMENT_STATE_FILE
+        if DEPLOYMENT_STATE_FILE.exists()
+        else (LEGACY_DEPLOYMENT_STATE_FILE if LEGACY_DEPLOYMENT_STATE_FILE.exists() else DEPLOYMENT_STATE_FILE)
+    )
+    if state_file.exists():
         try:
-            with open(DEPLOYMENT_STATE_FILE, "r", encoding="utf-8") as f:
+            with open(state_file, "r", encoding="utf-8") as f:
                 last_state = json.load(f)
         except Exception as e:
             logger.warning(f"Could not read previous deployment state: {e}")
@@ -581,8 +640,11 @@ def execute_rollback(
 ) -> bool:
     logger.critical("🚨 INITIATING AUTOMATIC ROLLBACK TO PREVIOUS WORKING IMAGES 🚨")
     backup_file = ROLLBACK_BACKUP_FILE
-    if not backup_file.exists() and Path("/tmp/cyclone_deploy_rollback_state.json").exists():
-        backup_file = Path("/tmp/cyclone_deploy_rollback_state.json")
+    if not backup_file.exists():
+        if LEGACY_ROLLBACK_BACKUP_FILE.exists():
+            backup_file = LEGACY_ROLLBACK_BACKUP_FILE
+        elif Path("/tmp/cyclone_deploy_rollback_state.json").exists():
+            backup_file = Path("/tmp/cyclone_deploy_rollback_state.json")
 
     resolved_proj = (
         project_name
@@ -804,10 +866,12 @@ def deploy_production(
             logger.info(
                 f"Executing deployment cutover [Stage {batch_index}/{len(batches)}]: {batch_services}"
             )
+            up_flags = ["up", "-d", "--build", "--no-deps"] if simulate else ["up", "-d", "--no-deps"]
             cmd = (
                 ["docker", "compose"]
                 + project_args
-                + ["-f", compose_file, "up", "-d", "--no-deps"]
+                + ["-f", compose_file]
+                + up_flags
                 + batch_compose_services
             )
             proc = subprocess.run(cmd, env=env, cwd=str(PROJECT_ROOT), capture_output=True, text=True)
@@ -868,6 +932,7 @@ def deploy_production(
                 "status": "SUCCESS",
             }
             try:
+                DEPLOYMENT_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
                 with open(DEPLOYMENT_STATE_FILE, "w", encoding="utf-8") as f:
                     json.dump(deployment_record, f, indent=2)
                 logger.info(f"Deployment record written to {DEPLOYMENT_STATE_FILE}")
@@ -879,6 +944,8 @@ def deploy_production(
         logger.info("=" * 65)
         return 0
     finally:
+        if simulate and simulate_failure:
+            os.environ.pop("SIMULATE_HEALTH_FAILURE", None)
         if lock is not None:
             lock.__exit__(None, None, None)
 

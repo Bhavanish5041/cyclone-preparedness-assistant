@@ -623,3 +623,102 @@ def test_record_current_deployment_state_includes_compose_project(tmp_path):
             assert state["compose_project"] == "cyclone-preparedness-assistant"
             saved_content = json.loads((tmp_path / "rollback.json").read_text())
             assert saved_content["compose_project"] == "cyclone-preparedness-assistant"
+
+
+# ============================================================================
+# PERSISTENT STATE DIRECTORY & PORT-80 CONFLICT PREFLIGHT TESTS
+# ============================================================================
+
+def test_resolve_state_dir_uses_env_override_and_persists_outside_repo(monkeypatch, tmp_path):
+    """Verify deployment state directory uses CYCLONE_DEPLOY_STATE_DIR outside checkout."""
+    from scripts.deploy_production import resolve_state_dir
+
+    custom_dir = tmp_path / "persistent_deploy_state"
+    monkeypatch.setenv("CYCLONE_DEPLOY_STATE_DIR", str(custom_dir))
+    resolved = resolve_state_dir()
+    assert resolved == custom_dir
+    assert PROJECT_ROOT not in resolved.parents
+
+
+def test_detect_port_80_conflict_blocks_when_cyclone_nginx_running():
+    """Verify detect_port_80_conflict blocks frontend cutover when standalone cyclone-nginx is running."""
+    from scripts.deploy_production import detect_port_80_conflict
+
+    nginx_running = {"status": "running", "image": "nginx:alpine", "health": "none"}
+    with mock.patch("scripts.deploy_production.get_container_info", return_value=nginx_running):
+        conflict = detect_port_80_conflict()
+        assert conflict is not None
+        assert "cyclone-nginx" in conflict
+        assert "port 80" in conflict.lower()
+
+
+def test_preflight_blocks_frontend_when_cyclone_nginx_owns_port_80():
+    """Verify execute_preflight_checks rejects frontend cutover when cyclone-nginx owns port 80."""
+    logger = setup_logger()
+    with mock.patch("scripts.deploy_production.run_command", return_value=mock.Mock(returncode=0)):
+        with mock.patch("shutil.disk_usage", return_value=(100 * 10**9, 50 * 10**9, 50 * 10**9)):
+            with mock.patch(
+                "scripts.deploy_production.detect_port_80_conflict",
+                return_value="Standalone container 'cyclone-nginx' is running and holds host port 80.",
+            ):
+                ok = execute_preflight_checks(
+                    logger=logger,
+                    image_tag="sha-00a4149",
+                    repo_owner="bhavanish5041",
+                    services=["api", "frontend"],
+                    compose_file="docker-compose.yml",
+                    is_simulation=False,
+                )
+                assert ok is False
+
+
+def test_preflight_allows_api_and_dashboard_independently_when_cyclone_nginx_running():
+    """Verify api and dashboard can still pass preflight when cyclone-nginx owns port 80."""
+    logger = setup_logger()
+    with mock.patch("scripts.deploy_production.run_command", return_value=mock.Mock(returncode=0)):
+        with mock.patch("shutil.disk_usage", return_value=(100 * 10**9, 50 * 10**9, 50 * 10**9)):
+            with mock.patch(
+                "scripts.deploy_production.detect_port_80_conflict",
+                return_value="Standalone container 'cyclone-nginx' is running and holds host port 80.",
+            ):
+                ok = execute_preflight_checks(
+                    logger=logger,
+                    image_tag="sha-00a4149",
+                    repo_owner="bhavanish5041",
+                    services=["api", "dashboard"],
+                    compose_file="docker-compose.yml",
+                    is_simulation=False,
+                )
+                assert ok is True
+
+
+def test_simulation_mode_bypasses_port_80_guard_and_uses_isolated_ports(tmp_path):
+    """Verify simulation mode runs on isolated ports (8008/8088) without touching production containers."""
+    logger = setup_logger()
+    lock_file = tmp_path / ".deploy.lock"
+    compose_cmds = []
+
+    def mock_sub_run(cmd, *args, **kwargs):
+        compose_cmds.append(cmd)
+        return mock.Mock(returncode=0)
+
+    with mock.patch("scripts.deploy_production.DEPLOYMENT_LOCK_FILE", lock_file):
+        with mock.patch(
+            "scripts.deploy_production.detect_port_80_conflict",
+            return_value="Standalone container 'cyclone-nginx' is running and holds host port 80.",
+        ):
+            with mock.patch("scripts.deploy_production.perform_health_checks", return_value=True):
+                with mock.patch("scripts.deploy_production.run_command", return_value=mock.Mock(returncode=0)):
+                    with mock.patch("scripts.deploy_production.subprocess.run", side_effect=mock_sub_run):
+                        ret = deploy_production(
+                            image_tag="sha-00a4149",
+                            simulate=True,
+                            logger=logger,
+                        )
+                        assert ret == 0
+
+    assert len(compose_cmds) == 2
+    for cmd in compose_cmds:
+        assert "cyclone-ci-test" in cmd
+        assert "docker-compose.test.yml" in cmd
+        assert "--build" in cmd

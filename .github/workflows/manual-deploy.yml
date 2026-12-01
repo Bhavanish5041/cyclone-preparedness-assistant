@@ -312,30 +312,127 @@ jobs:
           python3 scripts/validate_deployment.py --proxy-url http://127.0.0.1 --api-url http://127.0.0.1:8000
 
       - name: Execute Post-Deployment Smoke Tests
-        if: ${{ github.event.inputs.public_tunnel_url != '' && github.event.inputs.enable_smoke_tests == 'true' }}
+        if: ${{ github.event.inputs.target_environment != 'simulation' && github.event.inputs.public_tunnel_url != '' && github.event.inputs.enable_smoke_tests == 'true' }}
+        env:
+          TARGET_TUNNEL_URL: ${{ github.event.inputs.public_tunnel_url }}
         run: |
-          TARGET="${{ github.event.inputs.public_tunnel_url }}"
-          echo "Executing post-deployment remote smoke tests against $TARGET..."
-          python3 -c "
-          import urllib.request, json, sys
-          endpoints = [
-              '$TARGET/health',
-              '$TARGET/ready',
-              '$TARGET/api/health',
-              '$TARGET/api/dashboard/overview',
-              '$TARGET/api/districts',
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json
+          import os
+          import sys
+          import urllib.parse
+          import urllib.request
+
+          raw_url = os.environ.get("TARGET_TUNNEL_URL", "").strip()
+          target = raw_url.rstrip("/")
+          parsed = urllib.parse.urlparse(target)
+          if (
+              parsed.scheme.lower() != "https"
+              or not parsed.netloc
+              or parsed.username
+              or parsed.password
+              or any(ch.isspace() for ch in target)
+          ):
+              print("CRITICAL: Invalid public_tunnel_url; expected an https://<host> URL.", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Executing read-only post-deployment smoke tests against {target}...")
+
+          def check_frontend(body: str, content_type: str) -> None:
+              lowered = body.lower()
+              if "html" not in content_type.lower() and "<html" not in lowered:
+                  raise ValueError("expected HTML document from frontend root '/'")
+              if 'id="root"' not in lowered and "cyclone intel" not in lowered:
+                  raise ValueError("frontend root HTML missing expected application markers")
+
+          def check_health(body: str, _ct: str) -> None:
+              data = json.loads(body)
+              if data.get("status") != "healthy":
+                  raise ValueError(f"unexpected health status: {data.get('status')!r}")
+              if data.get("dataset_loaded") is not True:
+                  raise ValueError("dataset_loaded is not True")
+              if data.get("model_loaded") is not True:
+                  raise ValueError("model_loaded is not True")
+              total_units = data.get("total_units")
+              if not isinstance(total_units, int) or isinstance(total_units, bool) or total_units <= 0:
+                  raise ValueError("total_units must be a positive integer")
+
+          def check_ready(body: str, _ct: str) -> None:
+              data = json.loads(body)
+              if data.get("ready") is not True:
+                  raise ValueError(f"ready is not True: {data.get('ready')!r}")
+              if data.get("dataset_loaded") is not True or data.get("model_loaded") is not True:
+                  raise ValueError("readiness dependencies are not loaded")
+
+          def check_dashboard_overview(body: str, _ct: str) -> None:
+              data = json.loads(body)
+              total_units = data.get("total_units")
+              if not isinstance(total_units, int) or isinstance(total_units, bool) or total_units <= 0:
+                  raise ValueError("total_units must be a positive integer")
+              if not isinstance(data.get("districts"), list) or not data["districts"]:
+                  raise ValueError("districts list is missing or empty")
+              if not isinstance(data.get("priority_band_counts"), dict):
+                  raise ValueError("priority_band_counts object is missing")
+
+          def check_districts(body: str, _ct: str) -> None:
+              data = json.loads(body)
+              total = data.get("total_districts")
+              districts = data.get("districts")
+              if not isinstance(total, int) or isinstance(total, bool) or total <= 0:
+                  raise ValueError("total_districts must be a positive integer")
+              if not isinstance(districts, list) or len(districts) != total:
+                  raise ValueError("districts list length does not match total_districts")
+
+          def check_openapi(body: str, _ct: str) -> None:
+              data = json.loads(body)
+              openapi_ver = data.get("openapi", "")
+              if not isinstance(openapi_ver, str) or not openapi_ver.startswith("3."):
+                  raise ValueError("missing or invalid OpenAPI 3.x version")
+              if not isinstance(data.get("paths"), dict) or not data["paths"]:
+                  raise ValueError("OpenAPI paths object is missing or empty")
+              if not isinstance(data.get("info"), dict) or not data["info"].get("title"):
+                  raise ValueError("OpenAPI info.title is missing")
+
+          checks = [
+              ("/", check_frontend),
+              ("/health", check_health),
+              ("/ready", check_ready),
+              ("/api/health", check_health),
+              ("/api/dashboard/overview", check_dashboard_overview),
+              ("/api/districts", check_districts),
+              ("/openapi.json", check_openapi),
           ]
-          for ep in endpoints:
+
+          failures = 0
+          for path, validator in checks:
+              url = f"{target}{path}"
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "User-Agent": "DeploymentSmokeTest/1.0",
+                      "Accept": "application/json, text/html",
+                  },
+                  method="GET",
+              )
               try:
-                  req = urllib.request.Request(ep, headers={'User-Agent': 'DeploymentSmokeTest/1.0'})
                   with urllib.request.urlopen(req, timeout=20) as resp:
-                      assert resp.status == 200, f'Endpoint {ep} returned {resp.status}'
-                      print(f'PASS: [200] {ep}')
-              except Exception as e:
-                  print(f'FAIL: {ep} -> {e}')
-                  sys.exit(1)
-          print('All post-deployment smoke tests passed successfully.')
-          "
+                      if resp.status != 200:
+                          raise ValueError(f"HTTP {resp.status}")
+                      content_type = resp.headers.get("Content-Type", "")
+                      body = resp.read().decode("utf-8", errors="replace")
+                      validator(body, content_type)
+                      print(f"PASS: [200] GET {path}")
+              except Exception as exc:
+                  print(f"FAIL: GET {path} -> {type(exc).__name__}: {exc}", file=sys.stderr)
+                  failures += 1
+
+          if failures:
+              print(f"Smoke tests failed: {failures}/{len(checks)} endpoint checks failed.", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"All {len(checks)}/{len(checks)} post-deployment smoke tests passed successfully.")
+          EOF
 
       - name: Upload Deployment Audit Log
         if: always()

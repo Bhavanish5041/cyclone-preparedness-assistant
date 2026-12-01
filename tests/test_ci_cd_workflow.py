@@ -18,6 +18,7 @@ Verifies:
 """
 
 import glob
+import json
 import os
 from pathlib import Path
 import stat
@@ -385,3 +386,190 @@ def test_cd_workflow_git_lfs_verification_fails_on_unhydrated_pointers(cd_workfl
     target_file.write_bytes(b"PAR1realparquetbytes")
     res_valid = _run_lfs_verify_step_with_mock_git(tmp_path, verify_script, f"{oid} * {rel_path}")
     assert res_valid.returncode == 0, f"Expected verification to pass when hydrated: {res_valid.stderr}"
+
+
+def test_cd_workflow_external_smoke_test_guards_and_contracts(cd_workflow_data):
+    """Verify external smoke tests are excluded from simulation and validate all required read-only endpoints."""
+    _, smoke_step = _find_cd_step(cd_workflow_data, name_substring="Execute Post-Deployment Smoke Tests")
+    assert smoke_step is not None, "CD workflow must define Execute Post-Deployment Smoke Tests step"
+
+    condition = smoke_step.get("if", "")
+    assert "github.event.inputs.target_environment != 'simulation'" in condition, (
+        "External smoke tests must be explicitly excluded during simulation"
+    )
+    assert "github.event.inputs.public_tunnel_url != ''" in condition, (
+        "External smoke tests must require a non-empty public_tunnel_url"
+    )
+    assert "github.event.inputs.enable_smoke_tests == 'true'" in condition, (
+        "External smoke tests must require enable_smoke_tests == 'true'"
+    )
+
+    step_env = smoke_step.get("env", {})
+    assert step_env.get("TARGET_TUNNEL_URL") == "${{ github.event.inputs.public_tunnel_url }}"
+
+    script = smoke_step.get("run", "")
+    assert "rstrip(\"/\")" in script, "Smoke test script must normalize trailing '/' from URL"
+    assert "urlparse" in script and '"https"' in script, "Smoke test script must enforce HTTPS URLs"
+    assert 'method="GET"' in script, "Smoke tests must explicitly issue read-only GET requests"
+    assert "json.loads" in script, "Smoke tests must parse and validate JSON responses"
+
+    for forbidden in ["/api/models/predict", "/api/assistant/chat", "POST", "PUT", "DELETE", "PATCH"]:
+        assert forbidden not in script, f"Smoke tests must remain read-only and never use '{forbidden}'"
+
+    required_endpoints = [
+        '"/"',
+        '"/health"',
+        '"/ready"',
+        '"/api/health"',
+        '"/api/dashboard/overview"',
+        '"/api/districts"',
+        '"/openapi.json"',
+    ]
+    for ep in required_endpoints:
+        assert ep in script, f"Smoke test script must cover required endpoint {ep}"
+
+
+def _run_smoke_script_with_mock_urllib(
+    tmp_path: Path,
+    smoke_script: str,
+    target_url: str,
+    responses_by_path: dict | None = None,
+) -> tuple[subprocess.CompletedProcess, list[dict]]:
+    """Execute the workflow smoke-test script with a local sitecustomize urllib stub."""
+    stub_dir = tmp_path / "stub"
+    stub_dir.mkdir(exist_ok=True)
+    log_file = tmp_path / "requests.json"
+    fixtures_file = tmp_path / "fixtures.json"
+    fixtures_file.write_text(json.dumps(responses_by_path or {}), encoding="utf-8")
+
+    (stub_dir / "sitecustomize.py").write_text(
+        "import json, os, urllib.parse, urllib.request\n"
+        "from pathlib import Path\n"
+        "_FIXTURES = json.loads(Path(os.environ['SMOKE_FIXTURES']).read_text())\n"
+        "_LOG = Path(os.environ['SMOKE_LOG'])\n"
+        "_CALLS = []\n"
+        "class _FakeResp:\n"
+        "    def __init__(self, status, body, ctype):\n"
+        "        self.status = status\n"
+        "        self._body = body.encode('utf-8')\n"
+        "        self.headers = {'Content-Type': ctype}\n"
+        "    def read(self):\n"
+        "        return self._body\n"
+        "    def __enter__(self):\n"
+        "        return self\n"
+        "    def __exit__(self, *args):\n"
+        "        return False\n"
+        "def _fake_urlopen(req, timeout=20):\n"
+        "    url = req.full_url\n"
+        "    parsed = urllib.parse.urlparse(url)\n"
+        "    _CALLS.append({'url': url, 'method': req.get_method(), 'timeout': timeout, 'path': parsed.path})\n"
+        "    _LOG.write_text(json.dumps(_CALLS))\n"
+        "    entry = _FIXTURES.get(parsed.path, {'status': 404, 'body': '{}', 'ctype': 'application/json'})\n"
+        "    return _FakeResp(entry['status'], entry['body'], entry['ctype'])\n"
+        "urllib.request.urlopen = _fake_urlopen\n",
+        encoding="utf-8",
+    )
+
+    env = os.environ.copy()
+    env["TARGET_TUNNEL_URL"] = target_url
+    env["PYTHONPATH"] = f"{stub_dir}:{env.get('PYTHONPATH', '')}".rstrip(":")
+    env["SMOKE_FIXTURES"] = str(fixtures_file)
+    env["SMOKE_LOG"] = str(log_file)
+    proc = subprocess.run(["bash", "-c", smoke_script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    calls = json.loads(log_file.read_text(encoding="utf-8")) if log_file.is_file() else []
+    return proc, calls
+
+
+def _valid_smoke_fixtures() -> dict:
+    return {
+        "/": {
+            "status": 200,
+            "ctype": "text/html; charset=utf-8",
+            "body": (
+                "<!doctype html><html><head><title>CYCLONE INTEL</title></head>"
+                '<body><div id="root"></div></body></html>'
+            ),
+        },
+        "/health": {
+            "status": 200,
+            "ctype": "application/json",
+            "body": json.dumps({"status": "healthy", "dataset_loaded": True, "model_loaded": True, "total_units": 1879}),
+        },
+        "/ready": {
+            "status": 200,
+            "ctype": "application/json",
+            "body": json.dumps({"ready": True, "dataset_loaded": True, "model_loaded": True, "version": "2.0.0"}),
+        },
+        "/api/health": {
+            "status": 200,
+            "ctype": "application/json",
+            "body": json.dumps({"status": "healthy", "dataset_loaded": True, "model_loaded": True, "total_units": 1879}),
+        },
+        "/api/dashboard/overview": {
+            "status": 200,
+            "ctype": "application/json",
+            "body": json.dumps({"total_units": 1879, "districts": [{"district_name": "Udupi"}], "priority_band_counts": {}}),
+        },
+        "/api/districts": {
+            "status": 200,
+            "ctype": "application/json",
+            "body": json.dumps({"total_districts": 3, "districts": [{}, {}, {}]}),
+        },
+        "/openapi.json": {
+            "status": 200,
+            "ctype": "application/json",
+            "body": json.dumps({"openapi": "3.1.0", "info": {"title": "Cyclone API"}, "paths": {"/health": {}}}),
+        },
+    }
+
+
+def test_cd_workflow_external_smoke_test_url_validation_and_contract_checks(cd_workflow_data, tmp_path):
+    """Verify URL normalization, HTTPS enforcement, read-only GETs, and JSON/HTML response validation."""
+    _, smoke_step = _find_cd_step(cd_workflow_data, name_substring="Execute Post-Deployment Smoke Tests")
+    assert smoke_step is not None
+    smoke_script = smoke_step["run"]
+
+    # 1. Non-HTTPS and malformed URLs must fail before issuing any HTTP request
+    for bad_url in ["http://example.trycloudflare.com", "not-a-url", "https://", "https://user:pass@example.com"]:
+        proc, calls = _run_smoke_script_with_mock_urllib(tmp_path, smoke_script, bad_url, _valid_smoke_fixtures())
+        assert proc.returncode != 0, f"Expected non-HTTPS/invalid URL '{bad_url}' to fail"
+        assert "Invalid public_tunnel_url" in proc.stderr
+        assert calls == [], f"No HTTP requests should be sent for invalid URL '{bad_url}'"
+
+    # 2. Trailing '/' is stripped and all 7 endpoints pass with valid payloads
+    fixtures = _valid_smoke_fixtures()
+    proc_ok, calls_ok = _run_smoke_script_with_mock_urllib(
+        tmp_path, smoke_script, "https://sample.trycloudflare.com///", fixtures
+    )
+    assert proc_ok.returncode == 0, f"Expected valid smoke run to pass: {proc_ok.stderr}"
+    assert [c["url"] for c in calls_ok] == [
+        "https://sample.trycloudflare.com/",
+        "https://sample.trycloudflare.com/health",
+        "https://sample.trycloudflare.com/ready",
+        "https://sample.trycloudflare.com/api/health",
+        "https://sample.trycloudflare.com/api/dashboard/overview",
+        "https://sample.trycloudflare.com/api/districts",
+        "https://sample.trycloudflare.com/openapi.json",
+    ]
+    assert all(c["method"] == "GET" for c in calls_ok)
+
+    # 3. Unready /ready payload must fail even when HTTP 200 is returned
+    bad_ready = _valid_smoke_fixtures()
+    bad_ready["/ready"]["body"] = json.dumps({"ready": False, "dataset_loaded": True, "model_loaded": False})
+    proc_ready_fail, _ = _run_smoke_script_with_mock_urllib(
+        tmp_path, smoke_script, "https://sample.trycloudflare.com", bad_ready
+    )
+    assert proc_ready_fail.returncode != 0
+    assert "FAIL: GET /ready" in proc_ready_fail.stderr
+
+    # 4. Non-JSON or broken frontend / OpenAPI responses must fail
+    bad_json = _valid_smoke_fixtures()
+    bad_json["/openapi.json"]["body"] = "not-json"
+    bad_json["/"]["body"] = "plain error text"
+    bad_json["/"]["ctype"] = "text/plain"
+    proc_bad_body, _ = _run_smoke_script_with_mock_urllib(
+        tmp_path, smoke_script, "https://sample.trycloudflare.com", bad_json
+    )
+    assert proc_bad_body.returncode != 0
+    assert "FAIL: GET / " in proc_bad_body.stderr
+    assert "FAIL: GET /openapi.json" in proc_bad_body.stderr

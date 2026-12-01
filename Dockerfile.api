@@ -38,6 +38,7 @@ COPY api/ /app/api/
 COPY src/ /app/src/
 COPY data/processed/ /app/data/processed/
 COPY models/ /app/models/
+COPY reports/ /app/reports/
 
 # Seed immutable offline W&B artifact cache from tracked render_artifact bundle
 COPY models/render_artifact/ \

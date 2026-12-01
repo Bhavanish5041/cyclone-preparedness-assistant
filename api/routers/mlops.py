@@ -102,3 +102,30 @@ async def get_mlops_infrastructure(
         api_health=health,
         prometheus=get_prometheus_snapshot(),
     )
+
+
+@router.get(
+    "/summary",
+    summary="Compact MLOps summary combining health, active model, drift share, and Prometheus metrics",
+)
+def get_mlops_summary(
+    service: DecisionSupportService = Depends(get_service),
+    model: Optional[RegisteredModelContainer] = Depends(get_model),
+) -> Dict[str, Any]:
+    """Return a compact JSON summary for Grafana Infinity/JSON panels and quick health checks."""
+    health = _build_api_health_summary(service, model)
+    overview = get_mlops_overview_snapshot(api_health=health)
+    experiments = get_mlops_experiments_snapshot()
+    drift_summary = experiments.get("drift_simulation") or {}
+    return {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "status": health["status"],
+        "api_health": health,
+        "champion": overview.get("champion"),
+        "latest_drift_simulation": {
+            "available": drift_summary.get("available", False),
+            "scenarios_count": drift_summary.get("scenarios_count", 0),
+            "scenarios": drift_summary.get("scenarios", []),
+        },
+        "prometheus": get_prometheus_snapshot(),
+    }

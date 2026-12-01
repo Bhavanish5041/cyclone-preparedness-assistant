@@ -1,0 +1,67 @@
+groups:
+  - name: cyclone_mlops_alerts
+    rules:
+      - alert: HighApiErrorRate
+        expr: >
+          (
+            sum(rate(cyclone_http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(cyclone_http_requests_total[5m])), 1)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          service: cyclone-api
+        annotations:
+          summary: "High HTTP 5xx error rate on Cyclone API"
+          description: "More than 5% of HTTP requests returned 5xx over the last 5 minutes."
+
+      - alert: ModelInferenceErrorsDetected
+        expr: increase(cyclone_model_inference_errors_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: cyclone-api
+        annotations:
+          summary: "Model inference errors detected"
+          description: "One or more inference errors recorded on /api/models/predict in the last 5 minutes."
+
+      - alert: HighInferenceLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(cyclone_model_inference_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: cyclone-api
+        annotations:
+          summary: "Model inference p95 latency above 500ms"
+          description: "95th percentile inference latency exceeded 0.5s for 2 minutes."
+
+      - alert: SurrogateModelUnloaded
+        expr: cyclone_model_loaded == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: cyclone-api
+        annotations:
+          summary: "Surrogate classifier is not loaded"
+          description: "cyclone_model_loaded gauge is 0; /api/models/predict cannot serve predictions."
+
+      - alert: EvidentlyDatasetDriftDetected
+        expr: cyclone_dataset_drift_detected == 1
+        for: 0m
+        labels:
+          severity: warning
+          service: monitoring
+        annotations:
+          summary: "Evidently dataset drift detected ({{ $labels.scenario }})"
+          description: "Drift share ratio exceeded the 0.33 threshold for scenario {{ $labels.scenario }}."
+
+      - alert: SLMHighFallbackRate
+        expr: cyclone_slm_fallback_rate > 0.2
+        for: 2m
+        labels:
+          severity: warning
+          service: cyclone-slm
+        annotations:
+          summary: "SLM fallback rate above 20%"
+          description: "CycloneLM orchestrator fallback rate exceeded 20%."

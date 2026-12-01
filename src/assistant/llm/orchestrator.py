@@ -6,6 +6,7 @@ Manages:
 - Prevention of infinite tool loops (strictly capped at 4 rounds and 8 executions per turn).
 - Automatic deterministic fallback when Ollama is unconfigured or unreachable.
 """
+from __future__ import annotations
 
 import json
 import logging
@@ -178,7 +179,7 @@ class ToolCallingOrchestrator:
         self,
         client: Optional[OllamaClient] = None,
         registry: Optional[ToolRegistry] = None,
-        service: Optional[DecisionSupportService] = None,
+        service: Optional["DecisionSupportService"] = None,
         max_rounds: int = MAX_TOOL_ROUNDS,
         max_tool_calls: int = MAX_TOTAL_TOOL_CALLS,
     ) -> None:

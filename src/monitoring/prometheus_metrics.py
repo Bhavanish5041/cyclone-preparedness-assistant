@@ -133,8 +133,48 @@ MODEL_INFO = Gauge(
     ["artifact_name", "artifact_version"],
 )
 
-# Initialize default gauge states
+DRIFT_SHARE_RATIO = Gauge(
+    "cyclone_drift_share_ratio",
+    "Latest Evidently feature drift share ratio (0.0 to 1.0) by scenario",
+    ["scenario"],
+)
+
+DATASET_DRIFT_DETECTED = Gauge(
+    "cyclone_dataset_drift_detected",
+    "Dataset-level drift alert flag (1.0 = drift detected, 0.0 = stable) by scenario",
+    ["scenario"],
+)
+
+# Initialize default gauge and label states
 MODEL_LOADED.set(0.0)
+for _tier in ("High", "Medium", "Low"):
+    MODEL_PREDICTIONS_TIER_TOTAL.labels(tier=_tier).inc(0)
+
+
+def refresh_drift_gauges_from_reports() -> None:
+    """Populate drift share gauges from persisted Sprint 2 drift simulation summary if present."""
+    import json
+    from pathlib import Path
+
+    summary_path = Path(__file__).resolve().parents[2] / "reports" / "phase3_drift_simulation" / "drift_simulation_summary.json"
+    if not summary_path.exists():
+        return
+    try:
+        with open(summary_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        for item in data.get("scenarios", []):
+            name = item.get("scenario_id") or item.get("scenario_name") or item.get("scenario")
+            ds = item.get("drift_summary") or item
+            if name and isinstance(ds.get("drift_share"), (int, float)):
+                DRIFT_SHARE_RATIO.labels(scenario=str(name)).set(float(ds["drift_share"]))
+                DATASET_DRIFT_DETECTED.labels(scenario=str(name)).set(
+                    1.0 if ds.get("dataset_drift_detected") else 0.0
+                )
+    except Exception:
+        pass
+
+
+refresh_drift_gauges_from_reports()
 
 
 # ------------------------------------------------------------------------------

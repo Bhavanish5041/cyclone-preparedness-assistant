@@ -114,6 +114,27 @@ This log records all Phase 3 engineering sprints and empirical experiments in ch
 
 ---
 
+## EXP-P3-DRIFT-1: Baseline / Reference Statistics Persistence (Stage 1)
+
+- **Experiment / Sprint ID:** `EXP-P3-DRIFT-1` (Phase 3 Drift Monitoring Stage 1)
+- **Date:** `2026-12-01` (verified UTC timestamp recorded in generated baseline JSON artifacts)
+- **Objective:** Generate and validate versioned, reproducible reference baseline statistics artifacts for `village-preparedness-classifier` (`v1.0.0`) and `coastal-vulnerability-kmeans` (`v1.0.0`) without modifying model binaries, datasets, or registry manifests.
+- **Hypothesis / Question:** Can reference feature statistics, PSI-compatible quantile histograms, categorical frequencies, and training prediction probability distributions be persisted deterministically from the verified 70% training split (`N=1,315`) while isolating K-Means (`N=622`) separately?
+- **Model & Dataset Used:** `village-preparedness-classifier:v1.0.0` on verified `split_indices.train` (`N=1,315`) of [modelling_dataset.parquet](file:///home/bhavanish/cyclone-preparedness-assistant/data/processed/modelling_dataset.parquet), and `coastal-vulnerability-kmeans:v1.0.0` on [coastal_prioritization_baseline.parquet](file:///home/bhavanish/cyclone-preparedness-assistant/data/processed/coastal_prioritization_baseline.parquet) (`N=622`).
+- **Methodology:** Cross-verified `split_indices` against `make_70_15_15_splits(..., random_state=42)`, computed numerical statistics, 10-bin PSI quantile histograms matching `compute_psi()`, categorical frequencies, target class distribution, and `predict_proba` baseline statistics via [baseline_reference.py](file:///home/bhavanish/cyclone-preparedness-assistant/src/monitoring/baseline_reference.py) and [generate_baseline_reference.py](file:///home/bhavanish/cyclone-preparedness-assistant/scripts/generate_baseline_reference.py).
+- **Scenario Definitions:** Classifier reference split (`train`, `N=1,315`; `val=282` and `test=282` excluded) and separate K-Means study-area population (`N=622`; `1,257` Uttara Kannada units excluded).
+- **Configuration & Seed:** `seed=42`, `num_bins=10`, `epsilon_smoothing=1e-4`, `artifact_schema_version="1.0.0"`.
+- **Metrics Collected:** Per-feature count, missing count, mean, std, median, min, max, quartiles, IQR, PSI bin edges/counts/proportions; categorical frequencies; class counts (`High=416`, `Low=109`, `Medium=790`); K-Means cluster proportions (`0=130`, `1=82`, `2=161`, `3=249`); SHA256 artifact/dataset checksums.
+- **Results:** Classifier validation passed (`16` checks, `0` errors; `max_abs_diff_vs_parquet=0.0`); K-Means validation passed (`11` checks, `0` errors).
+- **Observations:** Confirmed `models/model_registry.json` (`v1.0.0`) still records `samples_total=1410` and `split_ratio="80/10/10 train/val/test"`, conflicting with the verified `1,879`-row `70/15/15` split; preserved registry unmodified and logged the discrepancy inside the baseline artifact.
+- **Limitations:** Offline reference baseline only; live prediction logging and sliding-window production drift comparison are deferred to later Phase 3 stages.
+- **Decisions Made:** Isolated baselines under `models/baselines/` so existing model binaries, `models/render_artifact/`, and `models/model_registry.json` checksums remain untouched.
+- **Generated Artifacts:** [village-preparedness-classifier_v1.0.0_baseline.json](file:///home/bhavanish/cyclone-preparedness-assistant/models/baselines/village-preparedness-classifier_v1.0.0_baseline.json), [coastal-vulnerability-kmeans_v1.0.0_baseline.json](file:///home/bhavanish/cyclone-preparedness-assistant/models/baselines/coastal-vulnerability-kmeans_v1.0.0_baseline.json), [baseline_reference_statistics.md](file:///home/bhavanish/cyclone-preparedness-assistant/docs/phase3/baseline_reference_statistics.md).
+- **Tests Performed:** `.venv/bin/python scripts/generate_baseline_reference.py` (exit `0`); `.venv/bin/pytest tests/test_baseline_reference.py tests/test_model_quality_monitoring.py tests/test_phase3_synthetic_drift.py tests/test_phase3_performance_degradation.py tests/test_phase3_retraining_and_challenger.py tests/test_mlops_dashboard_api.py tests/test_local_model_registry.py tests/test_model_integrity_and_safeguards.py tests/test_model_reproduction.py -v` (`84 passed`, including `13` in `test_baseline_reference.py`); `flake8` (`0` errors).
+- **Status:** **Completed** — [Baseline Reference Documentation](file:///home/bhavanish/cyclone-preparedness-assistant/docs/phase3/baseline_reference_statistics.md).
+
+---
+
 ## Template for Future Phase 3 Experiments
 
 Append new entries chronologically using this structure and add a matching detail report under `docs/phase3/experiments/`:

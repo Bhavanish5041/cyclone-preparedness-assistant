@@ -71,6 +71,22 @@ from src.monitoring.synthetic_drift import (
     render_markdown_report,
     run_drift_simulation,
 )
+from src.monitoring.baseline_reference import (
+    BASELINE_SCHEMA_VERSION,
+    DEFAULT_BASELINES_DIR,
+    DEFAULT_CLASSIFIER_BASELINE_PATH,
+    DEFAULT_KMEANS_BASELINE_PATH,
+    BaselineValidationResult,
+    ClassifierBaselineArtifact,
+    KMeansBaselineArtifact,
+    build_classifier_baseline,
+    build_kmeans_baseline,
+    compute_psi_histogram_spec,
+    save_baseline_artifact,
+    validate_classifier_baseline_artifact,
+    validate_kmeans_baseline_artifact,
+    verify_and_extract_classifier_training_split,
+)
 
 __all__ = [
     "AHP_TARGET_MEANING",
@@ -122,4 +138,18 @@ __all__ = [
     "load_reference_dataset",
     "render_markdown_report",
     "run_drift_simulation",
+    "BASELINE_SCHEMA_VERSION",
+    "DEFAULT_BASELINES_DIR",
+    "DEFAULT_CLASSIFIER_BASELINE_PATH",
+    "DEFAULT_KMEANS_BASELINE_PATH",
+    "BaselineValidationResult",
+    "ClassifierBaselineArtifact",
+    "KMeansBaselineArtifact",
+    "build_classifier_baseline",
+    "build_kmeans_baseline",
+    "compute_psi_histogram_spec",
+    "save_baseline_artifact",
+    "validate_classifier_baseline_artifact",
+    "validate_kmeans_baseline_artifact",
+    "verify_and_extract_classifier_training_split",
 ]

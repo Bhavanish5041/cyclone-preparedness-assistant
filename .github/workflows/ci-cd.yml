@@ -259,6 +259,7 @@ jobs:
       - name: Tag and Publish Immutable Artifacts to GHCR (Master Push Only)
         if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') }}
         run: |
+          set -euo pipefail
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
 
           # Normalize repository and owner to lowercase per GHCR / Docker OCI naming specification

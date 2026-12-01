@@ -16,11 +16,11 @@ flowchart TD
         J5 --> J6["Job 6: Docker Build & Compose Validation (GHCR Publish on Master)"]
     end
 
-    subgraph CD ["Continuous Deployment (.github/workflows/manual-deploy.yml)"]
+    subgraph CD ["Controlled Continuous Deployment (.github/workflows/manual-deploy.yml)"]
         J7["Job 7: Protected CD Deployment, Health Verification & Rollback"]
     end
 
-    J6 -.->|"Manual Dispatch + Environment Approval Gate"| J7
+    J6 -.->|"Manual Dispatch OR Gated workflow_run (AUTO_CD_ENABLED=true)"| J7
 
     classDef pass fill:#1b4d3e,stroke:#2ca02c,stroke-width:2px,color:#fff;
     classDef gate fill:#4a2c00,stroke:#ff9800,stroke-width:2px,color:#fff;
@@ -42,7 +42,7 @@ flowchart TD
 | **4** | `job-4-model-quality-gates` | `ci-cd.yml` | **CI** | Automatic after Job 3 | `job-3-model-smoke-tests` | Central model risk & quality gates (`src/models/quality_checks.py`), promotion eligibility verification, reports upload | Fails workflow if accuracy < 0.85, Macro F1 < 0.80, Silhouette < 0.30, or mean ARI < 0.95 |
 | **5** | `job-5-api-swagger-integration` | `ci-cd.yml` | **CI** | Automatic after Job 4 | `job-4-model-quality-gates` | Full API integration testing (`tests/test_swagger_api.py`), Swagger/OpenAPI validation, negative payload tests | Fails workflow if any endpoint returns unexpected status or malformed schema |
 | **6** | `job-6-docker-validation` | `ci-cd.yml` | **CI** | Automatic after Job 5 | `job-5-api-swagger-integration` | Docker Compose config validation, image builds for API, Frontend, Dashboard; GHCR publish on master | Fails workflow on Docker build failure or compose syntax error |
-| **7** | `job-7-protected-cd-deployment` | `manual-deploy.yml` | **CD** | `workflow_dispatch` only (`[self-hosted, linux, cyclone-runner]`) | *Manual* (Requires `CONFIRM-DEPLOY` token + GitHub Environment approval) | Protected zero-downtime deployment to Ubuntu laptop, GHCR auth, port-80 conflict guard, health verification, automatic rollback guard, post-deploy validation, audit log upload | Aborts immediately on unconfirmed token, untrusted branch/commit, mutable/mismatched tag, port-80 conflict, or failed health check |
+| **7** | `job-7-protected-cd-deployment` | `manual-deploy.yml` | **CD** | `workflow_dispatch` OR gated `workflow_run` (`[self-hosted, linux, cyclone-runner]`) | `CONFIRM-DEPLOY` (manual) OR `AUTO_CD_ENABLED == 'true'` + CI `push`/`master` `success` + GitHub Environment gate | Protected zero-downtime deployment to Ubuntu laptop, dual-mode SHA/tag resolution, LFS hydration/verification, model registry & quality gates, GHCR auth, port-80 conflict guard, health verification, automatic rollback guard, post-deploy validation, audit log upload | Aborts immediately on disabled kill-switch, unconfirmed token, untrusted branch/fork/commit, stale out-of-order CI commit, mutable/mismatched tag, port-80 conflict, or failed health check |
 
 ---
 
@@ -105,17 +105,23 @@ flowchart TD
   - On `master` push only: Tags and publishes immutable images (`sha-<commit_sha>`) to GHCR (`ghcr.io/bhavanish5041/cyclone-preparedness-assistant/...`).
 
 ### Job 7: Protected CD Deployment, Health Verification & Rollback
-- **Purpose**: Execute safe, zero-downtime deployment to the dedicated self-hosted Ubuntu laptop runner (`[self-hosted, linux, cyclone-runner]`) with rollback protection.
-- **Security Safeguards**:
-  - Manual trigger only (`workflow_dispatch`) restricted to `Bhavanish5041/cyclone-preparedness-assistant`. Untrusted PR code cannot execute.
-  - Production and staging deployments are restricted to `refs/heads/master` and commits verified as `master` ancestors (`compare/master`).
-  - Requires safety token: `confirm_deployment: CONFIRM-DEPLOY`.
-  - Prohibits mutable tags (`latest`, `master`, `main`); mandates immutable `sha-*` (matching the target commit SHA) or `v*` tags.
-  - GitHub Environment approval gate (`environment: simulation | staging | production`).
-  - Uses a cached runner virtualenv (`$HOME/.cache/cyclone-runner-venv`) without altering the project `.venv`, seeds the offline W&B artifact cache, and stores persistent deployment/rollback state outside the runner checkout (`CYCLONE_DEPLOY_STATE_DIR`).
-  - Authenticates to GHCR via `GITHUB_TOKEN` (`packages: read`), blocks unsafe `frontend` cutover if standalone `cyclone-nginx` owns port 80 (allowing independent `api` / `dashboard` deployment), and executes `scripts/validate_deployment.py` post-cutover (non-simulation runs).
-  - Automatic rollback guard if health checks fail within 60 seconds; simulation mode (`--simulate`) runs isolated `docker-compose.test.yml` containers on ports `8008`/`8088` and tears them down without touching production.
-  - Artifact upload: `logs/deployment.log`.
+- **Purpose**: Execute safe, zero-downtime deployment to the dedicated self-hosted Ubuntu laptop runner (`[self-hosted, linux, cyclone-runner]`) with rollback protection via either manual `workflow_dispatch` or gated automatic `workflow_run`.
+- **Dual-Mode Trigger Architecture**:
+  - **Manual mode (`workflow_dispatch`)**: Requires explicit operator confirmation (`confirm_deployment: CONFIRM-DEPLOY`), supports `simulation`, `staging`, and `production`, allows manual service selection (`auto`, `api,dashboard`, etc.), and allows `identical` or `behind` `master` commits (supporting intentional rollbacks).
+  - **Automatic mode (`workflow_run`)**: Watches `CI Multi-Stage Pipeline - Cyclone Intel` (`types: [completed]`, `branches: [master]`). **Disabled by default** unless the GitHub repository variable `AUTO_CD_ENABLED` is explicitly set to `'true'`.
+- **Automatic CD Security & Provenance Safeguards**:
+  - **Kill-Switch (`AUTO_CD_ENABLED`)**: Automatic CD remains disabled unless `vars.AUTO_CD_ENABLED == 'true'` in repository variables (checked at both the job `if:` condition and inside `resolve_target`).
+  - **Strict CI Provenance**: Requires `github.repository == 'Bhavanish5041/cyclone-preparedness-assistant'`, `workflow_run.conclusion == 'success'`, `workflow_run.event == 'push'`, `workflow_run.head_branch == 'master'`, and `workflow_run.head_repository.full_name == 'Bhavanish5041/cyclone-preparedness-assistant'`. Untrusted PRs and forks can never trigger the self-hosted runner.
+  - **Exact Commit & Immutable Tag**: Resolves the target commit exclusively from `github.event.workflow_run.head_sha` (never substituting `github.sha`) and derives `sha-${RESOLVED_SHA:0:7}` matching the exact image published by CI Job 6.
+  - **Out-of-Order CI Protection**: In automatic mode, `compare/master...$RESOLVED_SHA` must return status `identical`, preventing a slower older CI run from overwriting a newer `master` deployment.
+  - **Environment & Simulation Isolation**: Automatic deployments default to `vars.AUTO_CD_ENVIRONMENT || 'staging'`, explicitly permit only `staging` or `production`, and **never** resolve to `simulation`. GitHub Environment Protection Rules (such as Required Reviewers on `production`) pause automatic deployments for human sign-off when configured.
+  - **Service Selection Defaults**: Automatic deployments default to `vars.AUTO_CD_SERVICES || 'api,dashboard'`, preserving standalone `cyclone-nginx` on port 80 unless explicitly changed and permitted by `detect_port_80_conflict()`.
+  - **External Smoke Tests**: Disabled by default in automatic mode unless both `vars.AUTO_CD_ENABLE_SMOKE_TESTS == 'true'` and a valid `https://` `vars.AUTO_CD_PUBLIC_TUNNEL_URL` are configured (and always excluded from `simulation`).
+  - **Concurrency & Runtime Guards**: Enforces `concurrency: group: cyclone-deployment-lock` (`cancel-in-progress: false`), Git LFS hydration & pointer verification, local model registry SHA256 validation, model quality gate regression, cached runner virtualenv (`$HOME/.cache/cyclone-runner-venv`), persistent state (`CYCLONE_DEPLOY_STATE_DIR`), `validate_deployment.py`, automatic rollback on health-check failure, and `logs/deployment.log` upload.
+- **How Automatic CD Will Be Enabled (Future Operator Step)**:
+  1. Ensure the target GitHub Environment (`staging` or `production`) has the desired protection rules / reviewers configured.
+  2. Set GitHub repository variable `AUTO_CD_ENABLED` to `true` (and optionally `AUTO_CD_ENVIRONMENT` to `staging` or `production`, `AUTO_CD_SERVICES` to `api,dashboard`).
+  3. Push to `master` — once all 6 CI jobs succeed and publish `sha-<7char>` to GHCR, `manual-deploy.yml` triggers automatically. To pause automatic deployments immediately, unset `AUTO_CD_ENABLED` or set it to `false`.
 
 ---
 

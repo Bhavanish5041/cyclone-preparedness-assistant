@@ -49,7 +49,7 @@ flowchart TD
 | Workflow | File Path | Triggers | Automation Level | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
 | **Continuous Integration** | `.github/workflows/ci-cd.yml` | `push` (master, main)<br>`pull_request` (master, main)<br>`workflow_dispatch` | Fully Automated | Validates code quality, model integrity, quality gates, full test suites, Docker stacks, and publishes versioned images. |
-| **Controlled Deployment** | `.github/workflows/manual-deploy.yml` | `workflow_dispatch` ONLY | Manual & Human-Gated | Validates deployment parameters, checks target health, enforces environment approval, and coordinates zero-downtime cutover. |
+| **Controlled Deployment** | `.github/workflows/manual-deploy.yml` | `workflow_dispatch`<br>`workflow_run` (`CI Multi-Stage Pipeline - Cyclone Intel`, `completed`, `master`) | Manual (`CONFIRM-DEPLOY`) & Gated Automatic (`AUTO_CD_ENABLED=true`) | Validates deployment provenance/tags, hydrates & verifies Git LFS, checks model registry & quality gates, enforces environment approval, and coordinates zero-downtime cutover with rollback. |
 | **Qwen Integration** | `.github/workflows/qwen-integration.yml` | `workflow_dispatch` ONLY | Manual on Demand | Downloads Ollama daemon and pulls `qwen2.5:0.5b-instruct` to verify live LLM generation latency and token throughput. |
 
 ---
@@ -156,19 +156,25 @@ flowchart TD
 The production CYCLONE INTEL platform is deployed on a dedicated self-hosted Linux host and published via Cloudflare Quick Tunnel:
 - **Outbound Tunnel Only**: Traffic reaches the platform strictly through outbound Cloudflare Quick Tunnel (`*.trycloudflare.com`). No inbound SSH, TCP ports (80, 8000, 11434), or Docker sockets are exposed publicly.
 - **Dedicated Self-Hosted Runner**: Installed in `/home/bhavanish/actions-runner` with labels `[self-hosted, linux, cyclone-runner]` and configured for automatic startup on system reboot via systemd.
-- **Strict PR Isolation**: The runner NEVER executes untrusted pull-request code. CD is gated strictly to `workflow_dispatch` initiated by repository maintainers on the authoritative repository (`Bhavanish5041/cyclone-preparedness-assistant`).
+- **Strict PR & Fork Isolation**: The runner NEVER executes untrusted pull-request or fork code. CD executes only via `workflow_dispatch` (with `CONFIRM-DEPLOY`) or `workflow_run` triggered by a successful `push` to `master` on `Bhavanish5041/cyclone-preparedness-assistant` when `vars.AUTO_CD_ENABLED == 'true'`.
+- **Automatic CD Kill-Switch & Provenance Rules**:
+  - Automatic CD remains **disabled by default** unless repository variable `AUTO_CD_ENABLED` is explicitly set to `'true'`.
+  - Automatic runs target `vars.AUTO_CD_ENVIRONMENT || 'staging'` (restricted to `staging` or `production`, never `simulation`), respect GitHub Environment Protection Rules / Required Reviewers, and default services to `vars.AUTO_CD_SERVICES || 'api,dashboard'` so port-80 `cyclone-nginx` is preserved.
+  - Commit SHA is taken strictly from `github.event.workflow_run.head_sha` (never `github.sha`), the immutable tag is derived as `sha-${RESOLVED_SHA:0:7}`, and `compare/master` status must be `identical` to reject stale/out-of-order CI runs.
+  - External smoke tests default to disabled in automatic mode unless `vars.AUTO_CD_ENABLE_SMOKE_TESTS == 'true'` and a valid `https://` `vars.AUTO_CD_PUBLIC_TUNNEL_URL` are set (and are always excluded in `simulation`).
+  - To enable automatic CD later, set `AUTO_CD_ENABLED=true` (and optional `AUTO_CD_ENVIRONMENT`, `AUTO_CD_SERVICES`) in GitHub repository variables; set it to `false` or delete it to disable immediately.
 - **Ollama and Cloudflare Tunnel Isolation**: Host Ollama (`:11434`) and Cloudflare tunnel processes are completely excluded from deployment cutovers, ensuring zero LLM disruption or public tunnel flapping.
 
 ### CD Workflow Execution Sequence (`.github/workflows/manual-deploy.yml`)
-1. **Explicit Dispatch**: Operator triggers deployment via GitHub Actions UI with target environment (`production`), image tag (`sha-<sha>`), and confirmation phrase (`CONFIRM-DEPLOY`).
-2. **Pre-Deployment Gate (GitHub-Hosted)**: Workflow checks out target commit, verifies model registry hashes, runs model quality gates regression, and validates parameters.
-3. **Manual Approval Gate**: GitHub Actions enforces Environment Protection Rules (`environment: production`), halting execution until the designated reviewer signs off in the GitHub UI.
-4. **Automated Cutover Engine (Self-Hosted Runner)**:
-   - Captures previous container image IDs and states to `/tmp/cyclone_deploy_rollback_state.json`.
-   - Detects changed services (`api`, `frontend`, `dashboard`) via commit diff or explicit parameter.
-   - Pulls verified images from GitHub Container Registry (`ghcr.io/Bhavanish5041/...`).
-   - Executes zero-downtime rolling restart via `docker compose up -d --no-deps <changed-services>`.
-   - Conducts multi-layer health probes (Docker container health + HTTP `/health` checks).
-   - If any health check fails or times out: automatically executes immediate rollback to previous working images and exits with failure.
-   - Records timestamped deployment audit records to `logs/deployment.log`.
-5. **Post-Deployment Smoke Tests**: If the public tunnel URL is provided, workflow executes automated post-deployment smoke tests against the live public URL.
+1. **Trigger & Dual-Mode Provenance Resolution (`resolve_target`)**:
+   - *Manual (`workflow_dispatch`)*: Operator supplies target environment (`simulation` | `staging` | `production`), immutable tag (`sha-<sha>` | `v*`), optional commit SHA, services, and `CONFIRM-DEPLOY`.
+   - *Automatic (`workflow_run`)*: Fires after `CI Multi-Stage Pipeline - Cyclone Intel` completes with `conclusion == 'success'` on a `master` `push` when `AUTO_CD_ENABLED == 'true'`; resolves `workflow_run.head_sha`, derives `sha-<7char>`, enforces `compare/master` == `identical`, and defaults to `staging` + `api,dashboard`.
+2. **Environment Approval & Concurrency Gate**: Acquires `cyclone-deployment-lock` (`cancel-in-progress: false`) and applies GitHub Environment Protection Rules (`environment: staging | production | simulation`).
+3. **Self-Hosted Runner Pre-Deployment Integrity**: Checks out exact `target_commit` with `lfs: true`, runs `git lfs checkout` + LFS pointer verification, prepares cached runner venv, seeds offline W&B cache, validates `models/model_registry.json` SHA256 digests, and runs `tests/test_model_quality_gates.py`.
+4. **Automated Cutover Engine (`scripts/deploy_production.py`)**:
+   - Authenticates to GHCR (non-simulation), enforces port-80 conflict protection against standalone `cyclone-nginx`, and captures rollback state under `CYCLONE_DEPLOY_STATE_DIR`.
+   - Pulls exact immutable GHCR images (`ghcr.io/bhavanish5041/cyclone-assistant-{api,dashboard,frontend}:sha-<7char>`).
+   - Executes zero-downtime batched restart (`api` first, then dependents via `docker compose up -d --no-deps`).
+   - Conducts multi-layer health probes; automatically rolls back all touched services on any health-check failure or timeout.
+   - Records deployment audit logs to `logs/deployment.log`.
+5. **Post-Deployment Validation & Read-Only Tunnel Smoke Tests**: Runs `scripts/validate_deployment.py` locally (non-simulation) and, if enabled with a valid `https://` tunnel URL in non-simulation mode, executes read-only `GET` contract checks against `/`, `/health`, `/ready`, `/api/health`, `/api/dashboard/overview`, `/api/districts`, and `/openapi.json`.

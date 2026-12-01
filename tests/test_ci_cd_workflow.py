@@ -394,18 +394,18 @@ def test_cd_workflow_external_smoke_test_guards_and_contracts(cd_workflow_data):
     assert smoke_step is not None, "CD workflow must define Execute Post-Deployment Smoke Tests step"
 
     condition = smoke_step.get("if", "")
-    assert "github.event.inputs.target_environment != 'simulation'" in condition, (
+    assert "steps.resolve_target.outputs.target_environment != 'simulation'" in condition, (
         "External smoke tests must be explicitly excluded during simulation"
     )
-    assert "github.event.inputs.public_tunnel_url != ''" in condition, (
-        "External smoke tests must require a non-empty public_tunnel_url"
+    assert "steps.resolve_target.outputs.public_tunnel_url != ''" in condition, (
+        "External smoke tests must require a non-empty resolved public_tunnel_url"
     )
-    assert "github.event.inputs.enable_smoke_tests == 'true'" in condition, (
-        "External smoke tests must require enable_smoke_tests == 'true'"
+    assert "steps.resolve_target.outputs.enable_smoke_tests == 'true'" in condition, (
+        "External smoke tests must require resolved enable_smoke_tests == 'true'"
     )
 
     step_env = smoke_step.get("env", {})
-    assert step_env.get("TARGET_TUNNEL_URL") == "${{ github.event.inputs.public_tunnel_url }}"
+    assert step_env.get("TARGET_TUNNEL_URL") == "${{ steps.resolve_target.outputs.public_tunnel_url }}"
 
     script = smoke_step.get("run", "")
     assert "rstrip(\"/\")" in script, "Smoke test script must normalize trailing '/' from URL"
@@ -573,3 +573,244 @@ def test_cd_workflow_external_smoke_test_url_validation_and_contract_checks(cd_w
     assert proc_bad_body.returncode != 0
     assert "FAIL: GET / " in proc_bad_body.stderr
     assert "FAIL: GET /openapi.json" in proc_bad_body.stderr
+
+
+def test_ci_workflow_image_publish_hardening(ci_workflow_data):
+    """Verify CI Job 6 GHCR publish step enforces strict shell error handling and immutable SHA tags."""
+    job6 = ci_workflow_data["jobs"]["job-6-docker-validation"]
+    publish_step = None
+    for step in job6.get("steps", []):
+        if "Publish" in step.get("name", "") and "GHCR" in step.get("name", ""):
+            publish_step = step
+            break
+
+    assert publish_step is not None
+    script = publish_step.get("run", "")
+    assert "set -euo pipefail" in script, "Job 6 publish step must enforce set -euo pipefail"
+    assert 'for TAG in "sha-$SHORT_SHA" "latest"; do' in script
+
+
+def test_cd_workflow_automatic_workflow_run_trigger_and_gates(ci_workflow_data, cd_workflow_data):
+    """Verify CD workflow safely supports gated workflow_run alongside manual workflow_dispatch."""
+    triggers = cd_workflow_data.get("on") or cd_workflow_data.get(True, {})
+    assert "workflow_dispatch" in triggers
+    assert "workflow_run" in triggers
+    assert "push" not in triggers
+    assert "pull_request" not in triggers
+
+    wf_run = triggers["workflow_run"]
+    assert wf_run.get("workflows") == [ci_workflow_data["name"]]
+    assert wf_run.get("types") == ["completed"]
+    assert wf_run.get("branches") == ["master"]
+
+    concurrency = cd_workflow_data.get("concurrency", {})
+    assert concurrency.get("group") == "cyclone-deployment-lock"
+    assert concurrency.get("cancel-in-progress") is False
+
+    cd_job = cd_workflow_data["jobs"]["job-7-protected-cd-deployment"]
+    job_if = cd_job.get("if", "")
+    for required_guard in [
+        "Bhavanish5041/cyclone-preparedness-assistant",
+        "github.event_name == 'workflow_dispatch'",
+        "github.event_name == 'workflow_run'",
+        "vars.AUTO_CD_ENABLED == 'true'",
+        "github.event.workflow_run.conclusion == 'success'",
+        "github.event.workflow_run.event == 'push'",
+        "github.event.workflow_run.head_branch == 'master'",
+        "github.event.workflow_run.head_repository.full_name == 'Bhavanish5041/cyclone-preparedness-assistant'",
+    ]:
+        assert required_guard in job_if, f"Job condition missing guard: {required_guard}"
+
+    env_name = cd_job.get("environment", {}).get("name", "")
+    assert "vars.AUTO_CD_ENVIRONMENT || 'staging'" in env_name
+    assert "github.event.inputs.target_environment" in env_name
+
+
+def test_cd_workflow_dual_mode_input_resolution_and_downstream_wiring(cd_workflow_data):
+    """Verify resolve_target handles dual modes safely and all downstream steps use resolved outputs."""
+    cd_job = cd_workflow_data["jobs"]["job-7-protected-cd-deployment"]
+    steps = cd_job.get("steps", [])
+    resolve_idx, resolve_step = _find_cd_step(cd_workflow_data, name_substring="Validate Safety Gates")
+    assert resolve_step is not None
+    assert resolve_step.get("id") == "resolve_target"
+
+    resolve_env = resolve_step.get("env", {})
+    assert resolve_env.get("WF_RUN_HEAD_SHA") == "${{ github.event.workflow_run.head_sha }}"
+    assert resolve_env.get("AUTO_CD_ENABLED") == "${{ vars.AUTO_CD_ENABLED }}"
+    assert resolve_env.get("AUTO_CD_ENVIRONMENT") == "${{ vars.AUTO_CD_ENVIRONMENT }}"
+    assert resolve_env.get("AUTO_CD_SERVICES") == "${{ vars.AUTO_CD_SERVICES }}"
+
+    script = resolve_step.get("run", "")
+    for required_fragment in [
+        'IMAGE_TAG="sha-${RESOLVED_SHA:0:7}"',
+        'RESOLVED_SERVICES="${RESOLVED_SERVICES:-api,dashboard}"',
+        'RESOLVED_ENABLE_SMOKE="false"',
+        'if [ "$COMPARE_STATUS" != "identical" ]; then',
+        "target_environment=$TARGET_ENV",
+        "target_commit=$RESOLVED_SHA",
+        "image_tag=$IMAGE_TAG",
+        "services=$RESOLVED_SERVICES",
+        "enable_smoke_tests=$RESOLVED_ENABLE_SMOKE",
+        "public_tunnel_url=$RESOLVED_TUNNEL_URL",
+    ]:
+        assert required_fragment in script, f"resolve_target missing expected logic: {required_fragment}"
+
+    # Ensure downstream steps never read github.event.inputs directly
+    for step in steps[resolve_idx + 1:]:
+        step_blob = yaml.safe_dump(step)
+        assert "github.event.inputs" not in step_blob, (
+            f"Downstream step '{step.get('name')}' must consume steps.resolve_target.outputs, not github.event.inputs"
+        )
+
+    _, ghcr_step = _find_cd_step(cd_workflow_data, name_substring="Log in to GitHub Container Registry")
+    assert "steps.resolve_target.outputs.target_environment != 'simulation'" in ghcr_step.get("if", "")
+
+    _, deploy_step = _find_cd_step(cd_workflow_data, name_substring="Execute Controlled Deployment")
+    deploy_run = deploy_step.get("run", "")
+    assert "steps.resolve_target.outputs.image_tag" in deploy_run
+    assert "steps.resolve_target.outputs.target_commit" in deploy_run
+    assert "steps.resolve_target.outputs.services" in deploy_run
+    assert "steps.resolve_target.outputs.target_environment" in deploy_run
+
+    _, local_val_step = _find_cd_step(cd_workflow_data, name_substring="Execute Local Post-Deployment Validation")
+    assert "steps.resolve_target.outputs.target_environment != 'simulation'" in local_val_step.get("if", "")
+
+
+def _run_resolve_target_simulation(
+    tmp_path: Path,
+    resolve_script: str,
+    env_overrides: dict[str, str],
+    compare_status: str = "identical",
+) -> tuple[subprocess.CompletedProcess, dict[str, str]]:
+    """Run the resolve_target bash script against a stubbed curl binary in tmp_path."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    mock_curl = bin_dir / "curl"
+    mock_curl.write_text(
+        "#!/usr/bin/env bash\n"
+        'args="$*"\n'
+        'if [[ "$args" == *"-w %{http_code}"* ]]; then\n'
+        '  printf "200"\n'
+        "  exit 0\n"
+        "fi\n"
+        'if [[ "$args" == *"/compare/master..."* ]]; then\n'
+        f'  printf \'{{"status": "{compare_status}"}}\'\n'
+        "  exit 0\n"
+        "fi\n"
+        'printf \'{{"sha": "%s"}}\' "${MOCK_RESOLVED_SHA:-}"\n',
+        encoding="utf-8",
+    )
+    mock_curl.chmod(mock_curl.stat().st_mode | stat.S_IXUSR)
+
+    gh_output = tmp_path / "github_output.txt"
+    gh_output.write_text("", encoding="utf-8")
+
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+    env["GITHUB_OUTPUT"] = str(gh_output)
+    base_env = {
+        "GH_TOKEN": "dummy",
+        "REPO_NAME": "Bhavanish5041/cyclone-preparedness-assistant",
+        "GIT_REF": "refs/heads/master",
+        "TRIGGER_SHA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "INPUT_TARGET_ENV": "",
+        "INPUT_IMAGE_TAG": "",
+        "INPUT_COMMIT_SHA": "",
+        "INPUT_SERVICES": "",
+        "INPUT_CONFIRM": "",
+        "INPUT_TUNNEL_URL": "",
+        "INPUT_ENABLE_SMOKE": "",
+        "AUTO_CD_ENABLED": "false",
+        "AUTO_CD_ENVIRONMENT": "",
+        "AUTO_CD_SERVICES": "",
+        "AUTO_CD_ENABLE_SMOKE_TESTS": "",
+        "AUTO_CD_PUBLIC_TUNNEL_URL": "",
+        "WF_RUN_CONCLUSION": "",
+        "WF_RUN_EVENT": "",
+        "WF_RUN_HEAD_BRANCH": "",
+        "WF_RUN_HEAD_REPO": "",
+        "WF_RUN_HEAD_SHA": "",
+    }
+    base_env.update(env_overrides)
+    env.update(base_env)
+
+    proc = subprocess.run(["bash", "-c", resolve_script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    outputs = {}
+    for line in gh_output.read_text(encoding="utf-8").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            outputs[k] = v
+    return proc, outputs
+
+
+def test_cd_workflow_resolve_target_bash_simulation(cd_workflow_data, tmp_path):
+    """Simulate manual and automatic resolve_target paths to verify safety rejections and outputs."""
+    _, resolve_step = _find_cd_step(cd_workflow_data, name_substring="Validate Safety Gates")
+    script = resolve_step["run"]
+    head_sha = "1234567890abcdef1234567890abcdef12345678"
+    other_sha = "ffffffffffffffffffffffffffffffffffffffff"
+
+    valid_auto = {
+        "EVENT_NAME": "workflow_run",
+        "AUTO_CD_ENABLED": "true",
+        "WF_RUN_CONCLUSION": "success",
+        "WF_RUN_EVENT": "push",
+        "WF_RUN_HEAD_BRANCH": "master",
+        "WF_RUN_HEAD_REPO": "Bhavanish5041/cyclone-preparedness-assistant",
+        "WF_RUN_HEAD_SHA": head_sha,
+        "TRIGGER_SHA": other_sha,
+    }
+
+    # 1. Valid automatic workflow_run uses head_sha (not TRIGGER_SHA) and defaults safely
+    proc_ok, out_ok = _run_resolve_target_simulation(tmp_path, script, valid_auto, compare_status="identical")
+    assert proc_ok.returncode == 0, f"Automatic mode failed unexpectedly: {proc_ok.stdout}\n{proc_ok.stderr}"
+    assert out_ok == {
+        "target_environment": "staging",
+        "target_commit": head_sha,
+        "image_tag": "sha-1234567",
+        "services": "api,dashboard",
+        "enable_smoke_tests": "false",
+        "public_tunnel_url": "",
+    }
+
+    # 2. Automatic mode rejects disabled kill-switch, non-success, PRs, wrong branch, fork, and simulation env
+    for bad_patch in [
+        {"AUTO_CD_ENABLED": "false"},
+        {"WF_RUN_CONCLUSION": "failure"},
+        {"WF_RUN_EVENT": "pull_request"},
+        {"WF_RUN_HEAD_BRANCH": "feature-x"},
+        {"WF_RUN_HEAD_REPO": "someone-else/cyclone-preparedness-assistant"},
+        {"AUTO_CD_ENVIRONMENT": "simulation"},
+    ]:
+        bad_env = dict(valid_auto, **bad_patch)
+        proc_bad, _ = _run_resolve_target_simulation(tmp_path, script, bad_env, compare_status="identical")
+        assert proc_bad.returncode != 0, f"Expected automatic mode rejection for {bad_patch}"
+
+    # 3. Stale/out-of-order CI commit (compare/master == behind) is rejected in automatic mode
+    proc_stale, _ = _run_resolve_target_simulation(tmp_path, script, valid_auto, compare_status="behind")
+    assert proc_stale.returncode != 0
+    assert "out-of-order" in proc_stale.stdout.lower()
+
+    # 4. Manual workflow_dispatch still enforces CONFIRM-DEPLOY and permits simulation + behind master rollback
+    manual_no_confirm = {
+        "EVENT_NAME": "workflow_dispatch",
+        "INPUT_TARGET_ENV": "simulation",
+        "INPUT_IMAGE_TAG": f"sha-{head_sha[:7]}",
+        "INPUT_COMMIT_SHA": head_sha,
+        "INPUT_SERVICES": "auto",
+        "INPUT_CONFIRM": "NOPE",
+        "INPUT_ENABLE_SMOKE": "true",
+    }
+    proc_no_conf, _ = _run_resolve_target_simulation(tmp_path, script, manual_no_confirm)
+    assert proc_no_conf.returncode != 0
+
+    manual_ok = dict(manual_no_confirm, INPUT_CONFIRM="CONFIRM-DEPLOY")
+    proc_man_ok, out_man = _run_resolve_target_simulation(tmp_path, script, manual_ok)
+    assert proc_man_ok.returncode == 0, f"Manual simulation failed: {proc_man_ok.stdout}"
+    assert out_man["target_environment"] == "simulation"
+    assert out_man["image_tag"] == f"sha-{head_sha[:7]}"
+
+    manual_rollback = dict(manual_ok, INPUT_TARGET_ENV="production", INPUT_SERVICES="api,dashboard")
+    proc_rb, out_rb = _run_resolve_target_simulation(tmp_path, script, manual_rollback, compare_status="behind")
+    assert proc_rb.returncode == 0
+    assert out_rb["target_environment"] == "production"

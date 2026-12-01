@@ -18,7 +18,9 @@ Verifies:
 """
 
 import glob
+import os
 from pathlib import Path
+import stat
 import subprocess
 import pytest
 import yaml
@@ -283,3 +285,103 @@ def test_ghcr_image_normalization_bash_simulation():
         # Verify the entire repository path before the tag colon is lowercase
         repo_part = line.split(":")[1].replace("//", "")
         assert repo_part == repo_part.lower(), f"Repository part {repo_part} is not lowercase"
+
+
+def _find_cd_step(cd_workflow_data, *, name_substring: str | None = None, uses_prefix: str | None = None):
+    """Return (index, step_dict) for the matching step in job-7-protected-cd-deployment."""
+    steps = cd_workflow_data["jobs"]["job-7-protected-cd-deployment"].get("steps", [])
+    for idx, step in enumerate(steps):
+        if name_substring and name_substring in step.get("name", ""):
+            return idx, step
+        if uses_prefix and step.get("uses", "").startswith(uses_prefix):
+            return idx, step
+    return None, None
+
+
+def test_cd_workflow_git_lfs_hydration_and_verification_order(cd_workflow_data):
+    """Verify CD workflow hydrates Git LFS objects and verifies no pointers remain before registry validation."""
+    checkout_idx, checkout_step = _find_cd_step(cd_workflow_data, uses_prefix="actions/checkout@")
+    assert checkout_step is not None, "CD workflow must check out target commit"
+    assert checkout_step.get("with", {}).get("lfs") is True, "CD checkout must enable lfs: true"
+
+    hydrate_idx, hydrate_step = _find_cd_step(cd_workflow_data, name_substring="Hydrate Git LFS")
+    assert hydrate_step is not None, "CD workflow must include an explicit Git LFS hydration step"
+    assert "git lfs checkout" in hydrate_step.get("run", ""), "LFS hydration step must run 'git lfs checkout'"
+
+    verify_idx, verify_step = _find_cd_step(cd_workflow_data, name_substring="Verify Git LFS")
+    assert verify_step is not None, "CD workflow must include a Git LFS pointer verification step"
+    assert "git lfs ls-files -l" in verify_step.get("run", ""), (
+        "LFS verification step must inspect 'git lfs ls-files -l'"
+    )
+
+    registry_idx, registry_step = _find_cd_step(
+        cd_workflow_data, name_substring="Verify Model Registry and Artifact Integrity"
+    )
+    assert registry_step is not None, "CD workflow must validate model registry artifacts"
+
+    gates_idx, gates_step = _find_cd_step(cd_workflow_data, name_substring="Run Model Quality Gates")
+    assert gates_step is not None, "CD workflow must run model quality gates"
+
+    assert checkout_idx < hydrate_idx < verify_idx < registry_idx < gates_idx, (
+        f"Expected step order checkout ({checkout_idx}) < hydrate ({hydrate_idx}) "
+        f"< verify_lfs ({verify_idx}) < registry_validate ({registry_idx}) < quality_gates ({gates_idx})"
+    )
+
+
+def _run_lfs_verify_step_with_mock_git(
+    tmp_path: Path, verify_script: str, ls_files_output: str
+) -> subprocess.CompletedProcess:
+    """Execute the workflow's LFS verification script against a stubbed git binary in tmp_path."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    mock_git = bin_dir / "git"
+    mock_git.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = "lfs" ] && [ "$2" = "ls-files" ] && [ "$3" = "-l" ]; then\n'
+        f"  cat <<'MOCK_EOF'\n{ls_files_output}\nMOCK_EOF\n"
+        "  exit 0\n"
+        "fi\n"
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    mock_git.chmod(mock_git.stat().st_mode | stat.S_IXUSR)
+
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+    return subprocess.run(["bash", "-c", verify_script], cwd=tmp_path, env=env, capture_output=True, text=True)
+
+
+def test_cd_workflow_git_lfs_verification_fails_on_unhydrated_pointers(cd_workflow_data, tmp_path):
+    """Verify the CD workflow's LFS verification script fails when pointers remain and passes when hydrated."""
+    _, verify_step = _find_cd_step(cd_workflow_data, name_substring="Verify Git LFS")
+    assert verify_step is not None
+    verify_script = verify_step["run"]
+
+    oid = "4a522f955969b333ac75fe534bb16c7ef56962cb9121ea51515322f92de03c5b"
+    rel_path = "data/processed/coastal_vulnerability_archetypes.parquet"
+    target_file = tmp_path / rel_path
+    target_file.parent.mkdir(parents=True, exist_ok=True)
+
+    # 1. Pointer status '-' reported by git lfs ls-files -l -> must fail
+    target_file.write_bytes(b"PAR1realparquetbytes")
+    res_pointer_flag = _run_lfs_verify_step_with_mock_git(tmp_path, verify_script, f"{oid} - {rel_path}")
+    assert res_pointer_flag.returncode != 0, "Verification must fail when git lfs ls-files reports '-'"
+    assert "UNHYDRATED_POINTER" in res_pointer_flag.stderr
+
+    # 2. On-disk pointer file despite '*' status -> must still fail
+    target_file.write_text(
+        f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize 1076485\n",
+        encoding="utf-8",
+    )
+    res_pointer_disk = _run_lfs_verify_step_with_mock_git(tmp_path, verify_script, f"{oid} * {rel_path}")
+    assert res_pointer_disk.returncode != 0, "Verification must fail when pointer header remains on disk"
+    assert "ON_DISK_LFS_POINTER" in res_pointer_disk.stderr
+
+    # 3. Empty git lfs ls-files -l output -> must fail rather than silently skipping
+    res_empty = _run_lfs_verify_step_with_mock_git(tmp_path, verify_script, "")
+    assert res_empty.returncode != 0, "Verification must not silently pass on empty LFS file list"
+
+    # 4. Hydrated '*' status and non-pointer file on disk -> must pass
+    target_file.write_bytes(b"PAR1realparquetbytes")
+    res_valid = _run_lfs_verify_step_with_mock_git(tmp_path, verify_script, f"{oid} * {rel_path}")
+    assert res_valid.returncode == 0, f"Expected verification to pass when hydrated: {res_valid.stderr}"

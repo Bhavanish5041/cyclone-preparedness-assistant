@@ -179,6 +179,55 @@ jobs:
           ref: ${{ steps.resolve_target.outputs.target_commit }}
           lfs: true
 
+      - name: Hydrate Git LFS Objects in Working Tree
+        run: |
+          set -euo pipefail
+          git lfs checkout
+
+      - name: Verify Git LFS Tracked Files Are Hydrated
+        run: |
+          set -euo pipefail
+          LFS_STATUS="$(git lfs ls-files -l)"
+          if [ -z "$LFS_STATUS" ]; then
+            echo "CRITICAL: git lfs ls-files -l returned no tracked files; refusing to skip LFS verification."
+            exit 1
+          fi
+          python3 -c '
+          import pathlib, re, sys
+
+          lines = [line for line in sys.argv[1].splitlines() if line.strip()]
+          if not lines:
+              print("CRITICAL: No Git LFS entries parsed.", file=sys.stderr)
+              sys.exit(1)
+
+          pointer_prefix = b"version https://git-lfs.github.com/spec/v1"
+          failures = []
+          for line in lines:
+              m = re.match(r"^([0-9a-f]{64})\s+([*-])\s+(.+)$", line)
+              if not m:
+                  failures.append(f"UNPARSEABLE_ENTRY: {line}")
+                  continue
+              _, status, rel_path = m.groups()
+              if status != "*":
+                  failures.append(f"UNHYDRATED_POINTER ({status}): {rel_path}")
+                  continue
+              p = pathlib.Path(rel_path)
+              if not p.is_file():
+                  failures.append(f"MISSING_FILE: {rel_path}")
+                  continue
+              with p.open("rb") as fh:
+                  if fh.read(len(pointer_prefix)) == pointer_prefix:
+                      failures.append(f"ON_DISK_LFS_POINTER: {rel_path}")
+
+          if failures:
+              print("CRITICAL: Git LFS hydration verification failed:", file=sys.stderr)
+              for f in failures:
+                  print(f"  - {f}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Verified {len(lines)} tracked Git LFS files are hydrated.")
+          ' "$LFS_STATUS"
+
       - name: Prepare Runner Python Environment (Cached)
         run: |
           set -euo pipefail

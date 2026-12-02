@@ -465,3 +465,97 @@ def test_stage_h_qwen_valid_not_recorded_before_stage2_rescue_and_gates_stay_sep
     assert snap_end["intent_parse"].get("qwen_valid", 0) == ip0.get("qwen_valid", 0) + 1
     assert snap_end["routing_modes"].get("deterministic_gate", 0) == rm0.get("deterministic_gate", 0) + 1
     assert snap_end["routing_modes"].get("autonomous_slm", 0) == rm0.get("autonomous_slm", 0)
+
+
+# ==============================================================================
+# 8. STAGE M REGRESSION TESTS (ARCHETYPE VALIDATION & CLARIFICATION GUARDRAILS)
+# ==============================================================================
+
+
+@pytest.mark.parametrize("arch_id", [0, 1, 2, 3])
+def test_stage_m_valid_archetype_ids_0_to_3_autonomous_and_rescued(service, registry, arch_id):
+    """Valid archetype IDs 0..3 execute explain_vulnerability_archetype cleanly."""
+    cli = _mock_qwen(
+        f'{{"intents": ["explain_vulnerability_archetype"], '
+        f'"arguments": {{"archetype_id": {arch_id}}}, "needs_clarification": false}}',
+        synthesis=f"Vulnerability archetype {arch_id} profile grounded in K-Means cluster evidence.",
+    )
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message=f"Explain vulnerability archetype {arch_id}.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.intent_routing_mode == "autonomous_slm"
+    assert res.tools_executed == ["explain_vulnerability_archetype"]
+    assert res.structured_evidence["explain_vulnerability_archetype"]["archetype_id"] == arch_id
+
+
+@pytest.mark.parametrize("bad_id", [99, -1, 4])
+@pytest.mark.parametrize(
+    "qwen_payload_template",
+    [
+        '{{"intents": [], "arguments": {{"archetype_id": {bad_id}}}, "needs_clarification": false}}',
+        (
+            '{{"intents": [], "arguments": {{"archetype_id": {bad_id}}}, '
+            '"needs_clarification": true, "clarification_question": "What is the vulnerability archetype number?"}}'
+        ),
+        (
+            '{{"intents": ["explain_vulnerability_archetype"], '
+            '"arguments": {{"archetype_id": {bad_id}}}, "needs_clarification": false}}'
+        ),
+    ],
+)
+def test_stage_m_invalid_archetype_ids_rejected_before_generic_clarification(
+    service, registry, bad_id, qwen_payload_template
+):
+    """Explicit invalid archetype IDs (99, -1, 4) are rejected deterministically even if Qwen asks for clarification."""
+    cli = _mock_qwen(qwen_payload_template.format(bad_id=bad_id))
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message=f"Explain vulnerability archetype {bad_id}.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.intent_rescued is False
+    assert res.intent_routing_mode == "deterministic_gate"
+    assert res.tools_executed == []
+    assert str(bad_id) in res.answer
+    assert "0, 1, 2, or 3" in res.answer
+
+
+def test_stage_m_missing_and_ambiguous_archetype_requests_preserve_clarification(service, registry):
+    """Missing archetype ID and ambiguous community archetype requests preserve clarification/disambiguation."""
+    # 1. Missing archetype ID
+    cli_missing = _mock_qwen('{"intents": [], "arguments": {}, "needs_clarification": false}')
+    orch_missing = ToolCallingOrchestrator(client=cli_missing, registry=registry, service=service)
+    res_missing = asyncio.run(orch_missing.process_chat(ChatRequest(message="Tell me about vulnerability archetype.")))
+    assert res_missing.conversation_status == ConversationStatus.COMPLETED
+    assert res_missing.tools_executed == []
+    assert res_missing.intent_routing_mode == "deterministic_gate"
+    assert "clarify" in res_missing.answer.lower() or "specify" in res_missing.answer.lower()
+
+    # 2. Ambiguous community archetype request (Siddapur exists in multiple taluks/districts)
+    cli_ambig = _mock_qwen(
+        '{"intents": ["explain_vulnerability_archetype"], '
+        '"arguments": {"community_identifier": "Siddapur"}, "needs_clarification": false}'
+    )
+    orch_ambig = ToolCallingOrchestrator(client=cli_ambig, registry=registry, service=service)
+    res_ambig = asyncio.run(
+        orch_ambig.process_chat(ChatRequest(message="Which vulnerability archetype does Siddapur belong to?"))
+    )
+    assert res_ambig.conversation_status == ConversationStatus.COMPLETED
+    assert res_ambig.tools_executed == []
+    assert res_ambig.intent_routing_mode == "deterministic_gate"
+    assert "siddapur" in res_ambig.answer.lower()
+
+
+def test_stage_m_legitimate_clarification_without_invalid_args_preserved(service, registry):
+    """Legitimate model clarification without supplied invalid arguments is returned cleanly."""
+    cli_clar = _mock_qwen(
+        '{"intents": [], "arguments": {}, "needs_clarification": true, '
+        '"clarification_question": "Which coastal Karnataka village or district would you like assessed?"}'
+    )
+    orch = ToolCallingOrchestrator(client=cli_clar, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message="Tell me the preparedness score.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.tools_executed == []
+    assert res.intent_routing_mode == "deterministic_gate"
+    assert res.answer == "Which coastal Karnataka village or district would you like assessed?"

@@ -699,6 +699,29 @@ class ToolCallingOrchestrator:
             clarification_question=None,
         )
 
+    _EXPLICIT_ARCHETYPE_ID_RE = re.compile(
+        r"\b(?:archetype|cluster)(?:\s*(?:#|id|number|no\.?)\s*|\s*[:=]\s*|\s+)(-?\d+)\b"
+    )
+
+    @classmethod
+    def _has_explicit_archetype_id(cls, query_lower: str) -> bool:
+        return bool(cls._EXPLICIT_ARCHETYPE_ID_RE.search(query_lower))
+
+    def _check_explicit_invalid_archetype_id(
+        self,
+        query_text: str,
+        clarification_question: Optional[str] = None,
+    ) -> Optional[str]:
+        """Reject out-of-range explicit archetype/cluster IDs before returning a generic clarification."""
+        if "outside the scope" in (clarification_question or "").lower():
+            return None
+        if not self._has_explicit_archetype_id(query_text.lower()):
+            return None
+        ext_res = self.argument_extractor.extract_arguments("explain_vulnerability_archetype", query_text)
+        if not ext_res.is_valid and ext_res.parameters.get("archetype_id") is not None:
+            return ext_res.validation_error
+        return None
+
     async def _parse_query_intent_with_qwen(
         self,
         query: str,
@@ -724,12 +747,15 @@ class ToolCallingOrchestrator:
             "7. compare_districts: Compare TWO coastal districts side by side ('Dakshina Kannada', 'Udupi', 'Uttara Kannada'). "
             "Arguments: district_a (str), district_b (str).\n\n"
             "Routing & Disambiguation Rules:\n"
-            "- ONLY choose 'compare_districts' when TWO coastal districts are explicitly compared. Never select it for a single district or single community.\n"
-            "- For infrastructure presence, facilities, shelters, roads, hospital proximity, or coastal exposure of a community, choose 'analyze_infrastructure_and_exposure' (NOT 'get_intervention_recommendations' or 'filter_and_rank_communities').\n"
-            "- For intervention, policy, advisory, or action requests about a community, choose 'get_intervention_recommendations'.\n"
-            "- For finding/locating a single community or resolving its PC11 ID, choose 'lookup_community' (NOT 'filter_and_rank_communities').\n"
-            "- For multi-village rosters or rankings by band/district/metric, choose 'filter_and_rank_communities'.\n"
-            "- For out-of-scope or ambiguous queries missing required targets, return 'intents': [] and 'needs_clarification': true.\n\n"
+            "- Select the best matching tool name in 'intents' for every coastal Karnataka preparedness query.\n"
+            "- If locating a village or PC11 ID, choose 'lookup_community'.\n"
+            "- If asking for AHP preparedness score, priority band, or assessment of a community, choose 'explain_preparedness_assessment'.\n"
+            "- If asking about shelters, roads, hospitals, PHCs, water, elevation, or coastal exposure of a community, choose 'analyze_infrastructure_and_exposure'.\n"
+            "- If asking for interventions, policy actions, or advisories for a community, choose 'get_intervention_recommendations'.\n"
+            "- If asking about K-Means clusters/archetypes or Uttara Kannada fallback methodology, choose 'explain_vulnerability_archetype'.\n"
+            "- If listing or ranking multiple communities by priority band or district, choose 'filter_and_rank_communities'.\n"
+            "- If comparing two coastal districts, choose 'compare_districts'.\n"
+            "- If completely unrelated to cyclone preparedness in coastal Karnataka, set 'needs_clarification': true.\n\n"
             "Return ONLY valid JSON matching this schema (include ONLY keys supported by the chosen tool):\n"
             "{\n"
             '  "intents": ["tool_name"],\n'
@@ -913,12 +939,7 @@ class ToolCallingOrchestrator:
         # 3. If no village/ID is detected, check ambiguous/incomplete domain queries vs out of scope
         else:
             out_of_scope_keywords = ["recipe", "cookie", "cake", "python", "script", "code", "movie", "book", "cricket", "world cup", "relativity"]
-            explicit_archetype_ref = bool(
-                re.search(
-                    r"\b(?:archetype|cluster)(?:\s*(?:#|id|number|no\.?)\s*|\s*[:=]\s*|\s+)-?\d+\b",
-                    q_lower,
-                )
-            )
+            explicit_archetype_ref = self._has_explicit_archetype_id(q_lower)
             explicit_uttara_fallback = (
                 "uttara kannada" in q_lower
                 and any(
@@ -1161,12 +1182,7 @@ class ToolCallingOrchestrator:
             has_single_comm = bool(rescue_comm and rescue_comm.lower() not in VALID_DISTRICTS)
             is_plural_rescue = any(cue in query_lower for cue in self._PLURAL_LIST_CUES) or bool(re.search(r"\btop\s+\d+\b", query_lower))
             has_band_token = bool(re.search(r"\bband\s+-?\d+\b", query_lower))
-            has_arch_id_cue = bool(
-                re.search(
-                    r"\b(?:archetype|cluster)(?:\s*(?:#|id|number|no\.?)\s*|\s*[:=]\s*|\s+)-?\d+\b",
-                    query_lower,
-                )
-            )
+            has_arch_id_cue = self._has_explicit_archetype_id(query_lower)
 
             rescue_reason: Optional[str] = None
             if (
@@ -1212,6 +1228,37 @@ class ToolCallingOrchestrator:
         # If still no valid tools and user needs clarification / out-of-scope:
         if not target_tools:
             total_duration = round((time.perf_counter() - start_time) * 1000, 2)
+            explicit_arch_err = self._check_explicit_invalid_archetype_id(
+                query_text,
+                qwen_parse.clarification_question,
+            )
+            if explicit_arch_err:
+                record_assistant_turn(
+                    outcome="clarification",
+                    query_length=len(query_text),
+                    tools_executed=[],
+                    qwen_intents=qwen_parse.intents,
+                    invalid_argument=True,
+                )
+                record_intent_routing_mode("deterministic_gate")
+                logger.info(
+                    f"[ASSISTANT RUNTIME] MODE=DETERMINISTIC_VALIDATION_REJECT | Tool='explain_vulnerability_archetype' | "
+                    f"Query='{query_text[:50]}'"
+                )
+                return ChatResponse(
+                    answer=explicit_arch_err,
+                    tools_executed=[],
+                    tool_records=[],
+                    structured_evidence=None,
+                    is_fallback=False,
+                    intent_routing_mode="deterministic_gate",
+                    intent_rescued=False,
+                    conversation_status=ConversationStatus.COMPLETED,
+                    model_name="deterministic-router",
+                    total_duration_ms=total_duration,
+                    scientific_precedence_note=SCIENTIFIC_PRECEDENCE_DISCLAIMER,
+                )
+
             if qwen_parse.needs_clarification and qwen_parse.clarification_question:
                 msg = qwen_parse.clarification_question
                 mode = "DETERMINISTIC_CLARIFICATION"

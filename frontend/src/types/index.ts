@@ -95,6 +95,7 @@ export interface CommunityListItem {
   band_rank: number;
   vulnerability_archetype_id?: number;
   vulnerability_archetype_label?: string;
+  cluster_assignment_status?: string;
   population?: number;
   dist_coast_km?: number;
   dist_nearest_shelter_km?: number;
@@ -184,6 +185,7 @@ export interface MapCommunityPoint {
   name: string;
   district: string;
   subdistrict?: string;
+  unit_type?: string;
   lat: number;
   lon: number;
   score: number;
@@ -191,6 +193,7 @@ export interface MapCommunityPoint {
   band: string;
   priority_rank: number;
   archetype_id?: number;
+  cluster_assignment_status?: string;
   dist_coast_km?: number;
   dist_nearest_shelter_km?: number;
   dist_nearest_hospital_km?: number;
@@ -239,6 +242,7 @@ export interface ClustersAnalyticsResponse {
   total_units: number;
   assigned_count: number;
   unassigned_count: number;
+  coverage_percentage?: number;
   clusters: ClusterDetail[];
   disclaimer: string;
 }

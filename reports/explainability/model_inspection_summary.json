@@ -1,0 +1,116 @@
+{
+  "generated_at_utc": "2026-12-02T13:19:28.360800+00:00",
+  "production_classifier": {
+    "registry_id": "village-preparedness-classifier",
+    "active_version": "v1.0.0",
+    "runtime_default_api_main": "village-preparedness-classifier:v1.0.0",
+    "runtime_default_docker_compose": "village-preparedness-classifier:v0 (offline local resolution loads v1.0.0 binary with artifact_version='v0')",
+    "pipeline_steps": [
+      "scaler",
+      "model"
+    ],
+    "estimator_class": "LogisticRegression",
+    "scaler_class": "RobustScaler",
+    "feature_count": 26,
+    "classes": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "binary_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e"
+  },
+  "clustering_model": {
+    "registry_id": "coastal-vulnerability-kmeans",
+    "active_version": "v1.0.0",
+    "estimator_class": "KMeans",
+    "scaler_class": "StandardScaler",
+    "dimensions": 4,
+    "study_area_units": 622,
+    "unassigned_units": 1257,
+    "binary_sha256": "9926203b82e7b8f642a15fb13a0cb56618e4163410c244be016774a3cdb91ce9"
+  },
+  "registry_validation": {
+    "village-preparedness-classifier": [
+      {
+        "model_identifier": "village-preparedness-classifier",
+        "version": "v1.0.0",
+        "artifact_path": "models/logistic_regression_tier.joblib",
+        "status": "VALID",
+        "sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+        "size_bytes": 3089
+      },
+      {
+        "model_identifier": "village-preparedness-classifier",
+        "version": "v1.0.0",
+        "artifact_path": "models/label_encoder.joblib",
+        "status": "VALID",
+        "sha256": "c2288fc0d244631bb1e8b126706b2aac52bc48dbae0b9972b5abb8b0ce51e105",
+        "size_bytes": 495
+      },
+      {
+        "model_identifier": "village-preparedness-classifier",
+        "version": "v1.0.0",
+        "artifact_path": "models/logistic_regression_metadata.json",
+        "status": "VALID",
+        "sha256": "9d331ac7714b42621b355db657d827eb498bb33f8ad211ca5b493abea55869da",
+        "size_bytes": 26096
+      }
+    ],
+    "coastal-vulnerability-kmeans": [
+      {
+        "model_identifier": "coastal-vulnerability-kmeans",
+        "version": "v1.0.0",
+        "artifact_path": "models/kmeans_k4_model.joblib",
+        "status": "VALID",
+        "sha256": "9926203b82e7b8f642a15fb13a0cb56618e4163410c244be016774a3cdb91ce9",
+        "size_bytes": 3343
+      },
+      {
+        "model_identifier": "coastal-vulnerability-kmeans",
+        "version": "v1.0.0",
+        "artifact_path": "models/kmeans_scaler.joblib",
+        "status": "VALID",
+        "sha256": "9294ad579b26a8de31b16764c04a72d6a53153dbcbbe4153ff6bbe7190c5544a",
+        "size_bytes": 679
+      },
+      {
+        "model_identifier": "coastal-vulnerability-kmeans",
+        "version": "v1.0.0",
+        "artifact_path": "models/kmeans_metadata.json",
+        "status": "VALID",
+        "sha256": "be273896030781565fca575d6419c2ed1dc1b35e5a15e12b7b03d115a2edfdf2",
+        "size_bytes": 1379
+      },
+      {
+        "model_identifier": "coastal-vulnerability-kmeans",
+        "version": "v1.0.0",
+        "artifact_path": "data/processed/coastal_vulnerability_archetypes.parquet",
+        "status": "VALID",
+        "sha256": "4a522f955969b333ac75fe534bb16c7ef56962cb9121ea51515322f92de03c5b",
+        "size_bytes": 1076485
+      }
+    ],
+    "qwen-orchestration-llm": [
+      {
+        "model_identifier": "qwen-orchestration-llm",
+        "version": "0.5b-instruct",
+        "artifact_type": "ollama_model",
+        "tag": "qwen2.5:0.5b-instruct",
+        "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+        "size_bytes": 397821319,
+        "status": "VALID",
+        "note": "Verified digest against local Ollama runtime"
+      }
+    ],
+    "cyclonelm-intent-classifier": [
+      {
+        "model_identifier": "cyclonelm-intent-classifier",
+        "version": "v0.8.0",
+        "artifact_path": "models/cyclonelm/v0.8/intent/logistic_intent_model.joblib",
+        "status": "VALID",
+        "sha256": "554aa26b5083ba57cfa240ab604960bf170fe78487a82cdd8b938d4b5b54786f",
+        "size_bytes": 19055
+      }
+    ]
+  }
+}

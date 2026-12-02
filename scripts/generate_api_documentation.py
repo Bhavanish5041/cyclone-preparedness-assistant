@@ -139,6 +139,12 @@ LOGICAL_GROUPS = [
         "match": lambda path, tag: path.startswith("/api/mlops"),
     },
     {
+        "id": "privacy_and_governance",
+        "title": "Privacy & Data Protection Governance",
+        "description": "RBAC-protected privacy inventory inspection, configurable retention enforcement, and GDPR/CCPA Data Subject Request workflows.",
+        "match": lambda path, tag: path.startswith("/api/privacy"),
+    },
+    {
         "id": "assistant",
         "title": "Assistant",
         "description": "Conversational spatial decision support with deterministic AHP tool grounding and refusal gates.",

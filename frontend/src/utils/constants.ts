@@ -29,6 +29,13 @@ export const BAND_COLORS: Record<string, { bg: string; text: string; border: str
     hex: '#4EA5D9',
     label: 'Band 4: Adequate',
   },
+  BAND_UNVERIFIED: {
+    bg: 'bg-stone-900/60',
+    text: 'text-taupe',
+    border: 'border-mocha',
+    hex: '#94A3B8',
+    label: 'Unverified (Incomplete Data)',
+  },
 };
 
 export const TIER_COLORS: Record<string, { bg: string; text: string; border: string; hex: string }> = {

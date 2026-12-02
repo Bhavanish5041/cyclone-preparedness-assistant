@@ -19,3 +19,28 @@ export function formatBandName(band: string | undefined | null): string {
   if (!band) return 'Unassigned';
   return band.replace('BAND_', 'Band ').replace('_', ': ');
 }
+
+export function formatUnitType(unitType: string | undefined | null): string {
+  const normalized = (unitType || '').trim().toUpperCase();
+  if (normalized === 'VILLAGE') return 'Village';
+  if (normalized === 'TOWN') return 'Town';
+  if (!normalized || normalized === 'UNKNOWN' || normalized === 'NAN' || normalized === 'NONE' || normalized === 'N/A') {
+    return 'Classification Unavailable';
+  }
+  return normalized;
+}
+
+export function isClusterAssigned(
+  archetypeId: number | undefined | null,
+  assignmentStatus?: string | null,
+): boolean {
+  if (assignmentStatus) {
+    return assignmentStatus.trim().toUpperCase() === 'ASSIGNED';
+  }
+  return archetypeId !== null && archetypeId !== undefined && archetypeId >= 0;
+}
+
+export function computeCoveragePct(assigned: number, total: number): number {
+  if (!total || total <= 0) return 0;
+  return (assigned / total) * 100;
+}

@@ -1,0 +1,632 @@
+{
+  "workstream": "B2B2",
+  "shadow_mode": true,
+  "promotion_blocking": false,
+  "split_evaluated": "validation",
+  "champion_v1_0_0": {
+    "report_version": "B2B2-1.0.0",
+    "generated_at_utc": "2026-12-02T08:08:42.908523+00:00",
+    "shadow_mode": true,
+    "promotion_blocking": false,
+    "model_identifier": "village-preparedness-classifier",
+    "model_version": "v1.0.0",
+    "split_evaluated": "validation",
+    "total_samples": 282,
+    "ordinal_encoding": {
+      "Low": 0,
+      "Medium": 1,
+      "High": 2
+    },
+    "thresholds": {
+      "min_group_size": 30,
+      "min_low_class_support": 20,
+      "min_representation_cell_size": 20,
+      "inter_district_accuracy_gap_max": 0.08,
+      "inter_district_macro_f1_gap_max": 0.1,
+      "low_tier_recall_min": 0.7,
+      "inter_district_low_recall_gap_max": 0.15,
+      "inter_district_ordinal_mae_gap_max": 0.1,
+      "district_ordinal_mae_max": 0.2,
+      "district_signed_ordinal_error_max": 0.1,
+      "district_signed_ordinal_error_min": -0.15
+    },
+    "overall_shadow_status": "FAIL",
+    "overall_shadow_decision": "SHADOW_FAIL_REVIEW_RECOMMENDED",
+    "requires_explicit_human_review": true,
+    "gate_counts": {
+      "PASS": 3,
+      "FAIL": 2,
+      "INSUFFICIENT_DATA": 2
+    },
+    "gates": [
+      {
+        "gate_name": "inter_district_accuracy_gap",
+        "metric_name": "max(accuracy) - min(accuracy) across eligible districts",
+        "status": "FAIL",
+        "measured_value": 0.134639,
+        "threshold": "<= 0.08 (N >= 30, >= 2 districts)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": true,
+        "reason": "Measured accuracy disparity 0.1346 across 3 eligible districts ({'Dakshina Kannada': 0.8421, 'Udupi': 0.9767, 'Uttara Kannada': 0.9615}) is above provisional 8pp shadow limit 0.08.",
+        "details": {
+          "per_district_accuracy": {
+            "Dakshina Kannada": 0.842105,
+            "Udupi": 0.976744,
+            "Uttara Kannada": 0.961538
+          },
+          "threshold_note": "Provisional shadow threshold; district N ~ 43-59 exhibits ~8-12pp binomial CI half-width."
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "inter_district_macro_f1_gap",
+        "metric_name": "max(macro_f1_present_classes) - min(macro_f1_present_classes)",
+        "status": "PASS",
+        "measured_value": 0.077342,
+        "threshold": "<= 0.10 (N >= 30, >= 2 districts)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": false,
+        "reason": "Present-class macro F1 disparity 0.0773 ({'Dakshina Kannada': 0.8912, 'Udupi': 0.9685, 'Uttara Kannada': 0.9458}) is within <= 0.10. Uses present true classes so Udupi (0 Low units) is not penalized for missingness.",
+        "details": {
+          "per_district_present_macro_f1": {
+            "Dakshina Kannada": 0.891156,
+            "Udupi": 0.968498,
+            "Uttara Kannada": 0.945767
+          },
+          "per_district_all3_macro_f1": {
+            "Dakshina Kannada": 0.891156,
+            "Udupi": 0.645665,
+            "Uttara Kannada": 0.945767
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "district_low_tier_recall_floor",
+        "metric_name": "min(Low recall) across districts with Low support >= min_low_class_support",
+        "status": "PASS",
+        "measured_value": 0.863636,
+        "threshold": ">= 0.70 (per district with Low support >= 20)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 1,
+          "Udupi": 0,
+          "Uttara Kannada": 22
+        },
+        "eligible_groups": [
+          "Uttara Kannada (Low_n=22)"
+        ],
+        "insufficient_or_empty_groups": [
+          "Dakshina Kannada (LOW_SUPPORT=1<20)",
+          "Udupi (ZERO_SUPPORT)"
+        ],
+        "requires_explicit_human_review": true,
+        "reason": "Minimum Low-tier recall among sufficiently supported districts is 0.8636 (PASS vs >= 0.70). Note: 2 district(s) lacked sufficient Low support and were NOT assigned 0.0 recall.",
+        "details": {
+          "per_district_low_recall": {
+            "Dakshina Kannada": 1.0,
+            "Udupi": null,
+            "Uttara Kannada": 0.863636
+          },
+          "district_totals": {
+            "Dakshina Kannada": 57,
+            "Udupi": 43,
+            "Uttara Kannada": 182
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "inter_district_low_recall_gap",
+        "metric_name": "max(Low recall) - min(Low recall) across districts with Low support >= 20",
+        "status": "INSUFFICIENT_DATA",
+        "measured_value": null,
+        "threshold": "<= 0.15 (>= 2 districts with Low support >= 20)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 1,
+          "Udupi": 0,
+          "Uttara Kannada": 22
+        },
+        "eligible_groups": [
+          "Uttara Kannada (Low_n=22)"
+        ],
+        "insufficient_or_empty_groups": [
+          "Dakshina Kannada (LOW_SUPPORT=1<20)",
+          "Udupi (ZERO_SUPPORT)"
+        ],
+        "requires_explicit_human_review": true,
+        "reason": "INSUFFICIENT_DATA policy triggered: only 1 district(s) meet Low support >= 20 (['Dakshina Kannada (LOW_SUPPORT=1<20)', 'Udupi (ZERO_SUPPORT)']). Zero-support districts cannot be assigned 0.0 recall or treated as PASS; explicit review required.",
+        "details": {
+          "per_district_low_recall": {
+            "Dakshina Kannada": 1.0,
+            "Udupi": null,
+            "Uttara Kannada": 0.863636
+          },
+          "district_totals": {
+            "Dakshina Kannada": 57,
+            "Udupi": 43,
+            "Uttara Kannada": 182
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "inter_district_ordinal_mae_gap",
+        "metric_name": "max(ordinal_mae) - min(ordinal_mae) under Low=0, Medium=1, High=2",
+        "status": "FAIL",
+        "measured_value": 0.134639,
+        "threshold": "gap <= 0.10 & max_district <= 0.20 tiers",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": true,
+        "reason": "Ordinal MAE gap=0.1346 (max district=0.1579) under Low=0/Medium=1/High=2 exceeds shadow limits (gap <= 0.10, max <= 0.20).",
+        "details": {
+          "per_district_ordinal_mae": {
+            "Dakshina Kannada": 0.157895,
+            "Udupi": 0.023256,
+            "Uttara Kannada": 0.038462
+          },
+          "max_district_ordinal_mae": 0.157895
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "district_mean_signed_ordinal_error",
+        "metric_name": "mean(y_pred_ord - y_true_ord) across eligible districts",
+        "status": "PASS",
+        "measured_value": 0.023256,
+        "threshold": "[-0.15, +0.10] tiers",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": false,
+        "reason": "District signed ordinal error spans [-0.0175, +0.0233] (within asymmetric safety range [-0.15, +0.10]).",
+        "details": {
+          "per_district_mean_signed_error": {
+            "Dakshina Kannada": -0.017544,
+            "Udupi": 0.023256,
+            "Uttara Kannada": 0.005495
+          },
+          "max_positive_overprediction": 0.023256,
+          "min_negative_underprediction": -0.017544
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "district_x_vulnerability_tier_representation",
+        "metric_name": "Fraction of District x vulnerability_tier (CVI) cells meeting N >= 20",
+        "status": "INSUFFICIENT_DATA",
+        "measured_value": 0.133333,
+        "threshold": "100% of 15 cells with N >= 20",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada | Very Low": 44,
+          "Dakshina Kannada | Low": 4,
+          "Dakshina Kannada | Medium": 0,
+          "Dakshina Kannada | High": 9,
+          "Dakshina Kannada | Very High": 0,
+          "Udupi | Very Low": 4,
+          "Udupi | Low": 10,
+          "Udupi | Medium": 16,
+          "Udupi | High": 0,
+          "Udupi | Very High": 13,
+          "Uttara Kannada | Very Low": 169,
+          "Uttara Kannada | Low": 0,
+          "Uttara Kannada | Medium": 0,
+          "Uttara Kannada | High": 10,
+          "Uttara Kannada | Very High": 3
+        },
+        "eligible_groups": [
+          "Dakshina Kannada | Very Low",
+          "Uttara Kannada | Very Low"
+        ],
+        "insufficient_or_empty_groups": [
+          "Dakshina Kannada | Low (N=4, INSUFFICIENT_VERY_SMALL)",
+          "Dakshina Kannada | Medium (N=0, EMPTY)",
+          "Dakshina Kannada | High (N=9, INSUFFICIENT_VERY_SMALL)",
+          "Dakshina Kannada | Very High (N=0, EMPTY)",
+          "Udupi | Very Low (N=4, INSUFFICIENT_VERY_SMALL)",
+          "Udupi | Low (N=10, SMALL_SAMPLE_WARNING)",
+          "Udupi | Medium (N=16, SMALL_SAMPLE_WARNING)",
+          "Udupi | High (N=0, EMPTY)",
+          "Udupi | Very High (N=13, SMALL_SAMPLE_WARNING)",
+          "Uttara Kannada | Low (N=0, EMPTY)",
+          "Uttara Kannada | Medium (N=0, EMPTY)",
+          "Uttara Kannada | High (N=10, SMALL_SAMPLE_WARNING)",
+          "Uttara Kannada | Very High (N=3, INSUFFICIENT_VERY_SMALL)"
+        ],
+        "requires_explicit_human_review": true,
+        "reason": "Only 2/15 (13.3%) District x vulnerability_tier (CVI) cells meet N >= 20; 13 cell(s) are empty or underpowered. Intersectional parity cannot be assumed across missing groups; explicit human review required.",
+        "details": {
+          "per_cell_accuracy": {
+            "Dakshina Kannada | Very Low": 0.795455,
+            "Dakshina Kannada | Low": 1.0,
+            "Dakshina Kannada | Medium": null,
+            "Dakshina Kannada | High": 1.0,
+            "Dakshina Kannada | Very High": null,
+            "Udupi | Very Low": 1.0,
+            "Udupi | Low": 1.0,
+            "Udupi | Medium": 0.9375,
+            "Udupi | High": null,
+            "Udupi | Very High": 1.0,
+            "Uttara Kannada | Very Low": 0.964497,
+            "Uttara Kannada | Low": null,
+            "Uttara Kannada | Medium": null,
+            "Uttara Kannada | High": 0.9,
+            "Uttara Kannada | Very High": 1.0
+          },
+          "empty_cell_count": 5,
+          "district_x_preparedness_tier_counts": {
+            "Dakshina Kannada | Low": 1,
+            "Dakshina Kannada | Medium": 31,
+            "Dakshina Kannada | High": 25,
+            "Udupi | Low": 0,
+            "Udupi | Medium": 11,
+            "Udupi | High": 32,
+            "Uttara Kannada | Low": 22,
+            "Uttara Kannada | Medium": 127,
+            "Uttara Kannada | High": 33
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      }
+    ],
+    "legacy_config_mae_gap_max": 5.0,
+    "legacy_config_note": "Legacy config `configs/model_quality_gates.json` defines `inter_district_mae_gap_max: 5.0`, which belongs to a 0-100 continuous regression score and is unused in code. B2B2 replaces it in shadow mode with classifier-native accuracy, macro-F1, Low-tier recall, ordinal MAE (0-2 scale), signed ordinal bias, and District x Vulnerability-Tier representation gates."
+  },
+  "challenger_v1_1_0_candidate": {
+    "report_version": "B2B2-1.0.0",
+    "generated_at_utc": "2026-12-02T08:08:43.189763+00:00",
+    "shadow_mode": true,
+    "promotion_blocking": false,
+    "model_identifier": "village-preparedness-classifier",
+    "model_version": "v1.1.0-candidate",
+    "split_evaluated": "validation",
+    "total_samples": 282,
+    "ordinal_encoding": {
+      "Low": 0,
+      "Medium": 1,
+      "High": 2
+    },
+    "thresholds": {
+      "min_group_size": 30,
+      "min_low_class_support": 20,
+      "min_representation_cell_size": 20,
+      "inter_district_accuracy_gap_max": 0.08,
+      "inter_district_macro_f1_gap_max": 0.1,
+      "low_tier_recall_min": 0.7,
+      "inter_district_low_recall_gap_max": 0.15,
+      "inter_district_ordinal_mae_gap_max": 0.1,
+      "district_ordinal_mae_max": 0.2,
+      "district_signed_ordinal_error_max": 0.1,
+      "district_signed_ordinal_error_min": -0.15
+    },
+    "overall_shadow_status": "INSUFFICIENT_DATA",
+    "overall_shadow_decision": "SHADOW_INSUFFICIENT_DATA_REVIEW_REQUIRED",
+    "requires_explicit_human_review": true,
+    "gate_counts": {
+      "PASS": 5,
+      "FAIL": 0,
+      "INSUFFICIENT_DATA": 2
+    },
+    "gates": [
+      {
+        "gate_name": "inter_district_accuracy_gap",
+        "metric_name": "max(accuracy) - min(accuracy) across eligible districts",
+        "status": "PASS",
+        "measured_value": 0.076295,
+        "threshold": "<= 0.08 (N >= 30, >= 2 districts)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": false,
+        "reason": "Measured accuracy disparity 0.0763 across 3 eligible districts ({'Dakshina Kannada': 0.8772, 'Udupi': 0.9535, 'Uttara Kannada': 0.9341}) is within provisional 8pp shadow limit 0.08.",
+        "details": {
+          "per_district_accuracy": {
+            "Dakshina Kannada": 0.877193,
+            "Udupi": 0.953488,
+            "Uttara Kannada": 0.934066
+          },
+          "threshold_note": "Provisional shadow threshold; district N ~ 43-59 exhibits ~8-12pp binomial CI half-width."
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "inter_district_macro_f1_gap",
+        "metric_name": "max(macro_f1_present_classes) - min(macro_f1_present_classes)",
+        "status": "PASS",
+        "measured_value": 0.019817,
+        "threshold": "<= 0.10 (N >= 30, >= 2 districts)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": false,
+        "reason": "Present-class macro F1 disparity 0.0198 ({'Dakshina Kannada': 0.916, 'Udupi': 0.9348, 'Uttara Kannada': 0.915}) is within <= 0.10. Uses present true classes so Udupi (0 Low units) is not penalized for missingness.",
+        "details": {
+          "per_district_present_macro_f1": {
+            "Dakshina Kannada": 0.915997,
+            "Udupi": 0.934848,
+            "Uttara Kannada": 0.915031
+          },
+          "per_district_all3_macro_f1": {
+            "Dakshina Kannada": 0.915997,
+            "Udupi": 0.623232,
+            "Uttara Kannada": 0.915031
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "district_low_tier_recall_floor",
+        "metric_name": "min(Low recall) across districts with Low support >= min_low_class_support",
+        "status": "PASS",
+        "measured_value": 1.0,
+        "threshold": ">= 0.70 (per district with Low support >= 20)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 1,
+          "Udupi": 0,
+          "Uttara Kannada": 22
+        },
+        "eligible_groups": [
+          "Uttara Kannada (Low_n=22)"
+        ],
+        "insufficient_or_empty_groups": [
+          "Dakshina Kannada (LOW_SUPPORT=1<20)",
+          "Udupi (ZERO_SUPPORT)"
+        ],
+        "requires_explicit_human_review": true,
+        "reason": "Minimum Low-tier recall among sufficiently supported districts is 1.0000 (PASS vs >= 0.70). Note: 2 district(s) lacked sufficient Low support and were NOT assigned 0.0 recall.",
+        "details": {
+          "per_district_low_recall": {
+            "Dakshina Kannada": 1.0,
+            "Udupi": null,
+            "Uttara Kannada": 1.0
+          },
+          "district_totals": {
+            "Dakshina Kannada": 57,
+            "Udupi": 43,
+            "Uttara Kannada": 182
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "inter_district_low_recall_gap",
+        "metric_name": "max(Low recall) - min(Low recall) across districts with Low support >= 20",
+        "status": "INSUFFICIENT_DATA",
+        "measured_value": null,
+        "threshold": "<= 0.15 (>= 2 districts with Low support >= 20)",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 1,
+          "Udupi": 0,
+          "Uttara Kannada": 22
+        },
+        "eligible_groups": [
+          "Uttara Kannada (Low_n=22)"
+        ],
+        "insufficient_or_empty_groups": [
+          "Dakshina Kannada (LOW_SUPPORT=1<20)",
+          "Udupi (ZERO_SUPPORT)"
+        ],
+        "requires_explicit_human_review": true,
+        "reason": "INSUFFICIENT_DATA policy triggered: only 1 district(s) meet Low support >= 20 (['Dakshina Kannada (LOW_SUPPORT=1<20)', 'Udupi (ZERO_SUPPORT)']). Zero-support districts cannot be assigned 0.0 recall or treated as PASS; explicit review required.",
+        "details": {
+          "per_district_low_recall": {
+            "Dakshina Kannada": 1.0,
+            "Udupi": null,
+            "Uttara Kannada": 1.0
+          },
+          "district_totals": {
+            "Dakshina Kannada": 57,
+            "Udupi": 43,
+            "Uttara Kannada": 182
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "inter_district_ordinal_mae_gap",
+        "metric_name": "max(ordinal_mae) - min(ordinal_mae) under Low=0, Medium=1, High=2",
+        "status": "PASS",
+        "measured_value": 0.076295,
+        "threshold": "gap <= 0.10 & max_district <= 0.20 tiers",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": false,
+        "reason": "Ordinal MAE gap=0.0763 (max district=0.1228) under Low=0/Medium=1/High=2 satisfies shadow limits (gap <= 0.10, max <= 0.20).",
+        "details": {
+          "per_district_ordinal_mae": {
+            "Dakshina Kannada": 0.122807,
+            "Udupi": 0.046512,
+            "Uttara Kannada": 0.065934
+          },
+          "max_district_ordinal_mae": 0.122807
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "district_mean_signed_ordinal_error",
+        "metric_name": "mean(y_pred_ord - y_true_ord) across eligible districts",
+        "status": "PASS",
+        "measured_value": 0.046512,
+        "threshold": "[-0.15, +0.10] tiers",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada": 57,
+          "Udupi": 43,
+          "Uttara Kannada": 182
+        },
+        "eligible_groups": [
+          "Dakshina Kannada",
+          "Udupi",
+          "Uttara Kannada"
+        ],
+        "insufficient_or_empty_groups": [],
+        "requires_explicit_human_review": false,
+        "reason": "District signed ordinal error spans [-0.0220, +0.0465] (within asymmetric safety range [-0.15, +0.10]).",
+        "details": {
+          "per_district_mean_signed_error": {
+            "Dakshina Kannada": 0.017544,
+            "Udupi": 0.046512,
+            "Uttara Kannada": -0.021978
+          },
+          "max_positive_overprediction": 0.046512,
+          "min_negative_underprediction": -0.021978
+        },
+        "shadow_mode": true,
+        "blocking": false
+      },
+      {
+        "gate_name": "district_x_vulnerability_tier_representation",
+        "metric_name": "Fraction of District x vulnerability_tier (CVI) cells meeting N >= 20",
+        "status": "INSUFFICIENT_DATA",
+        "measured_value": 0.133333,
+        "threshold": "100% of 15 cells with N >= 20",
+        "subgroup_sample_counts": {
+          "Dakshina Kannada | Very Low": 44,
+          "Dakshina Kannada | Low": 4,
+          "Dakshina Kannada | Medium": 0,
+          "Dakshina Kannada | High": 9,
+          "Dakshina Kannada | Very High": 0,
+          "Udupi | Very Low": 4,
+          "Udupi | Low": 10,
+          "Udupi | Medium": 16,
+          "Udupi | High": 0,
+          "Udupi | Very High": 13,
+          "Uttara Kannada | Very Low": 169,
+          "Uttara Kannada | Low": 0,
+          "Uttara Kannada | Medium": 0,
+          "Uttara Kannada | High": 10,
+          "Uttara Kannada | Very High": 3
+        },
+        "eligible_groups": [
+          "Dakshina Kannada | Very Low",
+          "Uttara Kannada | Very Low"
+        ],
+        "insufficient_or_empty_groups": [
+          "Dakshina Kannada | Low (N=4, INSUFFICIENT_VERY_SMALL)",
+          "Dakshina Kannada | Medium (N=0, EMPTY)",
+          "Dakshina Kannada | High (N=9, INSUFFICIENT_VERY_SMALL)",
+          "Dakshina Kannada | Very High (N=0, EMPTY)",
+          "Udupi | Very Low (N=4, INSUFFICIENT_VERY_SMALL)",
+          "Udupi | Low (N=10, SMALL_SAMPLE_WARNING)",
+          "Udupi | Medium (N=16, SMALL_SAMPLE_WARNING)",
+          "Udupi | High (N=0, EMPTY)",
+          "Udupi | Very High (N=13, SMALL_SAMPLE_WARNING)",
+          "Uttara Kannada | Low (N=0, EMPTY)",
+          "Uttara Kannada | Medium (N=0, EMPTY)",
+          "Uttara Kannada | High (N=10, SMALL_SAMPLE_WARNING)",
+          "Uttara Kannada | Very High (N=3, INSUFFICIENT_VERY_SMALL)"
+        ],
+        "requires_explicit_human_review": true,
+        "reason": "Only 2/15 (13.3%) District x vulnerability_tier (CVI) cells meet N >= 20; 13 cell(s) are empty or underpowered. Intersectional parity cannot be assumed across missing groups; explicit human review required.",
+        "details": {
+          "per_cell_accuracy": {
+            "Dakshina Kannada | Very Low": 0.840909,
+            "Dakshina Kannada | Low": 1.0,
+            "Dakshina Kannada | Medium": null,
+            "Dakshina Kannada | High": 1.0,
+            "Dakshina Kannada | Very High": null,
+            "Udupi | Very Low": 1.0,
+            "Udupi | Low": 0.9,
+            "Udupi | Medium": 0.9375,
+            "Udupi | High": null,
+            "Udupi | Very High": 1.0,
+            "Uttara Kannada | Very Low": 0.940828,
+            "Uttara Kannada | Low": null,
+            "Uttara Kannada | Medium": null,
+            "Uttara Kannada | High": 0.8,
+            "Uttara Kannada | Very High": 1.0
+          },
+          "empty_cell_count": 5,
+          "district_x_preparedness_tier_counts": {
+            "Dakshina Kannada | Low": 1,
+            "Dakshina Kannada | Medium": 31,
+            "Dakshina Kannada | High": 25,
+            "Udupi | Low": 0,
+            "Udupi | Medium": 11,
+            "Udupi | High": 32,
+            "Uttara Kannada | Low": 22,
+            "Uttara Kannada | Medium": 127,
+            "Uttara Kannada | High": 33
+          }
+        },
+        "shadow_mode": true,
+        "blocking": false
+      }
+    ],
+    "legacy_config_mae_gap_max": 5.0,
+    "legacy_config_note": "Legacy config `configs/model_quality_gates.json` defines `inter_district_mae_gap_max: 5.0`, which belongs to a 0-100 continuous regression score and is unused in code. B2B2 replaces it in shadow mode with classifier-native accuracy, macro-F1, Low-tier recall, ordinal MAE (0-2 scale), signed ordinal bias, and District x Vulnerability-Tier representation gates."
+  }
+}

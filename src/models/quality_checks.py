@@ -109,6 +109,7 @@ class QualityGateRunner:
             "model_correctness": {},
             "model_performance": {},
             "model_stability": {},
+            "fairness_shadow": {},
             "api_correctness": {},
             "deployment_readiness": {},
         }
@@ -209,9 +210,96 @@ class QualityGateRunner:
 
         return df_mod, df_base
 
+    def verify_registry_artifact_checksums(
+        self,
+        registry_path: Optional[Path] = None,
+    ) -> Tuple[bool, Dict[str, str], List[Dict[str, Any]]]:
+        """Validate registry structure and enforce SHA256/size/digest checks before unpickling."""
+        from src.models.registry.local_registry import (
+            STATUS_VALID,
+            LocalModelRegistry,
+            resolve_artifact_path,
+        )
+
+        eff_reg_path = registry_path or (PROJECT_ROOT / "models" / "model_registry.json")
+        if not eff_reg_path.exists():
+            self.record_check("model_loading", "registry_manifest_exists", False, detail=f"Missing {eff_reg_path}")
+            return False, {}, []
+
+        try:
+            reg = LocalModelRegistry(registry_path=eff_reg_path)
+            self.record_check("model_loading", "registry_manifest_valid_json", True)
+        except Exception as exc:
+            self.record_check("model_loading", "registry_manifest_valid_json", False, detail=str(exc))
+            return False, {}, []
+
+        models_dict = reg.data.get("models", {})
+        self.record_check("model_loading", "registry_has_classifier", "village-preparedness-classifier" in models_dict)
+        self.record_check("model_loading", "registry_has_kmeans", "coastal-vulnerability-kmeans" in models_dict)
+
+        all_results = reg.validate_artifacts(include_all_versions=True)
+        file_results = [r for r in all_results if r.get("artifact_type") != "ollama_model"]
+        ollama_results = [r for r in all_results if r.get("artifact_type") == "ollama_model"]
+
+        lr_results = [r for r in file_results if r.get("model_identifier") == "village-preparedness-classifier"]
+        km_results = [r for r in file_results if r.get("model_identifier") == "coastal-vulnerability-kmeans"]
+
+        lr_ok = bool(lr_results) and all(r.get("status") == STATUS_VALID for r in lr_results)
+        km_ok = bool(km_results) and all(r.get("status") == STATUS_VALID for r in km_results)
+        all_files_ok = bool(file_results) and all(r.get("status") == STATUS_VALID for r in file_results)
+
+        failed_files = [
+            f"{r.get('model_identifier')}:{r.get('version')}:{r.get('artifact_path', 'entry')}={r.get('status')}"
+            for r in file_results
+            if r.get("status") != STATUS_VALID
+        ]
+        self.record_check(
+            "model_loading",
+            "registry_file_artifacts_checksum_valid",
+            all_files_ok,
+            measured=len(file_results) - len(failed_files),
+            threshold=len(file_results),
+            detail="; ".join(failed_files) if failed_files else f"Verified {len(file_results)} file artifacts",
+        )
+        self.record_check("model_loading", "registry_lr_artifacts_verified", lr_ok)
+        self.record_check("model_loading", "registry_kmeans_artifacts_verified", km_ok)
+
+        if ollama_results:
+            failed_ollama = [
+                f"{r.get('tag', 'ollama')}={r.get('status')}"
+                for r in ollama_results
+                if r.get("status") != STATUS_VALID
+            ]
+            ollama_ok = len(failed_ollama) == 0
+            self.record_check(
+                "model_loading",
+                "registry_ollama_digest_verified",
+                ollama_ok,
+                detail="; ".join(failed_ollama) if failed_ollama else "Ollama digest verified",
+            )
+        else:
+            ollama_ok = True
+
+        verified_paths: Dict[str, str] = {}
+        for r in file_results:
+            ap = r.get("artifact_path")
+            if isinstance(ap, str) and ap.strip():
+                try:
+                    verified_paths[str(resolve_artifact_path(ap).resolve())] = str(r.get("status"))
+                except ValueError:
+                    pass
+
+        return (all_files_ok and ollama_ok), verified_paths, all_results
+
     # ── 3. MODEL LOADING ───────────────────────────────────────────────────────
-    def run_model_loading_checks(self) -> Tuple[Any, Any, Any, Any, Any, Any]:
+    def run_model_loading_checks(
+        self,
+        registry_path: Optional[Path] = None,
+    ) -> Tuple[Any, Any, Any, Any, Any, Any]:
         self.section_header("3. Model Loading & Registry Integrity")
+        from src.models.registry.local_registry import STATUS_VALID
+
+        _, verified_paths, _ = self.verify_registry_artifact_checksums(registry_path=registry_path)
 
         # Logistic Regression artifacts
         lr_path = PROJECT_ROOT / "models" / "logistic_regression_tier.joblib"
@@ -219,7 +307,18 @@ class QualityGateRunner:
         lr_meta_path = PROJECT_ROOT / "models" / "logistic_regression_metadata.json"
 
         pipe, le, lr_meta = None, None, None
-        if lr_path.exists() and le_path.exists() and lr_meta_path.exists():
+        lr_paths_valid = all(
+            verified_paths.get(str(p.resolve())) == STATUS_VALID
+            for p in (lr_path, le_path, lr_meta_path)
+        )
+        if not lr_paths_valid:
+            self.record_check(
+                "model_loading",
+                "lr_artifacts_loadable",
+                False,
+                detail="Refused to load LR artifacts because registry checksum/size verification failed",
+            )
+        elif lr_path.exists() and le_path.exists() and lr_meta_path.exists():
             try:
                 pipe = joblib.load(lr_path)
                 le = joblib.load(le_path)
@@ -243,7 +342,18 @@ class QualityGateRunner:
         km_meta_path = PROJECT_ROOT / "models" / "kmeans_metadata.json"
 
         km_model, km_scaler, km_meta = None, None, None
-        if km_path.exists() and km_scaler_path.exists() and km_meta_path.exists():
+        km_paths_valid = all(
+            verified_paths.get(str(p.resolve())) == STATUS_VALID
+            for p in (km_path, km_scaler_path, km_meta_path)
+        )
+        if not km_paths_valid:
+            self.record_check(
+                "model_loading",
+                "kmeans_artifacts_loadable",
+                False,
+                detail="Refused to load K-Means artifacts because registry checksum/size verification failed",
+            )
+        elif km_path.exists() and km_scaler_path.exists() and km_meta_path.exists():
             try:
                 km_model = joblib.load(km_path)
                 km_scaler = joblib.load(km_scaler_path)
@@ -259,18 +369,6 @@ class QualityGateRunner:
                 self.record_check("model_loading", "kmeans_artifacts_loadable", False, detail=str(e))
         else:
             self.record_check("model_loading", "kmeans_artifact_files_exist", False, detail="One or more K-Means artifact files missing")
-
-        # Registry manifest
-        registry_path = PROJECT_ROOT / "models" / "model_registry.json"
-        if registry_path.exists():
-            with open(registry_path, "r", encoding="utf-8") as f:
-                reg_data = json.load(f)
-            self.record_check("model_loading", "registry_manifest_valid_json", True)
-            models_dict = reg_data.get("models", {})
-            self.record_check("model_loading", "registry_has_classifier", "village-preparedness-classifier" in models_dict)
-            self.record_check("model_loading", "registry_has_kmeans", "coastal-vulnerability-kmeans" in models_dict)
-        else:
-            self.record_check("model_loading", "registry_manifest_exists", False, detail=f"Missing {registry_path}")
 
         return pipe, le, lr_meta, km_model, km_scaler, km_meta
 
@@ -553,10 +651,104 @@ class QualityGateRunner:
             self.record_check("api_correctness", "api_tests_execution", False, detail=str(e))
 
     # ── 8. DEPLOYMENT READINESS & PROMOTION ─────────────────────────────────────
+    def run_fairness_shadow_checks(
+        self,
+        pipe: Any,
+        le: Any,
+        lr_meta: Any,
+        df_mod: Optional[pd.DataFrame],
+    ) -> Dict[str, Any]:
+        """Execute classifier fairness gates on validation split in non-blocking shadow mode."""
+        self.section_header("7b. Fairness Quality Gates (Shadow Mode — Non-Blocking)")
+        if pipe is None or le is None or lr_meta is None or df_mod is None:
+            shadow_empty = {
+                "shadow_mode": True,
+                "promotion_blocking": False,
+                "split_evaluated": "validation",
+                "overall_shadow_status": "INSUFFICIENT_DATA",
+                "overall_shadow_decision": "SHADOW_INSUFFICIENT_DATA_REVIEW_REQUIRED",
+                "requires_explicit_human_review": True,
+                "gates": [],
+                "reason": "Model artifacts or dataset unavailable for shadow fairness checks.",
+            }
+            self.results["fairness_shadow"]["summary"] = shadow_empty
+            print("  [SHADOW] INSUFFICIENT_DATA — model/dataset unavailable (non-blocking)")
+            return shadow_empty
+
+        try:
+            from src.evaluation.fairness_gates import evaluate_container_fairness_shadow_gates
+            from src.models.load_registered_model import RegisteredModelContainer
+
+            val_idx = lr_meta.get("split_indices", {}).get("val", [])
+            train_idx = lr_meta.get("split_indices", {}).get("train", [])
+            test_idx = lr_meta.get("split_indices", {}).get("test", [])
+            if not val_idx:
+                raise ValueError("Validation split_indices missing from lr_meta")
+
+            # Enforce disjoint splits prior to validation-only shadow gating
+            if train_idx and test_idx:
+                from src.models.champion_challenger import assert_disjoint_splits
+
+                assert_disjoint_splits(train_idx, val_idx, test_idx, len(df_mod))
+
+            df_eval_full = df_mod.copy()
+            v2_path = PROJECT_ROOT / "data" / "processed" / "unified_village_preparedness_v2.parquet"
+            if v2_path.exists() and "vulnerability_tier" not in df_eval_full.columns:
+                df_v2 = pd.read_parquet(v2_path)
+                if len(df_v2) == len(df_eval_full) and (df_v2["area_id"].values == df_eval_full["area_id"].values).all():
+                    df_eval_full["vulnerability_tier"] = df_v2["vulnerability_tier"].values
+
+            df_val = df_eval_full.iloc[val_idx].copy()
+            container = RegisteredModelContainer(
+                pipeline=pipe,
+                label_encoder=le,
+                metadata=lr_meta,
+                artifact_version=str(lr_meta.get("model_version", "v1.0.0")),
+                artifact_source=str(PROJECT_ROOT / "models"),
+                artifact_dir=PROJECT_ROOT / "models",
+            )
+            shadow_report = evaluate_container_fairness_shadow_gates(
+                container=container,
+                df_split_with_metadata=df_val,
+                split_name="validation",
+                config_path=self.config_path,
+            ).model_dump()
+
+            for g in shadow_report["gates"]:
+                self.results["fairness_shadow"][g["gate_name"]] = {
+                    "status": g["status"],
+                    "measured": g["measured_value"],
+                    "threshold": g["threshold"],
+                    "subgroup_sample_counts": g["subgroup_sample_counts"],
+                    "reason": g["reason"],
+                    "shadow_mode": True,
+                    "blocking": False,
+                }
+                print(
+                    f"  [SHADOW:{g['status']:17s}] {g['gate_name']} "
+                    f"[measured={g['measured_value']}] [threshold={g['threshold']}] — non-blocking"
+                )
+            return shadow_report
+        except Exception as exc:
+            err_payload = {
+                "shadow_mode": True,
+                "promotion_blocking": False,
+                "split_evaluated": "validation",
+                "overall_shadow_status": "INSUFFICIENT_DATA",
+                "overall_shadow_decision": "SHADOW_INSUFFICIENT_DATA_REVIEW_REQUIRED",
+                "requires_explicit_human_review": True,
+                "gates": [],
+                "reason": f"Shadow fairness evaluation error (non-blocking): {exc}",
+            }
+            self.results["fairness_shadow"]["summary"] = err_payload
+            print(f"  [SHADOW] INSUFFICIENT_DATA — {exc} (non-blocking)")
+            return err_payload
+
     def evaluate_deployment_readiness(
         self,
         perf_summary: Dict[str, Any],
         stability_summary: Dict[str, Any],
+        fairness_shadow_summary: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         self.section_header("8. Deployment Readiness & Registry Promotion Eligibility")
 
@@ -584,6 +776,7 @@ class QualityGateRunner:
             "failure_reasons": self.failure_reasons,
             "performance_summary": perf_summary,
             "stability_summary": stability_summary,
+            "fairness_shadow_gates": fairness_shadow_summary or {},
             "dimension_results": self.results,
         }
 
@@ -605,8 +798,9 @@ class QualityGateRunner:
         self.run_model_correctness_checks(pipe, le, lr_meta, km_model, km_scaler, km_meta, df_mod, df_base)
         perf = self.run_model_performance_checks(pipe, le, lr_meta, km_model, km_scaler, km_meta, df_mod, df_base)
         stab = self.run_model_stability_checks(km_scaler, km_meta, df_base, lr_meta)
+        fairness_shadow = self.run_fairness_shadow_checks(pipe, le, lr_meta, df_mod)
         self.run_api_correctness_checks()
-        report = self.evaluate_deployment_readiness(perf, stab)
+        report = self.evaluate_deployment_readiness(perf, stab, fairness_shadow_summary=fairness_shadow)
 
         # Write reports
         json_path = output_json or DEFAULT_REPORT_JSON
@@ -666,7 +860,30 @@ class QualityGateRunner:
 
 ---
 
-## 2. Scientific Limitations & Domain Safeguards
+## 2. Fairness Quality Gates (Shadow Mode — Validation Split, Non-Blocking)
+
+"""
+        shadow = report.get("fairness_shadow_gates", {})
+        if shadow and shadow.get("gates"):
+            md += (
+                f"**Overall Shadow Decision:** `{shadow.get('overall_shadow_decision')}` "
+                f"(`promotion_blocking={shadow.get('promotion_blocking', False)}`, "
+                f"`split={shadow.get('split_evaluated', 'validation')}`)\n\n"
+                "| Fairness Gate | Measured | Threshold | Status | Reason |\n"
+                "|---|---|---|---|---|\n"
+            )
+            for g in shadow["gates"]:
+                m_val = g.get("measured_value")
+                m_str = f"`{m_val}`" if m_val is not None else "`N/A`"
+                md += f"| `{g['gate_name']}` | {m_str} | `{g['threshold']}` | **{g['status']}** | {g['reason']} |\n"
+        else:
+            md += "_Shadow fairness gates not executed or insufficient validation data._\n"
+
+        md += f"""
+
+---
+
+## 3. Scientific Limitations & Domain Safeguards
 
 > [!IMPORTANT]
 > **Logistic Regression Classification**: {self.config['classification']['scientific_limitation']}
@@ -676,7 +893,7 @@ class QualityGateRunner:
 
 ---
 
-## 3. Promotion & Registry Audit Rules
+## 4. Promotion & Registry Audit Rules
 
 - **Champion / Production Promotion Gate**: Only models that pass **all 8 dimensions** receive eligibility for production registry promotion.
 - **Fail-Safe Policy**: Any quality gate breach results in immediate pipeline termination (exit code 1) and blocks deployment.

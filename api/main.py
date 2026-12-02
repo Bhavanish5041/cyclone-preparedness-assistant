@@ -43,6 +43,7 @@ from api.routers import (
     maps_router,
     mlops_router,
     models_router,
+    privacy_router,
     simulation_router,
     slm_router,
 )
@@ -54,6 +55,7 @@ from src.monitoring.prometheus_metrics import (
     get_normalized_endpoint,
     record_http_request,
     refresh_synthetic_drift_gauges_from_reports,
+    set_geographic_coverage_metrics,
     set_model_status,
 )
 from src.monitoring.slm_health import check_slm_health_async
@@ -68,7 +70,12 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing Cyclone Preparedness backend services...")
     service = get_service_singleton()
     app.state.service = service
-    logger.info(f"Loaded DecisionSupportService with {len(service.ranked_df)} ranked administrative units.")
+    cov_stats = set_geographic_coverage_metrics(service.ranked_df)
+    logger.info(
+        f"Loaded DecisionSupportService with {len(service.ranked_df)} ranked administrative units "
+        f"(K-Means assigned={cov_stats['assigned_units']}, unassigned={cov_stats['unassigned_units']}, "
+        f"coverage={cov_stats['coverage_percentage']}%)."
+    )
 
     orchestrator = get_orchestrator_singleton()
     app.state.orchestrator = orchestrator
@@ -291,6 +298,7 @@ app.include_router(mlops_router, prefix=api_prefix)
 app.include_router(slm_router, prefix=api_prefix)
 app.include_router(simulation_router, prefix=api_prefix)
 app.include_router(assistant_router, prefix=api_prefix)
+app.include_router(privacy_router, prefix=api_prefix)
 
 # Mount backward-compatibility legacy v1 router
 app.include_router(legacy_v1_router)

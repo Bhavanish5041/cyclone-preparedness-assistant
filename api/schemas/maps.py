@@ -11,6 +11,7 @@ class MapCommunityPoint(BaseModel):
     name: str
     district: str
     subdistrict: Optional[str] = None
+    unit_type: str = "UNKNOWN"
     lat: float
     lon: float
     score: float
@@ -18,6 +19,7 @@ class MapCommunityPoint(BaseModel):
     band: str
     priority_rank: int
     archetype_id: Optional[int] = None
+    cluster_assignment_status: str = "UNASSIGNED_OUT_OF_STUDY_AREA"
     dist_coast_km: Optional[float] = None
     dist_nearest_shelter_km: Optional[float] = None
     dist_nearest_hospital_km: Optional[float] = None

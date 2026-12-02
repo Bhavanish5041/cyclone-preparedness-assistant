@@ -1,0 +1,341 @@
+{
+  "manifest_version": "1.0.0",
+  "project": "cyclone-preparedness-assistant",
+  "created_at_utc": "2026-12-02T11:56:00+00:00",
+  "storage_policy": {
+    "versioning_mechanism": "git-lfs",
+    "dvc_used": false,
+    "lfs_tracked_patterns": [
+      "data/interim/*.parquet",
+      "data/processed/*.parquet"
+    ],
+    "note": "Historical generation timestamps and training-time dependency pins are recorded as 'UNAVAILABLE' where not originally captured."
+  },
+  "datasets": [
+    {
+      "dataset_name": "coastal_census_indicators",
+      "version": "1.0.0",
+      "relative_path": "data/interim/coastal_census_indicators.parquet",
+      "source_paths": [
+        "data/raw/DH_2011_DCHB_Village_Release_2900.xlsx",
+        "data/raw/DH_2011_DCHB_Town_Release_2900.xlsx"
+      ],
+      "parent_datasets": [],
+      "generation_script": "src/data/census.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 625,
+      "column_count": 36,
+      "size_bytes": 68072,
+      "sha256": "b3e3f39062b8dc8333486764f4dd44a39f3175162e4870754980074c5b77cfbd",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_with_external_raw_data",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Requires gitignored Census 2011 DCHB Excel files in data/raw/."
+    },
+    {
+      "dataset_name": "coastal_healthcare_facilities",
+      "version": "1.0.0",
+      "relative_path": "data/interim/coastal_healthcare_facilities.parquet",
+      "source_paths": [
+        "data/raw/geocode_health_centre.csv"
+      ],
+      "parent_datasets": [],
+      "generation_script": "src/data/healthcare.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 911,
+      "column_count": 24,
+      "size_bytes": 84243,
+      "sha256": "46f153a13d3f8aca63ecbd8cf6bed9a6d10f8c7e2e165540b8589c777d195ec8",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_with_external_raw_data",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Requires gitignored national facility CSV in data/raw/."
+    },
+    {
+      "dataset_name": "coastal_karnataka_boundaries",
+      "version": "1.0.0",
+      "relative_path": "data/interim/coastal_karnataka_boundaries.parquet",
+      "source_paths": [
+        "data/raw/shrug/shrug-shrid-poly-shp/shrid2_open.shp"
+      ],
+      "parent_datasets": [
+        "data/interim/coastal_census_indicators.parquet"
+      ],
+      "generation_script": "scripts/run_eda_and_subset.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 622,
+      "column_count": 12,
+      "size_bytes": 882515,
+      "sha256": "0a3b382fa4c539deb4e7ff707e065a76d598e6a72b666a47d20f100b2802a68c",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_with_external_raw_data",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Subset of 622 Dakshina Kannada and Udupi SHRUG boundaries extracted via src/geo/boundaries.py."
+    },
+    {
+      "dataset_name": "ne_10m_coastline",
+      "version": "10m",
+      "relative_path": "data/interim/ne_10m_coastline.geojson",
+      "source_paths": [],
+      "parent_datasets": [],
+      "generation_script": "UNAVAILABLE",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": null,
+      "column_count": null,
+      "size_bytes": 10110735,
+      "sha256": "6f75ae0e0de157b14946e2255eb1f5486d9a13819032e26d4610852d296788f6",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "not_reproducible",
+      "lineage_verification": "UNAVAILABLE_UPSTREAM",
+      "notes": "Natural Earth 10m coastline GeoJSON committed directly to Git; original download URL/script not stored in repo."
+    },
+    {
+      "dataset_name": "coastal_karnataka_ne_10m_coastline",
+      "version": "1.0.0",
+      "relative_path": "data/interim/coastal_karnataka_ne_10m_coastline.geojson",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/interim/ne_10m_coastline.geojson"
+      ],
+      "generation_script": "src/features/coastal.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": null,
+      "column_count": null,
+      "size_bytes": 2901,
+      "sha256": "c084386c80e7e71a1e223e3d514c7cfead16068bc2cc752ec7972536f79c5cb4",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Clipped Arabian Sea study coastline bounded to Coastal Karnataka."
+    },
+    {
+      "dataset_name": "coastal_spatial_accessibility_features",
+      "version": "1.0.0",
+      "relative_path": "data/processed/coastal_spatial_accessibility_features.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/interim/coastal_karnataka_boundaries.parquet",
+        "data/interim/coastal_healthcare_facilities.parquet",
+        "data/interim/coastal_census_indicators.parquet"
+      ],
+      "generation_script": "scripts/run_accessibility.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 622,
+      "column_count": 48,
+      "size_bytes": 971146,
+      "sha256": "059a973ff0c2cc2cf5db187575fb1169bf159f1c2878b438314e41fd1b750170",
+      "dependency_versions": {
+        "verified_runtime": "geopandas==1.2.0, shapely==2.2.0, pyproj==3.8.0, pandas==3.0.6, pyarrow==26.0.0",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Reproduced cleanly with 0.0 numerical difference and identical geometry via src/features/accessibility.py."
+    },
+    {
+      "dataset_name": "coastal_exposure_features",
+      "version": "1.0.0",
+      "relative_path": "data/processed/coastal_exposure_features.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/processed/coastal_spatial_accessibility_features.parquet",
+        "data/interim/coastal_karnataka_ne_10m_coastline.geojson"
+      ],
+      "generation_script": "scripts/engineer_coastal_features.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 622,
+      "column_count": 53,
+      "size_bytes": 980487,
+      "sha256": "a50101967bb4eb71d6ecf4cc778736a78da8598bc46705bc7d0962e58f356c37",
+      "dependency_versions": {
+        "verified_runtime": "geopandas==1.2.0, shapely==2.2.0, pyproj==3.8.0, pandas==3.0.6",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Reproduced cleanly with 0.0 numerical difference and identical geometry via src/features/coastal.py."
+    },
+    {
+      "dataset_name": "coastal_prioritization_baseline",
+      "version": "1.0.0",
+      "relative_path": "data/processed/coastal_prioritization_baseline.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/processed/coastal_exposure_features.parquet"
+      ],
+      "generation_script": "scripts/evaluate_prioritization_baseline.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 622,
+      "column_count": 75,
+      "size_bytes": 1070557,
+      "sha256": "95ee5d8c53b270b3750f4209a13c0d749a999f3dd2121b0350164d21162af373",
+      "dependency_versions": {
+        "verified_runtime": "geopandas==1.2.0, pandas==3.0.6, numpy==2.5.4, scipy==1.18.1",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Inputs K-Means clustering on 4 normalized deficit dimensions (622 DK & Udupi units). Content matches 0.0 diff on reproduction; Parquet footer bytes vary across pyarrow versions."
+    },
+    {
+      "dataset_name": "coastal_vulnerability_archetypes",
+      "version": "1.0.0",
+      "relative_path": "data/processed/coastal_vulnerability_archetypes.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/processed/coastal_prioritization_baseline.parquet"
+      ],
+      "generation_script": "scripts/run_clustering_experiments.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 622,
+      "column_count": 79,
+      "size_bytes": 1076485,
+      "sha256": "4a522f955969b333ac75fe534bb16c7ef56962cb9121ea51515322f92de03c5b",
+      "dependency_versions": {
+        "verified_runtime": "scikit-learn==1.9.1, geopandas==1.2.0, pandas==3.0.6",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "f236551239d127559c3268b9eb424a5cf40dcdc5",
+      "git_commit_timestamp": "2026-10-23T09:41:10+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "K-Means k=4 deterministic fit (random_state=42, n_init=20) verified against models/kmeans_k4_model.joblib."
+    },
+    {
+      "dataset_name": "master_village_preparedness",
+      "version": "1.0.0",
+      "relative_path": "data/processed/master_village_preparedness.parquet",
+      "source_paths": [],
+      "parent_datasets": [],
+      "generation_script": "UNAVAILABLE",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 1879,
+      "column_count": 49,
+      "size_bytes": 289387,
+      "sha256": "d1b0631bb7bdfec3dc33e3186261a1916dc101bdbd68a7e4ae21774864f11bee",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "UNAVAILABLE",
+      "committed_in_repo_sha": "ed14909d6a0321175d42e0285cae18d5dbff2716",
+      "committed_in_repo_timestamp": "2026-11-09T18:53:15+05:30",
+      "reproducibility_status": "not_reproducible",
+      "lineage_verification": "UNAVAILABLE_UPSTREAM",
+      "notes": "Imported from external sibling repository (cyclone-preparedness); raw-to-master and AHP domain scoring pipeline not present in this repository."
+    },
+    {
+      "dataset_name": "modelling_dataset",
+      "version": "1.0.0",
+      "relative_path": "data/processed/modelling_dataset.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/processed/master_village_preparedness.parquet"
+      ],
+      "generation_script": "src/features/inference_features.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 1879,
+      "column_count": 33,
+      "size_bytes": 214275,
+      "sha256": "aeb50f941e2f5a944eec9269df9a01685e4f885bdbd6ba72f97f575b6e06fa69",
+      "dependency_versions": "UNAVAILABLE",
+      "git_commit_sha": "UNAVAILABLE",
+      "committed_in_repo_sha": "ed14909d6a0321175d42e0285cae18d5dbff2716",
+      "committed_in_repo_timestamp": "2026-11-09T18:53:15+05:30",
+      "reproducibility_status": "partially_reproducible",
+      "lineage_verification": "PARTIALLY_VERIFIED",
+      "notes": "Original 01_EDA.ipynb feature selection/export ran in upstream cyclone-preparedness repo; all 9 engineered predictor columns deterministically verified against src/features/inference_features.py (max_abs_diff <= 1.78e-15)."
+    },
+    {
+      "dataset_name": "village_preparedness_probabilities",
+      "version": "1.0.0",
+      "relative_path": "data/processed/village_preparedness_probabilities.parquet",
+      "source_paths": [
+        "models/logistic_regression_tier.joblib",
+        "models/label_encoder.joblib",
+        "models/logistic_regression_metadata.json"
+      ],
+      "parent_datasets": [
+        "data/processed/modelling_dataset.parquet"
+      ],
+      "generation_script": "src/models/predict_preparedness_probs.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 1879,
+      "column_count": 9,
+      "size_bytes": 50010,
+      "sha256": "7f33aedfd22301f8b025e28b4c3ee4eceb35c79a636fa795d6e3f8737fe14f1f",
+      "dependency_versions": {
+        "verified_runtime": "scikit-learn==1.9.1, joblib==1.6.0, pandas==3.0.6, pyarrow==26.0.0",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "6d1930147afa787d25a9d8ab2e85267ef5fa7aa9",
+      "git_commit_timestamp": "2026-11-07T20:13:09+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Deterministic offline probability inference using frozen v1.0.0 classifier (max_abs_diff = 0.0 vs disk)."
+    },
+    {
+      "dataset_name": "unified_village_preparedness",
+      "version": "1.0.0",
+      "relative_path": "data/processed/unified_village_preparedness.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/processed/master_village_preparedness.parquet",
+        "data/processed/coastal_vulnerability_archetypes.parquet"
+      ],
+      "generation_script": "src/integration/join_preparedness_archetypes.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 1879,
+      "column_count": 57,
+      "size_bytes": 320135,
+      "sha256": "7cee545ef76a766d5483e1b9a21c86240d887b56c5f4fe961c48cc2880e8afce",
+      "dependency_versions": {
+        "verified_runtime": "pandas==3.0.6, geopandas==1.2.0, pyarrow==26.0.0",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "6d1930147afa787d25a9d8ab2e85267ef5fa7aa9",
+      "git_commit_timestamp": "2026-11-07T20:13:09+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "1:1 left join on area_id == shrid2 preserving 622 DK/Udupi archetype assignments and 1,257 unassigned Uttara Kannada units (df.equals == True)."
+    },
+    {
+      "dataset_name": "unified_village_preparedness_v2",
+      "version": "2.0.0",
+      "relative_path": "data/processed/unified_village_preparedness_v2.parquet",
+      "source_paths": [],
+      "parent_datasets": [
+        "data/processed/unified_village_preparedness.parquet",
+        "data/processed/village_preparedness_probabilities.parquet"
+      ],
+      "generation_script": "src/integration/enrich_unified_dataset_v2.py",
+      "generation_timestamp_utc": "UNAVAILABLE",
+      "row_count": 1879,
+      "column_count": 63,
+      "size_bytes": 344683,
+      "sha256": "ec8a734052847031c42bc792084dbd72e56148f3174ff3301b6dbb9cc27f1815",
+      "dependency_versions": {
+        "verified_runtime": "pandas==3.0.6, pyarrow==26.0.0, numpy==2.5.4",
+        "original_build_env": "UNAVAILABLE"
+      },
+      "git_commit_sha": "6d1930147afa787d25a9d8ab2e85267ef5fa7aa9",
+      "git_commit_timestamp": "2026-11-07T20:13:09+05:30",
+      "reproducibility_status": "reproducible_from_tracked_inputs",
+      "lineage_verification": "VERIFIED_IN_REPO",
+      "notes": "Enriched serving dataset (df.equals == True and byte-identical on consecutive runs under pinned runtime)."
+    }
+  ]
+}

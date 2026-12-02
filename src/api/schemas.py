@@ -252,8 +252,8 @@ class DecisionSupportEvaluation(BaseModel):
     lon: float = Field(..., description="Representative point longitude (WGS84)")
 
     # 2. Lens 1: Deterministic AHP Preparedness Baseline
-    preparedness_score: float = Field(..., ge=0.0, le=100.0, description="Deterministic AHP index [0.0 - 100.0]")
-    preparedness_tier: str = Field(..., description="Deterministic AHP baseline tier: Low, Medium, or High")
+    preparedness_score: Optional[float] = Field(None, ge=0.0, le=100.0, description="Deterministic AHP index [0.0 - 100.0]")
+    preparedness_tier: str = Field(..., description="Deterministic AHP baseline tier: Low, Medium, High, or Unknown")
     domain_scores: Dict[str, float] = Field(
         ...,
         description="AHP standardized domain scores: score_medical, score_shelters, score_infrastructure, score_early_warning, score_socioeconomic",

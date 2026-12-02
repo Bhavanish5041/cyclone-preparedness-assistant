@@ -12,6 +12,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from src.privacy.log_sanitizer import attach_log_sanitizer, sanitize_log_message
+
 logger = logging.getLogger("api_access")
 
 # Async-safe request context variables for cross-logger correlation
@@ -29,7 +31,7 @@ class StructuredJsonFormatter(logging.Formatter):
             "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": sanitize_log_message(record.getMessage()),
         }
 
         req_id = getattr(record, "request_id", None) or request_id_ctx.get()
@@ -62,9 +64,10 @@ class StructuredJsonFormatter(logging.Formatter):
 
 
 def configure_structured_logging(level: int = logging.INFO) -> None:
-    """Attach StructuredJsonFormatter to standard output/error stream handlers on the root logger."""
+    """Attach StructuredJsonFormatter and privacy sanitizer to root logger handlers."""
     root_logger = logging.getLogger()
     root_logger.setLevel(level)
+    attach_log_sanitizer([root_logger])
     formatter = StructuredJsonFormatter()
 
     std_handlers = [

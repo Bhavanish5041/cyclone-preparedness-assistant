@@ -1,0 +1,869 @@
+{
+  "generated_at_utc": "2026-12-02T13:19:28.236219+00:00",
+  "test_split": {
+    "status": "SUCCESS",
+    "generated_at_utc": "2026-12-02T13:19:28.223046+00:00",
+    "explainer_type": "shap.LinearExplainer",
+    "shap_version": "0.54.1",
+    "explanation_space": "log_odds_margin_over_robust_scaled_features",
+    "model_name": "village-preparedness-classifier",
+    "model_version": "v1.0.0",
+    "artifact_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+    "estimator_type": "LogisticRegression",
+    "preprocessing_steps": [
+      "scaler",
+      "model"
+    ],
+    "dataset_reference": "data/processed/modelling_dataset.parquet",
+    "split_name": "test",
+    "background_sample_count": 1315,
+    "evaluation_sample_count": 282,
+    "class_order": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "expected_values_log_odds": {
+      "High": -0.505373,
+      "Low": -4.423688,
+      "Medium": 4.929061
+    },
+    "mathematical_consistency": {
+      "is_additively_consistent": true,
+      "max_abs_margin_error": 7.105427357601002e-15,
+      "max_abs_probability_error": 8.881784197001252e-16,
+      "tolerance": 1e-08
+    },
+    "feature_importance_ranking": [
+      {
+        "rank": 1,
+        "feature": "road_connectivity_score",
+        "mean_abs_shap_overall": 1.011522,
+        "mean_abs_shap_by_class": {
+          "High": 1.517283,
+          "Low": 1.494488,
+          "Medium": 0.022795
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.026976,
+          "Low": -0.026571,
+          "Medium": -0.000405
+        }
+      },
+      {
+        "rank": 2,
+        "feature": "infra_composite",
+        "mean_abs_shap_overall": 0.797557,
+        "mean_abs_shap_by_class": {
+          "High": 1.196336,
+          "Low": 0.888859,
+          "Medium": 0.307476
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.000853,
+          "Low": 0.000633,
+          "Medium": 0.000219
+        }
+      },
+      {
+        "rank": 3,
+        "feature": "log1p_population",
+        "mean_abs_shap_overall": 0.788292,
+        "mean_abs_shap_by_class": {
+          "High": 1.182439,
+          "Low": 0.721227,
+          "Medium": 0.461211
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.016689,
+          "Low": 0.01018,
+          "Medium": 0.00651
+        }
+      },
+      {
+        "rank": 4,
+        "feature": "monitoring_coverage",
+        "mean_abs_shap_overall": 0.785473,
+        "mean_abs_shap_by_class": {
+          "High": 1.178209,
+          "Low": 1.113748,
+          "Medium": 0.064462
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.057448,
+          "Low": 0.054305,
+          "Medium": 0.003143
+        }
+      },
+      {
+        "rank": 5,
+        "feature": "drinking_water_score",
+        "mean_abs_shap_overall": 0.598047,
+        "mean_abs_shap_by_class": {
+          "High": 0.897071,
+          "Low": 0.856184,
+          "Medium": 0.040887
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.003063,
+          "Low": -0.002924,
+          "Medium": -0.00014
+        }
+      },
+      {
+        "rank": 6,
+        "feature": "n_hc_10km",
+        "mean_abs_shap_overall": 0.540137,
+        "mean_abs_shap_by_class": {
+          "High": 0.735133,
+          "Low": 0.810206,
+          "Medium": 0.075072
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.025853,
+          "Low": 0.028493,
+          "Medium": -0.00264
+        }
+      },
+      {
+        "rank": 7,
+        "feature": "n_shelters_10km",
+        "mean_abs_shap_overall": 0.484696,
+        "mean_abs_shap_by_class": {
+          "High": 0.727045,
+          "Low": 0.043437,
+          "Medium": 0.683608
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.003484,
+          "Low": 0.000208,
+          "Medium": 0.003276
+        }
+      },
+      {
+        "rank": 8,
+        "feature": "log1p_dist_nearest_hospital_km",
+        "mean_abs_shap_overall": 0.463087,
+        "mean_abs_shap_by_class": {
+          "High": 0.694631,
+          "Low": 0.690278,
+          "Medium": 0.004353
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.011097,
+          "Low": 0.011028,
+          "Medium": 7e-05
+        }
+      },
+      {
+        "rank": 9,
+        "feature": "dist_coast_km",
+        "mean_abs_shap_overall": 0.409557,
+        "mean_abs_shap_by_class": {
+          "High": 0.614335,
+          "Low": 0.533661,
+          "Medium": 0.080674
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.02576,
+          "Low": 0.022377,
+          "Medium": 0.003383
+        }
+      },
+      {
+        "rank": 10,
+        "feature": "elevation_mean",
+        "mean_abs_shap_overall": 0.400918,
+        "mean_abs_shap_by_class": {
+          "High": 0.601378,
+          "Low": 0.507372,
+          "Medium": 0.094005
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.023993,
+          "Low": 0.020242,
+          "Medium": 0.00375
+        }
+      },
+      {
+        "rank": 11,
+        "feature": "log1p_dist_nearest_shelter_km",
+        "mean_abs_shap_overall": 0.324132,
+        "mean_abs_shap_by_class": {
+          "High": 0.486198,
+          "Low": 0.250655,
+          "Medium": 0.235543
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.02107,
+          "Low": 0.010863,
+          "Medium": 0.010208
+        }
+      },
+      {
+        "rank": 12,
+        "feature": "sc_share",
+        "mean_abs_shap_overall": 0.279281,
+        "mean_abs_shap_by_class": {
+          "High": 0.408976,
+          "Low": 0.418922,
+          "Medium": 0.009946
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.045696,
+          "Low": -0.046808,
+          "Medium": 0.001111
+        }
+      },
+      {
+        "rank": 13,
+        "feature": "coastal_risk_score",
+        "mean_abs_shap_overall": 0.271502,
+        "mean_abs_shap_by_class": {
+          "High": 0.040905,
+          "Low": 0.407252,
+          "Medium": 0.366347
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.002804,
+          "Low": 0.027919,
+          "Medium": -0.025114
+        }
+      },
+      {
+        "rank": 14,
+        "feature": "vulnerability_exposure",
+        "mean_abs_shap_overall": 0.253736,
+        "mean_abs_shap_by_class": {
+          "High": 0.081579,
+          "Low": 0.380604,
+          "Medium": 0.299026
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.010393,
+          "Low": 0.048488,
+          "Medium": -0.038095
+        }
+      },
+      {
+        "rank": 15,
+        "feature": "log1p_pop_density_sqkm",
+        "mean_abs_shap_overall": 0.220263,
+        "mean_abs_shap_by_class": {
+          "High": 0.291168,
+          "Low": 0.330394,
+          "Medium": 0.039226
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.000151,
+          "Low": 0.000172,
+          "Medium": -2e-05
+        }
+      },
+      {
+        "rank": 16,
+        "feature": "vulnerable_pop_share",
+        "mean_abs_shap_overall": 0.219916,
+        "mean_abs_shap_by_class": {
+          "High": 0.298816,
+          "Low": 0.329874,
+          "Medium": 0.031058
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.03228,
+          "Low": -0.035635,
+          "Medium": 0.003355
+        }
+      },
+      {
+        "rank": 17,
+        "feature": "evacuation_sufficiency",
+        "mean_abs_shap_overall": 0.208824,
+        "mean_abs_shap_by_class": {
+          "High": 0.313236,
+          "Low": 0.29419,
+          "Medium": 0.019046
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.016266,
+          "Low": 0.015277,
+          "Medium": 0.000989
+        }
+      },
+      {
+        "rank": 18,
+        "feature": "has_major_district_road",
+        "mean_abs_shap_overall": 0.201215,
+        "mean_abs_shap_by_class": {
+          "High": 0.301822,
+          "Low": 0.225397,
+          "Medium": 0.076425
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.000414,
+          "Low": -0.000309,
+          "Medium": -0.000105
+        }
+      },
+      {
+        "rank": 19,
+        "feature": "has_pucca_road",
+        "mean_abs_shap_overall": 0.191728,
+        "mean_abs_shap_by_class": {
+          "High": 0.25797,
+          "Low": 0.287592,
+          "Medium": 0.029622
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.010541,
+          "Low": -0.011751,
+          "Medium": 0.00121
+        }
+      },
+      {
+        "rank": 20,
+        "feature": "st_share",
+        "mean_abs_shap_overall": 0.18876,
+        "mean_abs_shap_by_class": {
+          "High": 0.280897,
+          "Low": 0.28314,
+          "Medium": 0.002242
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.017646,
+          "Low": -0.017787,
+          "Medium": 0.000141
+        }
+      },
+      {
+        "rank": 21,
+        "feature": "avg_household_size",
+        "mean_abs_shap_overall": 0.163385,
+        "mean_abs_shap_by_class": {
+          "High": 0.238982,
+          "Low": 0.245077,
+          "Medium": 0.006096
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.022275,
+          "Low": 0.022843,
+          "Medium": -0.000568
+        }
+      },
+      {
+        "rank": 22,
+        "feature": "cvi_physical",
+        "mean_abs_shap_overall": 0.159657,
+        "mean_abs_shap_by_class": {
+          "High": 0.141751,
+          "Low": 0.239485,
+          "Medium": 0.097734
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.01823,
+          "Low": -0.030798,
+          "Medium": 0.012569
+        }
+      },
+      {
+        "rank": 23,
+        "feature": "n_phc_chc_10km",
+        "mean_abs_shap_overall": 0.152549,
+        "mean_abs_shap_by_class": {
+          "High": 0.228823,
+          "Low": 0.227495,
+          "Medium": 0.001328
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.009776,
+          "Low": 0.009719,
+          "Medium": 5.7e-05
+        }
+      },
+      {
+        "rank": 24,
+        "feature": "n_gauges_20km",
+        "mean_abs_shap_overall": 0.121672,
+        "mean_abs_shap_by_class": {
+          "High": 0.020235,
+          "Low": 0.162273,
+          "Medium": 0.182508
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.001196,
+          "Low": -0.009595,
+          "Medium": 0.010791
+        }
+      },
+      {
+        "rank": 25,
+        "feature": "cvi_social",
+        "mean_abs_shap_overall": 0.088657,
+        "mean_abs_shap_by_class": {
+          "High": 0.035089,
+          "Low": 0.132985,
+          "Medium": 0.097896
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.006239,
+          "Low": -0.023646,
+          "Medium": 0.017407
+        }
+      },
+      {
+        "rank": 26,
+        "feature": "bus_connectivity",
+        "mean_abs_shap_overall": 0.073923,
+        "mean_abs_shap_by_class": {
+          "High": 0.079065,
+          "Low": 0.110884,
+          "Medium": 0.031819
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.001423,
+          "Low": -0.001996,
+          "Medium": 0.000573
+        }
+      }
+    ],
+    "limitations": [
+      "Surrogate Scope: Explains an L2-regularized multinomial Logistic Regression surrogate trained on Census 2011 and spatial indicators to approximate AHP preparedness tiers\u2014NOT physical storm-surge or casualty risk.",
+      "Log-Odds Margin Space: SHAP values are computed after RobustScaler preprocessing in linear log-odds margin space (base_value + sum(phi_j) == decision_function(X_scaled)); nonlinear softmax couples probabilities across all 3 classes.",
+      "Correlation vs. Causation: Feature contributions reflect statistical associations under an interventional feature-independence background masker and do not prove causal engineering efficacy.",
+      "Non-Blocking Boundary Rule: Deterministic AHP tier and domain-deficit priority bands retain absolute operational precedence; SHAP explanations never override or downgrade AHP Low classifications."
+    ]
+  },
+  "val_split": {
+    "status": "SUCCESS",
+    "generated_at_utc": "2026-12-02T13:19:28.235964+00:00",
+    "explainer_type": "shap.LinearExplainer",
+    "shap_version": "0.54.1",
+    "explanation_space": "log_odds_margin_over_robust_scaled_features",
+    "model_name": "village-preparedness-classifier",
+    "model_version": "v1.0.0",
+    "artifact_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+    "estimator_type": "LogisticRegression",
+    "preprocessing_steps": [
+      "scaler",
+      "model"
+    ],
+    "dataset_reference": "data/processed/modelling_dataset.parquet",
+    "split_name": "val",
+    "background_sample_count": 1315,
+    "evaluation_sample_count": 282,
+    "class_order": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "expected_values_log_odds": {
+      "High": -0.505373,
+      "Low": -4.423688,
+      "Medium": 4.929061
+    },
+    "mathematical_consistency": {
+      "is_additively_consistent": true,
+      "max_abs_margin_error": 1.4210854715202004e-14,
+      "max_abs_probability_error": 7.771561172376096e-16,
+      "tolerance": 1e-08
+    },
+    "feature_importance_ranking": [
+      {
+        "rank": 1,
+        "feature": "road_connectivity_score",
+        "mean_abs_shap_overall": 1.084528,
+        "mean_abs_shap_by_class": {
+          "High": 1.626793,
+          "Low": 1.602352,
+          "Medium": 0.02444
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.051958,
+          "Low": 0.051178,
+          "Medium": 0.000781
+        }
+      },
+      {
+        "rank": 2,
+        "feature": "log1p_population",
+        "mean_abs_shap_overall": 0.900726,
+        "mean_abs_shap_by_class": {
+          "High": 1.35109,
+          "Low": 0.824096,
+          "Medium": 0.526994
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.167788,
+          "Low": 0.102342,
+          "Medium": 0.065446
+        }
+      },
+      {
+        "rank": 3,
+        "feature": "infra_composite",
+        "mean_abs_shap_overall": 0.828253,
+        "mean_abs_shap_by_class": {
+          "High": 1.242379,
+          "Low": 0.923069,
+          "Medium": 0.31931
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.084271,
+          "Low": 0.062612,
+          "Medium": 0.021659
+        }
+      },
+      {
+        "rank": 4,
+        "feature": "monitoring_coverage",
+        "mean_abs_shap_overall": 0.766988,
+        "mean_abs_shap_by_class": {
+          "High": 1.150482,
+          "Low": 1.087537,
+          "Medium": 0.062945
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.070099,
+          "Low": -0.066264,
+          "Medium": -0.003835
+        }
+      },
+      {
+        "rank": 5,
+        "feature": "drinking_water_score",
+        "mean_abs_shap_overall": 0.554748,
+        "mean_abs_shap_by_class": {
+          "High": 0.832122,
+          "Low": 0.794195,
+          "Medium": 0.037926
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.055211,
+          "Low": 0.052695,
+          "Medium": 0.002516
+        }
+      },
+      {
+        "rank": 6,
+        "feature": "n_hc_10km",
+        "mean_abs_shap_overall": 0.536105,
+        "mean_abs_shap_by_class": {
+          "High": 0.729645,
+          "Low": 0.804157,
+          "Medium": 0.074512
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.025248,
+          "Low": -0.027826,
+          "Medium": 0.002578
+        }
+      },
+      {
+        "rank": 7,
+        "feature": "n_shelters_10km",
+        "mean_abs_shap_overall": 0.522449,
+        "mean_abs_shap_by_class": {
+          "High": 0.783673,
+          "Low": 0.04682,
+          "Medium": 0.736853
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.062591,
+          "Low": -0.003739,
+          "Medium": -0.058852
+        }
+      },
+      {
+        "rank": 8,
+        "feature": "log1p_dist_nearest_hospital_km",
+        "mean_abs_shap_overall": 0.477613,
+        "mean_abs_shap_by_class": {
+          "High": 0.716419,
+          "Low": 0.711929,
+          "Medium": 0.00449
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.056659,
+          "Low": -0.056303,
+          "Medium": -0.000355
+        }
+      },
+      {
+        "rank": 9,
+        "feature": "dist_coast_km",
+        "mean_abs_shap_overall": 0.431757,
+        "mean_abs_shap_by_class": {
+          "High": 0.647635,
+          "Low": 0.562588,
+          "Medium": 0.085047
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.002598,
+          "Low": -0.002257,
+          "Medium": -0.000341
+        }
+      },
+      {
+        "rank": 10,
+        "feature": "elevation_mean",
+        "mean_abs_shap_overall": 0.422659,
+        "mean_abs_shap_by_class": {
+          "High": 0.633988,
+          "Low": 0.534885,
+          "Medium": 0.099103
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.001097,
+          "Low": -0.000926,
+          "Medium": -0.000172
+        }
+      },
+      {
+        "rank": 11,
+        "feature": "log1p_dist_nearest_shelter_km",
+        "mean_abs_shap_overall": 0.321938,
+        "mean_abs_shap_by_class": {
+          "High": 0.482907,
+          "Low": 0.248958,
+          "Medium": 0.233949
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.003127,
+          "Low": 0.001612,
+          "Medium": 0.001515
+        }
+      },
+      {
+        "rank": 12,
+        "feature": "coastal_risk_score",
+        "mean_abs_shap_overall": 0.299361,
+        "mean_abs_shap_by_class": {
+          "High": 0.045102,
+          "Low": 0.449042,
+          "Medium": 0.40394
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.003093,
+          "Low": -0.030789,
+          "Medium": 0.027697
+        }
+      },
+      {
+        "rank": 13,
+        "feature": "sc_share",
+        "mean_abs_shap_overall": 0.276633,
+        "mean_abs_shap_by_class": {
+          "High": 0.405098,
+          "Low": 0.414949,
+          "Medium": 0.009851
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.041946,
+          "Low": -0.042966,
+          "Medium": 0.00102
+        }
+      },
+      {
+        "rank": 14,
+        "feature": "evacuation_sufficiency",
+        "mean_abs_shap_overall": 0.251291,
+        "mean_abs_shap_by_class": {
+          "High": 0.376937,
+          "Low": 0.354018,
+          "Medium": 0.022919
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.054213,
+          "Low": -0.050917,
+          "Medium": -0.003296
+        }
+      },
+      {
+        "rank": 15,
+        "feature": "log1p_pop_density_sqkm",
+        "mean_abs_shap_overall": 0.239477,
+        "mean_abs_shap_by_class": {
+          "High": 0.316568,
+          "Low": 0.359216,
+          "Medium": 0.042648
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.037312,
+          "Low": 0.042339,
+          "Medium": -0.005027
+        }
+      },
+      {
+        "rank": 16,
+        "feature": "vulnerability_exposure",
+        "mean_abs_shap_overall": 0.234461,
+        "mean_abs_shap_by_class": {
+          "High": 0.075381,
+          "Low": 0.351692,
+          "Medium": 0.27631
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.012007,
+          "Low": 0.056021,
+          "Medium": -0.044013
+        }
+      },
+      {
+        "rank": 17,
+        "feature": "avg_household_size",
+        "mean_abs_shap_overall": 0.216892,
+        "mean_abs_shap_by_class": {
+          "High": 0.317247,
+          "Low": 0.325338,
+          "Medium": 0.008092
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.078095,
+          "Low": -0.080086,
+          "Medium": 0.001992
+        }
+      },
+      {
+        "rank": 18,
+        "feature": "has_pucca_road",
+        "mean_abs_shap_overall": 0.206819,
+        "mean_abs_shap_by_class": {
+          "High": 0.278274,
+          "Low": 0.310228,
+          "Medium": 0.031954
+        },
+        "mean_signed_shap_by_class": {
+          "High": -0.01864,
+          "Low": 0.020781,
+          "Medium": -0.00214
+        }
+      },
+      {
+        "rank": 19,
+        "feature": "vulnerable_pop_share",
+        "mean_abs_shap_overall": 0.205152,
+        "mean_abs_shap_by_class": {
+          "High": 0.278755,
+          "Low": 0.307728,
+          "Medium": 0.028973
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.045001,
+          "Low": -0.049678,
+          "Medium": 0.004677
+        }
+      },
+      {
+        "rank": 20,
+        "feature": "has_major_district_road",
+        "mean_abs_shap_overall": 0.201713,
+        "mean_abs_shap_by_class": {
+          "High": 0.302569,
+          "Low": 0.225955,
+          "Medium": 0.076614
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.006921,
+          "Low": -0.005168,
+          "Medium": -0.001752
+        }
+      },
+      {
+        "rank": 21,
+        "feature": "st_share",
+        "mean_abs_shap_overall": 0.175263,
+        "mean_abs_shap_by_class": {
+          "High": 0.260812,
+          "Low": 0.262894,
+          "Medium": 0.002082
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.041945,
+          "Low": -0.04228,
+          "Medium": 0.000335
+        }
+      },
+      {
+        "rank": 22,
+        "feature": "cvi_physical",
+        "mean_abs_shap_overall": 0.164095,
+        "mean_abs_shap_by_class": {
+          "High": 0.145692,
+          "Low": 0.246143,
+          "Medium": 0.100451
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.020193,
+          "Low": -0.034116,
+          "Medium": 0.013923
+        }
+      },
+      {
+        "rank": 23,
+        "feature": "n_phc_chc_10km",
+        "mean_abs_shap_overall": 0.156152,
+        "mean_abs_shap_by_class": {
+          "High": 0.234228,
+          "Low": 0.232869,
+          "Medium": 0.00136
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.01526,
+          "Low": -0.015172,
+          "Medium": -8.9e-05
+        }
+      },
+      {
+        "rank": 24,
+        "feature": "n_gauges_20km",
+        "mean_abs_shap_overall": 0.113724,
+        "mean_abs_shap_by_class": {
+          "High": 0.018913,
+          "Low": 0.151672,
+          "Medium": 0.170586
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.000398,
+          "Low": 0.003192,
+          "Medium": -0.00359
+        }
+      },
+      {
+        "rank": 25,
+        "feature": "cvi_social",
+        "mean_abs_shap_overall": 0.095851,
+        "mean_abs_shap_by_class": {
+          "High": 0.037936,
+          "Low": 0.143776,
+          "Medium": 0.10584
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.000102,
+          "Low": -0.000387,
+          "Medium": 0.000285
+        }
+      },
+      {
+        "rank": 26,
+        "feature": "bus_connectivity",
+        "mean_abs_shap_overall": 0.076129,
+        "mean_abs_shap_by_class": {
+          "High": 0.081424,
+          "Low": 0.114193,
+          "Medium": 0.032769
+        },
+        "mean_signed_shap_by_class": {
+          "High": 0.005139,
+          "Low": -0.007207,
+          "Medium": 0.002068
+        }
+      }
+    ],
+    "limitations": [
+      "Surrogate Scope: Explains an L2-regularized multinomial Logistic Regression surrogate trained on Census 2011 and spatial indicators to approximate AHP preparedness tiers\u2014NOT physical storm-surge or casualty risk.",
+      "Log-Odds Margin Space: SHAP values are computed after RobustScaler preprocessing in linear log-odds margin space (base_value + sum(phi_j) == decision_function(X_scaled)); nonlinear softmax couples probabilities across all 3 classes.",
+      "Correlation vs. Causation: Feature contributions reflect statistical associations under an interventional feature-independence background masker and do not prove causal engineering efficacy.",
+      "Non-Blocking Boundary Rule: Deterministic AHP tier and domain-deficit priority bands retain absolute operational precedence; SHAP explanations never override or downgrade AHP Low classifications."
+    ]
+  }
+}

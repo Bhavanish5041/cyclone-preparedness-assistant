@@ -18,7 +18,7 @@ import { Badge } from '../components/Badge';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorState } from '../components/ErrorState';
 import { BAND_COLORS } from '../utils/constants';
-import { formatNumber } from '../utils/formatting';
+import { formatNumber, formatUnitType, isClusterAssigned } from '../utils/formatting';
 
 // Component to dynamically re-center map if district filter changes
 const MapRecenter: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
@@ -124,6 +124,12 @@ export const MapPage: React.FC = () => {
 
           <div className="ml-auto text-xs font-mono text-taupe">
             Active Units: <span className="font-semibold text-ivory tabular-nums">{points.length}</span> / 1,879
+            {points.length > 0 && (
+              <span className="ml-2 text-taupe/80">
+                (Assigned: {points.filter((p) => isClusterAssigned(p.archetype_id, p.cluster_assignment_status)).length} • Fallback:{' '}
+                {points.filter((p) => !isClusterAssigned(p.archetype_id, p.cluster_assignment_status)).length})
+              </span>
+            )}
           </div>
         </div>
       </Card>
@@ -181,12 +187,19 @@ export const MapPage: React.FC = () => {
                   }}
                 >
                   <Popup>
-                    <div className="p-1 max-w-[210px] text-xs space-y-1">
+                    <div className="p-1 max-w-[230px] text-xs space-y-1">
                       <div className="font-display font-bold text-ivory text-sm">{pt.name}</div>
-                      <div className="text-taupe text-[11px]">{pt.district} • {pt.subdistrict || 'N/A'}</div>
-                      <div className="flex gap-1 pt-1">
+                      <div className="text-taupe text-[11px]">
+                        {pt.district} • {pt.subdistrict || 'N/A'} • {formatUnitType(pt.unit_type)}
+                      </div>
+                      <div className="flex flex-wrap gap-1 pt-1">
                         <Badge type="band" value={pt.band} />
                         <Badge type="tier" value={pt.tier} />
+                        {isClusterAssigned(pt.archetype_id, pt.cluster_assignment_status) ? (
+                          <Badge type="cluster" value={pt.archetype_id as number} />
+                        ) : (
+                          <Badge type="custom" value="Unassigned (Fallback)" />
+                        )}
                       </div>
                       <div className="text-[11px] text-taupe pt-1">
                         AHP Score: <span className="font-mono font-semibold text-ivory">{pt.score} / 100</span>
@@ -242,10 +255,24 @@ export const MapPage: React.FC = () => {
                   <div className="flex flex-wrap gap-1.5">
                     <Badge type="band" value={selectedPoint.band} />
                     <Badge type="tier" value={selectedPoint.tier} />
-                    {selectedPoint.archetype_id !== null && selectedPoint.archetype_id !== undefined && (
-                      <Badge type="cluster" value={selectedPoint.archetype_id} />
+                    {isClusterAssigned(selectedPoint.archetype_id, selectedPoint.cluster_assignment_status) ? (
+                      <Badge type="cluster" value={selectedPoint.archetype_id as number} />
+                    ) : (
+                      <Badge
+                        type="custom"
+                        value="Unassigned (Deterministic Fallback)"
+                        className="text-taupe"
+                      />
                     )}
                   </div>
+
+                  {!isClusterAssigned(selectedPoint.archetype_id, selectedPoint.cluster_assignment_status) && (
+                    <div className="p-2.5 rounded bg-roast/80 border border-chocolate text-[11px] text-taupe leading-relaxed">
+                      <span className="font-semibold text-ivory block mb-0.5">No K-Means Cluster Assigned</span>
+                      Outside the Dakshina Kannada &amp; Udupi clustering study area; evaluated via deterministic AHP
+                      scores and sector deficit fallback rules.
+                    </div>
+                  )}
 
                   {/* Priority & Score Highlight */}
                   <div className="grid grid-cols-2 gap-2 text-center">
@@ -289,6 +316,18 @@ export const MapPage: React.FC = () => {
                       <span className="text-taupe">Population:</span>
                       <span className="font-mono text-ivory tabular-nums">
                         {formatNumber(selectedPoint.population)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-chocolate/50">
+                      <span className="text-taupe">Unit Classification:</span>
+                      <span className="font-mono text-ivory">{formatUnitType(selectedPoint.unit_type)}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-chocolate/50">
+                      <span className="text-taupe">Cluster Assignment:</span>
+                      <span className="font-mono text-ivory">
+                        {isClusterAssigned(selectedPoint.archetype_id, selectedPoint.cluster_assignment_status)
+                          ? `Assigned (Cluster ${selectedPoint.archetype_id})`
+                          : 'Unassigned (Fallback)'}
                       </span>
                     </div>
                     <div className="flex justify-between py-1">

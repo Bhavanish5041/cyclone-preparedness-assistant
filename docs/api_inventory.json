@@ -3,7 +3,7 @@
     "title": "Cyclone Preparedness Decision Intelligence API",
     "version": "2.0.0",
     "description": "Production RESTful API for evidence-based spatial decision support and cyclone preparedness intelligence across coastal Karnataka (Dakshina Kannada, Udupi, and Uttara Kannada). Grounded in deterministic AHP criteria, Census 2011 baselines, MoHFW healthcare registries, and 4-tier operational priority allocations.",
-    "total_endpoints": 52,
+    "total_endpoints": 56,
     "generated_at_utc": "2026-11-11T12:00:00Z",
     "logical_groups": [
       "health_and_readiness",
@@ -18,6 +18,7 @@
       "model_inference",
       "model_registry",
       "mlops_monitoring",
+      "privacy_and_governance",
       "assistant",
       "legacy_v1"
     ]
@@ -63,6 +64,11 @@
           "unassigned_count": {
             "type": "integer",
             "title": "Unassigned Count"
+          },
+          "coverage_percentage": {
+            "type": "number",
+            "title": "Coverage Percentage",
+            "default": 0.0
           },
           "clusters": {
             "items": {
@@ -456,6 +462,24 @@
             "title": "Fallback Reason",
             "description": "Reason why deterministic fallback was activated if applicable."
           },
+          "intent_routing_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Routing Mode",
+            "description": "Explicit routing provenance: 'autonomous_slm', 'deterministic_intent_rescue', 'deterministic_fallback', or 'deterministic_gate'."
+          },
+          "intent_rescued": {
+            "type": "boolean",
+            "title": "Intent Rescued",
+            "description": "True if deterministic routing supplied tool selection after SLM emitted empty intents (kept distinct from genuine runtime is_fallback errors).",
+            "default": false
+          },
           "conversation_status": {
             "$ref": "#/components/schemas/ConversationStatus",
             "description": "'COMPLETED', 'FALLBACK', or 'ERROR'.",
@@ -789,7 +813,8 @@
           "unit_type": {
             "type": "string",
             "title": "Unit Type",
-            "default": "VILLAGE"
+            "description": "Administrative classification: 'VILLAGE', 'TOWN', or 'UNKNOWN' when unavailable in source data",
+            "default": "UNKNOWN"
           },
           "lat": {
             "type": "number",
@@ -3218,6 +3243,210 @@
     },
     {
       "method": "POST",
+      "path": "/api/privacy/dsr",
+      "tag": "Privacy & Governance",
+      "purpose": "Evaluate or fulfill a Data Subject Request (access, correction, deletion)",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": {
+        "properties": {
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "access",
+              "correction",
+              "deletion"
+            ],
+            "title": "Request Type",
+            "description": "GDPR/CCPA request kind: 'access', 'correction', or 'deletion'."
+          },
+          "subject_scope": {
+            "type": "string",
+            "enum": [
+              "chat_session",
+              "operational_logs",
+              "public_statistical_dataset",
+              "all"
+            ],
+            "title": "Subject Scope",
+            "description": "System scope: 'chat_session', 'operational_logs', 'public_statistical_dataset', or 'all'.",
+            "default": "all"
+          },
+          "session_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Reference",
+            "description": "Optional ephemeral correlation ID (hashed immediately; never stored raw)."
+          },
+          "unit_identifier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Identifier",
+            "description": "Optional Census PC11 or SHRID2 code when requesting statistical record review."
+          },
+          "execute": {
+            "type": "boolean",
+            "title": "Execute",
+            "description": "When true with deletion, purges expired allowlisted operational logs beyond retention.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_type"
+        ],
+        "title": "DSRWorkflowRequest",
+        "description": "Request body for evaluating or executing a Data Subject Request without collecting extra PII."
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Submit Dsr Workflow Api Privacy Dsr Post"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -X POST http://localhost:8000/api/privacy/dsr \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+      "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/privacy/dsr\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/inventory",
+      "tag": "Privacy & Governance",
+      "purpose": "Inspect repository data classification inventory and external processors",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Get Privacy Inventory Api Privacy Inventory Get"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/privacy/inventory",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/privacy/inventory\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/retention",
+      "tag": "Privacy & Governance",
+      "purpose": "Inspect configured retention rules with a safe non-destructive dry-run",
+      "path_parameters": [],
+      "query_parameters": [
+        {
+          "name": "rule_id",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional single rule ID to inspect",
+            "title": "Rule Id"
+          },
+          "description": "Optional single rule ID to inspect"
+        }
+      ],
+      "request_body_schema": null,
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Get Retention Status Api Privacy Retention Get"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/privacy/retention",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/privacy/retention\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/retention/enforce",
+      "tag": "Privacy & Governance",
+      "purpose": "Evaluate or enforce age-based retention on allowlisted operational artifacts",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "When true, evaluates eligible expirations without deleting files.",
+            "default": true
+          },
+          "rule_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Ids",
+            "description": "Optional subset of rule IDs from configs/privacy_policy.json to evaluate."
+          }
+        },
+        "type": "object",
+        "title": "RetentionEnforceRequest",
+        "description": "Request body to evaluate or execute retention rules on allowlisted operational directories."
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Run Retention Enforcement Api Privacy Retention Enforce Post"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": false,
+      "example_request": "curl -X POST http://localhost:8000/api/privacy/retention/enforce \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+      "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/privacy/retention/enforce\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "POST",
       "path": "/api/simulation/compare",
       "tag": "Policy Simulation",
       "purpose": "Compare baseline and counterfactual policy scenarios",
@@ -3604,6 +3833,24 @@
             "title": "Fallback Reason",
             "description": "Reason why deterministic fallback was activated if applicable."
           },
+          "intent_routing_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Routing Mode",
+            "description": "Explicit routing provenance: 'autonomous_slm', 'deterministic_intent_rescue', 'deterministic_fallback', or 'deterministic_gate'."
+          },
+          "intent_rescued": {
+            "type": "boolean",
+            "title": "Intent Rescued",
+            "description": "True if deterministic routing supplied tool selection after SLM emitted empty intents (kept distinct from genuine runtime is_fallback errors).",
+            "default": false
+          },
           "conversation_status": {
             "$ref": "#/components/schemas/ConversationStatus",
             "description": "'COMPLETED', 'FALLBACK', or 'ERROR'.",
@@ -3966,16 +4213,23 @@
             "description": "Representative point longitude (WGS84)"
           },
           "preparedness_score": {
-            "type": "number",
-            "maximum": 100.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Preparedness Score",
             "description": "Deterministic AHP index [0.0 - 100.0]"
           },
           "preparedness_tier": {
             "type": "string",
             "title": "Preparedness Tier",
-            "description": "Deterministic AHP baseline tier: Low, Medium, or High"
+            "description": "Deterministic AHP baseline tier: Low, Medium, High, or Unknown"
           },
           "domain_scores": {
             "additionalProperties": {
@@ -4109,7 +4363,6 @@
           "subdistrict_name",
           "lat",
           "lon",
-          "preparedness_score",
           "preparedness_tier",
           "domain_scores",
           "predicted_preparedness_tier",

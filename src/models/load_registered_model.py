@@ -12,6 +12,7 @@ Design Principles:
 """
 
 from datetime import datetime, timezone
+import hashlib
 import json
 import logging
 import os
@@ -23,6 +24,12 @@ import joblib
 import numpy as np
 import pandas as pd
 import wandb
+
+from src.models.registry.local_registry import (
+    DEFAULT_REGISTRY_PATH,
+    LocalModelRegistry,
+    compute_file_sha256,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -392,12 +399,119 @@ This model is developed for **decision-support assistance** across the coastal d
     return target_dir
 
 
+def _compute_sanitized_metadata_sha256(source_meta_path: Path) -> Optional[str]:
+    """Compute SHA256 of canonical active metadata JSON after stripping ``split_indices``."""
+    if not source_meta_path.is_file():
+        return None
+    raw_meta = json.loads(source_meta_path.read_text(encoding="utf-8"))
+    if not isinstance(raw_meta, dict):
+        return None
+    sanitized = {k: v for k, v in raw_meta.items() if k != "split_indices"}
+    payload = json.dumps(sanitized, indent=2).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def verify_directory_against_registry(
+    artifact_dir: Path,
+    model_id: str,
+    version_label: str,
+    registry_path: Optional[Path] = None,
+    allow_sanitized_metadata: bool = True,
+) -> str:
+    """Verify required model files in ``artifact_dir`` against SHA256 & size in LocalModelRegistry.
+
+    Enforces verification across both local baseline directories and W&B cache directories,
+    and resolves both explicit version tags (e.g. ``v1.0.0``, ``v1.1.0-candidate``) and W&B
+    aliases (``v0``, ``candidate``, ``local-production``).
+    """
+    eff_reg_path = registry_path or DEFAULT_REGISTRY_PATH
+    try:
+        reg = LocalModelRegistry(registry_path=eff_reg_path)
+    except Exception as exc:
+        raise ValueError(f"Cannot load authoritative model registry at {eff_reg_path}: {exc}") from exc
+
+    models_map = reg.data.get("models", {})
+    if model_id not in models_map or not isinstance(models_map[model_id], dict):
+        raise ValueError(f"Model '{model_id}' is not registered in {eff_reg_path}; refusing unverified load.")
+
+    m_info = models_map[model_id]
+    versions = m_info.get("versions", {})
+    active_v = m_info.get("active_version")
+    wandb_aliases = {"v0", "candidate", "local-production"}
+
+    if version_label in versions:
+        resolved_version = version_label
+    elif version_label in wandb_aliases and active_v in versions:
+        resolved_version = str(active_v)
+    else:
+        raise ValueError(
+            f"Artifact version '{version_label}' for '{model_id}' is not registered in {eff_reg_path}; "
+            "refusing to verify against unverified fallback."
+        )
+
+    v_info = versions[resolved_version]
+    artifact_files = v_info.get("artifact_files")
+    if not isinstance(artifact_files, list) or not artifact_files:
+        raise ValueError(f"Malformed artifact_files manifest for '{model_id}:{resolved_version}'.")
+
+    expected_by_name: Dict[str, Dict[str, Any]] = {}
+    for af in artifact_files:
+        if isinstance(af, dict) and isinstance(af.get("path"), str) and af["path"].strip():
+            expected_by_name[Path(af["path"]).name] = af
+
+    required_names = [
+        "logistic_regression_tier.joblib",
+        "label_encoder.joblib",
+        "logistic_regression_metadata.json",
+    ]
+    sanitized_meta_sha: Optional[str] = None
+    if allow_sanitized_metadata and resolved_version == active_v:
+        sanitized_meta_sha = _compute_sanitized_metadata_sha256(DEFAULT_MODEL_DIR / "logistic_regression_metadata.json")
+
+    for fname in required_names:
+        file_path = artifact_dir / fname
+        if not file_path.exists() or not file_path.is_file():
+            raise ValueError(f"Corrupted or incomplete artifact: missing required model file '{fname}' in {artifact_dir}")
+
+        af_entry = expected_by_name.get(fname)
+        if not af_entry or not isinstance(af_entry.get("sha256"), str) or not af_entry["sha256"].strip():
+            raise ValueError(
+                f"MISSING_CHECKSUM: registry manifest for '{model_id}:{resolved_version}' lacks SHA256 for '{fname}'."
+            )
+
+        expected_sha = af_entry["sha256"].strip().lower()
+        actual_sha = compute_file_sha256(file_path)
+        actual_size = file_path.stat().st_size
+
+        is_sanitized_match = (
+            fname == "logistic_regression_metadata.json"
+            and sanitized_meta_sha is not None
+            and actual_sha == sanitized_meta_sha
+        )
+        if actual_sha != expected_sha and not is_sanitized_match:
+            raise ValueError(
+                f"Cryptographic SHA256 checksum mismatch for artifact '{fname}'. "
+                f"Expected {expected_sha}, computed {actual_sha}. Refusing to load unverified model."
+            )
+
+        expected_size = af_entry.get("size_bytes")
+        if expected_size is not None and not is_sanitized_match:
+            if isinstance(expected_size, bool) or not isinstance(expected_size, int) or actual_size != expected_size:
+                raise ValueError(
+                    f"Artifact size mismatch for '{fname}': expected {expected_size} B, got {actual_size} B. "
+                    "Refusing to load unverified model."
+                )
+
+    return resolved_version
+
+
 def load_registered_model(
     artifact_address: str,
     entity: Optional[str] = None,
     project: Optional[str] = None,
     cache_dir: Optional[Union[str, Path]] = None,
     api: Optional[Any] = None,
+    registry_path: Optional[Path] = None,
 ) -> RegisteredModelContainer:
     """Retrieve an explicitly specified W&B model artifact version and instantiate an inference container.
 
@@ -506,48 +620,26 @@ def load_registered_model(
                 f"Corrupted or incomplete artifact: missing required model file '{req_file.name}' in {download_dir}"
             )
 
-    # Verify cryptographic SHA256 checksums against authoritative local model registry
-    # Enforced when loading authoritative production baseline or active version
-    registry_file = DEFAULT_MODEL_DIR / "model_registry.json"
-    if registry_file.exists() and (download_dir == DEFAULT_MODEL_DIR or version_label in ("v1.0.0", "local-production")):
-        try:
-            with open(registry_file, "r", encoding="utf-8") as f:
-                reg_data = json.load(f)
-            v_model = reg_data.get("models", {}).get("village-preparedness-classifier", {})
-            active_v = v_model.get("active_version", "v1.0.0")
-            v_info = v_model.get("versions", {}).get(active_v, {})
-            expected_hashes = {
-                Path(af["path"]).name: af["sha256"]
-                for af in v_info.get("artifact_files", [])
-                if "sha256" in af
-            }
-            import hashlib
-            for req_file in [pipeline_file, encoder_file, meta_file]:
-                if req_file.name in expected_hashes:
-                    hasher = hashlib.sha256()
-                    with open(req_file, "rb") as rf:
-                        while chunk := rf.read(65536):
-                            hasher.update(chunk)
-                    computed = hasher.hexdigest()
-                    expected = expected_hashes[req_file.name]
-                    if computed != expected:
-                        raise ValueError(
-                            f"Cryptographic SHA256 checksum mismatch for artifact '{req_file.name}'. "
-                            f"Expected {expected}, computed {computed}. Refusing to load unverified model."
-                        )
-            if version_label == "local-production" and active_v:
-                version_label = active_v
-        except ValueError:
-            raise
-        except Exception as err:
-            logger.warning(f"Could not verify against local model registry manifest: {err}")
-
-    # Load metadata
+    # Load and parse metadata JSON safely before registry validation or unpickling
     try:
         with open(meta_file, "r", encoding="utf-8") as f:
             metadata = json.load(f)
     except Exception as e:
         raise ValueError(f"Failed to parse artifact metadata JSON from {meta_file}: {e}")
+
+    # Enforce cryptographic SHA256 + size verification across ALL local & W&B cache paths
+    # prior to any joblib unpickling
+    model_id = full_path.split("/")[-1].split(":")[0]
+    eff_registry_path = registry_path or (DEFAULT_MODEL_DIR / "model_registry.json")
+    resolved_version = verify_directory_against_registry(
+        artifact_dir=download_dir,
+        model_id=model_id,
+        version_label=str(version_label or ""),
+        registry_path=eff_registry_path,
+        allow_sanitized_metadata=True,
+    )
+    if version_label == "local-production" and resolved_version:
+        version_label = resolved_version
 
     feature_schema = None
     if schema_file.exists():

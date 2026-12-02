@@ -69,6 +69,26 @@ ALLOWED_DRIFT_REFRESH_ERROR_REASONS: Set[str] = {
     "io_error",
     "other",
 }
+ALLOWED_DISTRICTS: Set[str] = {
+    "Dakshina Kannada",
+    "Udupi",
+    "Uttara Kannada",
+    "other",
+}
+ALLOWED_ASSIGNMENT_STATUSES: Set[str] = {
+    "ASSIGNED",
+    "UNASSIGNED_OUT_OF_STUDY_AREA",
+    "other",
+}
+ALLOWED_FALLBACK_REASONS: Set[str] = {
+    "out_of_study_area",
+    "other",
+}
+ALLOWED_INCOMPLETE_DATA_STAGES: Set[str] = {
+    "advisory_evaluation",
+    "priority_band_ranking",
+    "other",
+}
 SYNTHETIC_DRIFT_PROVENANCE = "synthetic_experiment"
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -184,11 +204,58 @@ SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL = Counter(
     ["reason"],
 )
 
+GEO_COVERAGE_TOTAL_UNITS = Gauge(
+    "cyclone_geo_coverage_total_units",
+    "Total geographic administrative units loaded in the decision support dataset",
+)
+
+GEO_COVERAGE_ASSIGNED_UNITS = Gauge(
+    "cyclone_geo_coverage_assigned_units",
+    "Geographic units assigned to K-Means vulnerability archetypes within the two-district study area",
+)
+
+GEO_COVERAGE_UNASSIGNED_UNITS = Gauge(
+    "cyclone_geo_coverage_unassigned_units",
+    "Geographic units outside the two-district K-Means study area evaluated via deterministic fallback",
+)
+
+GEO_COVERAGE_PERCENTAGE = Gauge(
+    "cyclone_geo_coverage_percentage",
+    "Percentage of total geographic units covered by K-Means archetype assignment (0-100)",
+)
+
+GEO_COVERAGE_UNITS_BY_STATUS = Gauge(
+    "cyclone_geo_coverage_units_by_status",
+    "Geographic unit counts by bounded district and K-Means assignment status (study-area scope, not drift)",
+    ["district", "assignment_status"],
+)
+
+DECISION_FALLBACK_ASSESSMENTS_TOTAL = Counter(
+    "cyclone_decision_fallback_assessments_total",
+    "Total deterministic fallback decision assessments for K-Means unassigned units",
+    ["reason"],
+)
+
+DECISION_INCOMPLETE_DATA_ASSESSMENTS_TOTAL = Counter(
+    "cyclone_decision_incomplete_data_assessments_total",
+    "Total decision assessments encountering missing or invalid critical indicators",
+    ["stage"],
+)
+
 # Initialize default gauge and label states cleanly in memory (never read report files on import)
 MODEL_LOADED.set(0.0)
 SYNTHETIC_DRIFT_REPORT_LOADED.set(0.0)
+GEO_COVERAGE_TOTAL_UNITS.set(0.0)
+GEO_COVERAGE_ASSIGNED_UNITS.set(0.0)
+GEO_COVERAGE_UNASSIGNED_UNITS.set(0.0)
+GEO_COVERAGE_PERCENTAGE.set(0.0)
 for _tier in ("High", "Medium", "Low"):
     MODEL_PREDICTIONS_TIER_TOTAL.labels(tier=_tier).inc(0)
+for _err_type in ("runtime_error", "model_unavailable", "other", "validation_error", "not_found"):
+    MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type=_err_type).inc(0)
+DECISION_FALLBACK_ASSESSMENTS_TOTAL.labels(reason="out_of_study_area").inc(0)
+DECISION_INCOMPLETE_DATA_ASSESSMENTS_TOTAL.labels(stage="advisory_evaluation").inc(0)
+DECISION_INCOMPLETE_DATA_ASSESSMENTS_TOTAL.labels(stage="priority_band_ranking").inc(0)
 
 
 # ------------------------------------------------------------------------------
@@ -261,6 +328,41 @@ def sanitize_drift_refresh_error_reason(reason: Optional[str]) -> str:
         return "other"
     r = str(reason).strip().lower()
     return r if r in ALLOWED_DRIFT_REFRESH_ERROR_REASONS else "other"
+
+
+def sanitize_district(district: Optional[str]) -> str:
+    """Ensure district label stays bounded to known study-area districts or 'other'."""
+    if not district:
+        return "other"
+    d_clean = str(district).strip()
+    for allowed in ("Dakshina Kannada", "Udupi", "Uttara Kannada"):
+        if d_clean.lower() == allowed.lower():
+            return allowed
+    return "other"
+
+
+def sanitize_assignment_status(assignment_status: Optional[str]) -> str:
+    """Ensure K-Means assignment status label stays within bounded vocabulary."""
+    if not assignment_status:
+        return "other"
+    s_clean = str(assignment_status).strip().upper()
+    return s_clean if s_clean in ALLOWED_ASSIGNMENT_STATUSES else "other"
+
+
+def sanitize_fallback_reason(reason: Optional[str]) -> str:
+    """Ensure deterministic fallback assessment reason label stays bounded."""
+    if not reason:
+        return "other"
+    r_clean = str(reason).strip().lower()
+    return r_clean if r_clean in ALLOWED_FALLBACK_REASONS else "other"
+
+
+def sanitize_incomplete_data_stage(stage: Optional[str]) -> str:
+    """Ensure incomplete-data assessment stage label stays bounded."""
+    if not stage:
+        return "other"
+    s_clean = str(stage).strip().lower()
+    return s_clean if s_clean in ALLOWED_INCOMPLETE_DATA_STAGES else "other"
 
 
 # ------------------------------------------------------------------------------
@@ -345,6 +447,74 @@ def set_model_status(
             ).set(1.0)
     else:
         MODEL_LOADED.set(0.0)
+
+
+def set_geographic_coverage_metrics(df: Any) -> Dict[str, Any]:
+    """Update geographic K-Means coverage gauges from the unified dataset without treating scope as drift."""
+    total_units = int(len(df)) if df is not None else 0
+    assigned_units = 0
+    unassigned_units = 0
+
+    # Reset canonical bounded series before recomputing counts
+    for d in ("Dakshina Kannada", "Udupi", "Uttara Kannada"):
+        for st in ("ASSIGNED", "UNASSIGNED_OUT_OF_STUDY_AREA"):
+            GEO_COVERAGE_UNITS_BY_STATUS.labels(district=d, assignment_status=st).set(0.0)
+
+    if total_units > 0 and hasattr(df, "columns"):
+        if "cluster_assignment_status" in df.columns:
+            status_series = df["cluster_assignment_status"].fillna("other").astype(str).str.strip().str.upper()
+            assigned_mask = status_series == "ASSIGNED"
+        elif "vulnerability_archetype_id" in df.columns:
+            assigned_mask = df["vulnerability_archetype_id"].notna()
+            status_series = assigned_mask.map(lambda is_a: "ASSIGNED" if is_a else "UNASSIGNED_OUT_OF_STUDY_AREA")
+        else:
+            assigned_mask = None
+            status_series = None
+
+        if assigned_mask is not None:
+            assigned_units = int(assigned_mask.sum())
+            unassigned_units = int(total_units - assigned_units)
+
+        if "district_name" in df.columns and status_series is not None:
+            grouped: Dict[Tuple[str, str], int] = {}
+            for d_raw, s_raw in zip(df["district_name"].tolist(), status_series.tolist()):
+                d_label = sanitize_district(None if d_raw is None else str(d_raw))
+                s_label = sanitize_assignment_status(s_raw)
+                key = (d_label, s_label)
+                grouped[key] = grouped.get(key, 0) + 1
+            for (d_label, s_label), cnt in grouped.items():
+                GEO_COVERAGE_UNITS_BY_STATUS.labels(
+                    district=d_label,
+                    assignment_status=s_label,
+                ).set(float(cnt))
+
+    coverage_pct = round((assigned_units / total_units) * 100.0, 4) if total_units > 0 else 0.0
+    GEO_COVERAGE_TOTAL_UNITS.set(float(total_units))
+    GEO_COVERAGE_ASSIGNED_UNITS.set(float(assigned_units))
+    GEO_COVERAGE_UNASSIGNED_UNITS.set(float(unassigned_units))
+    GEO_COVERAGE_PERCENTAGE.set(float(coverage_pct))
+
+    return {
+        "total_units": total_units,
+        "assigned_units": assigned_units,
+        "unassigned_units": unassigned_units,
+        "coverage_percentage": coverage_pct,
+    }
+
+
+def record_fallback_assessment(reason: str = "out_of_study_area") -> None:
+    """Increment deterministic fallback assessment counter with bounded reason label."""
+    DECISION_FALLBACK_ASSESSMENTS_TOTAL.labels(
+        reason=sanitize_fallback_reason(reason),
+    ).inc()
+
+
+def record_incomplete_data_assessment(stage: str = "advisory_evaluation", count: int = 1) -> None:
+    """Increment incomplete-data assessment counter with bounded stage label."""
+    if count > 0:
+        DECISION_INCOMPLETE_DATA_ASSESSMENTS_TOTAL.labels(
+            stage=sanitize_incomplete_data_stage(stage),
+        ).inc(count)
 
 
 def get_default_synthetic_drift_summary_path() -> Path:
@@ -522,6 +692,51 @@ def _collect_synthetic_drift_snapshot() -> Dict[str, Any]:
     }
 
 
+def _collect_geographic_coverage_snapshot() -> Dict[str, Any]:
+    """Read geographic coverage gauges and fallback/incomplete counters from REGISTRY."""
+    total_units = 0
+    assigned_units = 0
+    unassigned_units = 0
+    coverage_pct = 0.0
+    fallback_by_reason: Dict[str, int] = {}
+    incomplete_by_stage: Dict[str, int] = {}
+
+    for family in REGISTRY.collect():
+        for sample in family.samples:
+            sname = sample.name
+            labels = sample.labels
+            val = float(sample.value)
+            if sname == "cyclone_geo_coverage_total_units":
+                total_units = int(val)
+            elif sname == "cyclone_geo_coverage_assigned_units":
+                assigned_units = int(val)
+            elif sname == "cyclone_geo_coverage_unassigned_units":
+                unassigned_units = int(val)
+            elif sname == "cyclone_geo_coverage_percentage":
+                coverage_pct = round(val, 4)
+            elif sname == "cyclone_decision_fallback_assessments_total":
+                r = labels.get("reason", "other")
+                fallback_by_reason[r] = int(val)
+            elif sname == "cyclone_decision_incomplete_data_assessments_total":
+                st = labels.get("stage", "other")
+                incomplete_by_stage[st] = int(val)
+
+    return {
+        "total_units": total_units,
+        "assigned_units": assigned_units,
+        "unassigned_units": unassigned_units,
+        "coverage_percentage": coverage_pct,
+        "fallback_assessments_total": sum(fallback_by_reason.values()),
+        "fallback_assessments_by_reason": fallback_by_reason,
+        "incomplete_data_assessments_total": sum(incomplete_by_stage.values()),
+        "incomplete_data_assessments_by_stage": incomplete_by_stage,
+        "study_area_scope_note": (
+            "Unassigned Uttara Kannada units reflect the intentional two-district K-Means study-area "
+            "restriction (Dakshina Kannada & Udupi), NOT model drift or model failure."
+        ),
+    }
+
+
 def _accumulate_tier_and_status_sample(
     sname: str,
     labels: Dict[str, str],
@@ -625,6 +840,7 @@ def get_prometheus_snapshot() -> Dict[str, Any]:
             "ahp_agreement_counts": {k: int(v) for k, v in state["ahp_agreements"].items()},
         },
         "synthetic_drift": _collect_synthetic_drift_snapshot(),
+        "geographic_coverage": _collect_geographic_coverage_snapshot(),
         "live_drift": {
             "provenance": "UNAVAILABLE",
             "available": False,

@@ -494,6 +494,121 @@
     {
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 },
+      "id": 105,
+      "panels": [],
+      "title": "LIVE — Geographic Coverage & Deterministic Fallback Scope (B2B3R)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Percentage of loaded coastal administrative units within the two-district K-Means study area (Dakshina Kannada + Udupi = 622 / 1,879 = 33.10%; Uttara Kannada uses deterministic fallback, NOT drift).",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "max": 100,
+          "min": 0,
+          "noValue": "Pending API image update",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 30 }
+            ]
+          },
+          "unit": "percent"
+        }
+      },
+      "gridPos": { "h": 8, "w": 5, "x": 0, "y": 31 },
+      "id": 17,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_geo_coverage_percentage",
+          "refId": "A"
+        }
+      ],
+      "title": "K-Means Study-Area Coverage % (LIVE)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Unit counts partitioned by bounded district and K-Means assignment status (ASSIGNED vs UNASSIGNED_OUT_OF_STUDY_AREA).",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "noValue": "Pending API image update",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null }
+            ]
+          },
+          "unit": "none"
+        }
+      },
+      "gridPos": { "h": 8, "w": 10, "x": 5, "y": 31 },
+      "id": 18,
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_geo_coverage_units_by_status",
+          "legendFormat": "{{district}} — {{assignment_status}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Geographic Units by District & K-Means Status (LIVE)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Rate of deterministic fallback assessments (out-of-study-area) and explicit incomplete-data evaluations (B2B3R hardship/guard telemetry).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 12, "lineWidth": 2, "showPoints": "never" },
+          "noValue": "Pending API image update",
+          "unit": "ops"
+        }
+      },
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 31 },
+      "id": 19,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (reason) (rate(cyclone_decision_fallback_assessments_total[5m]))",
+          "legendFormat": "fallback: {{reason}}",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (stage) (rate(cyclone_decision_incomplete_data_assessments_total[5m]))",
+          "legendFormat": "incomplete: {{stage}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Fallback & Incomplete-Data Assessment Rates (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 39 },
       "id": 103,
       "panels": [],
       "title": "OFFLINE / SYNTHETIC EXPERIMENTS — Sprint 2 Drift Simulations (NOT Live Drift)",
@@ -522,7 +637,7 @@
           }
         }
       },
-      "gridPos": { "h": 8, "w": 4, "x": 0, "y": 31 },
+      "gridPos": { "h": 8, "w": 4, "x": 0, "y": 40 },
       "id": 13,
       "options": {
         "colorMode": "background",
@@ -560,7 +675,7 @@
           "unit": "percentunit"
         }
       },
-      "gridPos": { "h": 8, "w": 11, "x": 4, "y": 31 },
+      "gridPos": { "h": 8, "w": 11, "x": 4, "y": 40 },
       "id": 14,
       "options": {
         "displayMode": "gradient",
@@ -603,7 +718,7 @@
           }
         }
       },
-      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 31 },
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 40 },
       "id": 15,
       "options": {
         "colorMode": "background",
@@ -626,7 +741,7 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 39 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 48 },
       "id": 104,
       "panels": [],
       "title": "UNAVAILABLE / NOT YET IMPLEMENTED — Live Drift & Baseline Provenance",
@@ -635,7 +750,7 @@
     {
       "datasource": { "type": "grafana", "uid": "-- Grafana --" },
       "description": "Explicitly documents unimplemented live-drift telemetry and points to /api/mlops/summary for Stage 1 baselines.",
-      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 40 },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 49 },
       "id": 16,
       "options": {
         "code": { "language": "plaintext", "showLineNumbers": false, "showMiniMap": false },

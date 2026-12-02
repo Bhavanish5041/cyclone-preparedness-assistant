@@ -1,0 +1,5100 @@
+{
+  "generated_at_utc": "2026-12-02T13:19:28.358777+00:00",
+  "local_shap_examples": [
+    {
+      "status": "SUCCESS",
+      "is_fallback_decision": false,
+      "generated_at_utc": "2026-12-02T13:19:28.265655+00:00",
+      "explanation_method": "shap.LinearExplainer",
+      "shap_version": "0.54.1",
+      "explanation_space": "log_odds_margin_over_robust_scaled_features",
+      "model_name": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "artifact_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+      "unit_context": {
+        "identifier": "617735",
+        "area_id": "11-29-575-05564-617735",
+        "village_name": "Narimogru",
+        "district_name": "Dakshina Kannada",
+        "cluster_assignment_status": "ASSIGNED"
+      },
+      "predicted_preparedness_tier": "High",
+      "predicted_probabilities": {
+        "High": 0.608397,
+        "Low": 2e-06,
+        "Medium": 0.391602
+      },
+      "input_features": {
+        "dist_coast_km": 39.19,
+        "elevation_mean": 258.8,
+        "avg_household_size": 4.93,
+        "sc_share": 0.0936,
+        "st_share": 0.0544,
+        "vulnerable_pop_share": 0.148,
+        "road_connectivity_score": 2.0,
+        "drinking_water_score": 0.8,
+        "n_hc_10km": 39.0,
+        "n_phc_chc_10km": 6.0,
+        "n_gauges_20km": 58.0,
+        "n_shelters_10km": 0.0,
+        "cvi_physical": 10.0,
+        "cvi_social": 3.8,
+        "has_pucca_road": 1.0,
+        "has_major_district_road": 0.0,
+        "bus_connectivity": 1.0,
+        "log1p_population": 8.782783017393202,
+        "log1p_pop_density_sqkm": 6.243972707052095,
+        "log1p_dist_nearest_shelter_km": 3.746676552840153,
+        "log1p_dist_nearest_hospital_km": 3.803769419987892,
+        "coastal_risk_score": 0.0,
+        "evacuation_sufficiency": 0.0,
+        "vulnerability_exposure": 0.248,
+        "infra_composite": 0.6889,
+        "monitoring_coverage": 0.8943
+      },
+      "predicted_class_explanation": {
+        "target_class": "High",
+        "base_value_log_odds": -0.5053728515601885,
+        "shap_sum_log_odds": 4.948105489404616,
+        "reconstructed_log_odds": 4.442732637844427,
+        "model_decision_log_odds": 4.442732637844428,
+        "additive_error": 8.881784197001252e-16,
+        "is_additively_consistent": true,
+        "positive_contributions": [
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.8943,
+            "scaled_value": 1.222759,
+            "shap_value": 2.1198172777944815
+          },
+          {
+            "feature": "log1p_population",
+            "raw_value": 8.782783017393202,
+            "scaled_value": 1.001905,
+            "shap_value": 2.089919981358988
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 39.0,
+            "scaled_value": 1.095238,
+            "shap_value": 0.9796616446142186
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.8,
+            "scaled_value": 1.0,
+            "shap_value": 0.6076600656542462
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.6889,
+            "scaled_value": 0.0,
+            "shap_value": 0.5623863902247626
+          },
+          {
+            "feature": "log1p_pop_density_sqkm",
+            "raw_value": 6.243972707052095,
+            "scaled_value": 0.743413,
+            "shap_value": 0.40014647498631095
+          },
+          {
+            "feature": "n_phc_chc_10km",
+            "raw_value": 6.0,
+            "scaled_value": 1.0,
+            "shap_value": 0.23647780669201593
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 1.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.15644616411351497
+          },
+          {
+            "feature": "log1p_dist_nearest_hospital_km",
+            "raw_value": 3.803769419987892,
+            "scaled_value": -0.409978,
+            "shap_value": 0.1253412713972961
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 58.0,
+            "scaled_value": 1.444444,
+            "shap_value": 0.03824387998548357
+          }
+        ],
+        "negative_contributions": [
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.4439849925233592
+          },
+          {
+            "feature": "log1p_dist_nearest_shelter_km",
+            "raw_value": 3.746676552840153,
+            "scaled_value": 0.114583,
+            "shap_value": -0.29600989983956094
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.27069138627888817
+          },
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 2.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.24929478590990334
+          },
+          {
+            "feature": "avg_household_size",
+            "raw_value": 4.93,
+            "scaled_value": 0.563758,
+            "shap_value": -0.23155754421041583
+          },
+          {
+            "feature": "evacuation_sufficiency",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.19327420056102237
+          },
+          {
+            "feature": "sc_share",
+            "raw_value": 0.0936,
+            "scaled_value": 0.601138,
+            "shap_value": -0.1763013966224259
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 39.19,
+            "scaled_value": 0.108875,
+            "shap_value": -0.1298616967000547
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.148,
+            "scaled_value": 0.510782,
+            "shap_value": -0.12402783148231716
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 258.8,
+            "scaled_value": 0.107697,
+            "shap_value": -0.1060124791254051
+          }
+        ],
+        "all_contributions_by_abs": [
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.8943,
+            "scaled_value": 1.222759,
+            "shap_value": 2.1198172777944815
+          },
+          {
+            "feature": "log1p_population",
+            "raw_value": 8.782783017393202,
+            "scaled_value": 1.001905,
+            "shap_value": 2.089919981358988
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 39.0,
+            "scaled_value": 1.095238,
+            "shap_value": 0.9796616446142186
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.8,
+            "scaled_value": 1.0,
+            "shap_value": 0.6076600656542462
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.6889,
+            "scaled_value": 0.0,
+            "shap_value": 0.5623863902247626
+          },
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.4439849925233592
+          },
+          {
+            "feature": "log1p_pop_density_sqkm",
+            "raw_value": 6.243972707052095,
+            "scaled_value": 0.743413,
+            "shap_value": 0.40014647498631095
+          },
+          {
+            "feature": "log1p_dist_nearest_shelter_km",
+            "raw_value": 3.746676552840153,
+            "scaled_value": 0.114583,
+            "shap_value": -0.29600989983956094
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.27069138627888817
+          },
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 2.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.24929478590990334
+          },
+          {
+            "feature": "n_phc_chc_10km",
+            "raw_value": 6.0,
+            "scaled_value": 1.0,
+            "shap_value": 0.23647780669201593
+          },
+          {
+            "feature": "avg_household_size",
+            "raw_value": 4.93,
+            "scaled_value": 0.563758,
+            "shap_value": -0.23155754421041583
+          },
+          {
+            "feature": "evacuation_sufficiency",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.19327420056102237
+          },
+          {
+            "feature": "sc_share",
+            "raw_value": 0.0936,
+            "scaled_value": 0.601138,
+            "shap_value": -0.1763013966224259
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 1.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.15644616411351497
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 39.19,
+            "scaled_value": 0.108875,
+            "shap_value": -0.1298616967000547
+          },
+          {
+            "feature": "log1p_dist_nearest_hospital_km",
+            "raw_value": 3.803769419987892,
+            "scaled_value": -0.409978,
+            "shap_value": 0.1253412713972961
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.148,
+            "scaled_value": 0.510782,
+            "shap_value": -0.12402783148231716
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 258.8,
+            "scaled_value": 0.107697,
+            "shap_value": -0.1060124791254051
+          },
+          {
+            "feature": "st_share",
+            "raw_value": 0.0544,
+            "scaled_value": 1.410326,
+            "shap_value": -0.06722421116119291
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 1.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.04780560115670211
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 58.0,
+            "scaled_value": 1.444444,
+            "shap_value": 0.03824387998548357
+          },
+          {
+            "feature": "coastal_risk_score",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.02915900516022755
+          },
+          {
+            "feature": "vulnerability_exposure",
+            "raw_value": 0.248,
+            "scaled_value": 0.05167,
+            "shap_value": -0.02010025864070313
+          },
+          {
+            "feature": "cvi_social",
+            "raw_value": 3.8,
+            "scaled_value": 0.20202,
+            "shap_value": 0.018511253008213352
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 10.0,
+            "scaled_value": 0.424088,
+            "shap_value": -0.0012014310527360401
+          }
+        ]
+      },
+      "per_class_explanations": {
+        "High": {
+          "base_value_log_odds": -0.5053728515601885,
+          "shap_sum_log_odds": 4.948105489404616,
+          "reconstructed_log_odds": 4.442732637844427,
+          "model_decision_log_odds": 4.442732637844428,
+          "predicted_probability": 0.608397,
+          "additive_error": 8.881784197001252e-16,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.8943,
+              "scaled_value": 1.222759,
+              "shap_value": 2.1198172777944815
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 8.782783017393202,
+              "scaled_value": 1.001905,
+              "shap_value": 2.089919981358988
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 39.0,
+              "scaled_value": 1.095238,
+              "shap_value": 0.9796616446142186
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": 0.6076600656542462
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.6889,
+              "scaled_value": 0.0,
+              "shap_value": 0.5623863902247626
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 6.243972707052095,
+              "scaled_value": 0.743413,
+              "shap_value": 0.40014647498631095
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 6.0,
+              "scaled_value": 1.0,
+              "shap_value": 0.23647780669201593
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.15644616411351497
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 3.803769419987892,
+              "scaled_value": -0.409978,
+              "shap_value": 0.1253412713972961
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 58.0,
+              "scaled_value": 1.444444,
+              "shap_value": 0.03824387998548357
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.746676552840153,
+              "scaled_value": 0.114583,
+              "shap_value": -0.29600989983956094
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.27069138627888817
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 2.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.24929478590990334
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.93,
+              "scaled_value": 0.563758,
+              "shap_value": -0.23155754421041583
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.19327420056102237
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0936,
+              "scaled_value": 0.601138,
+              "shap_value": -0.1763013966224259
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 39.19,
+              "scaled_value": 0.108875,
+              "shap_value": -0.1298616967000547
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.148,
+              "scaled_value": 0.510782,
+              "shap_value": -0.12402783148231716
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 258.8,
+              "scaled_value": 0.107697,
+              "shap_value": -0.1060124791254051
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.8943,
+              "scaled_value": 1.222759,
+              "shap_value": 2.1198172777944815
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 8.782783017393202,
+              "scaled_value": 1.001905,
+              "shap_value": 2.089919981358988
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 39.0,
+              "scaled_value": 1.095238,
+              "shap_value": 0.9796616446142186
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": 0.6076600656542462
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.6889,
+              "scaled_value": 0.0,
+              "shap_value": 0.5623863902247626
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 6.243972707052095,
+              "scaled_value": 0.743413,
+              "shap_value": 0.40014647498631095
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.746676552840153,
+              "scaled_value": 0.114583,
+              "shap_value": -0.29600989983956094
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.27069138627888817
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 2.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.24929478590990334
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 6.0,
+              "scaled_value": 1.0,
+              "shap_value": 0.23647780669201593
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.93,
+              "scaled_value": 0.563758,
+              "shap_value": -0.23155754421041583
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.19327420056102237
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0936,
+              "scaled_value": 0.601138,
+              "shap_value": -0.1763013966224259
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.15644616411351497
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 39.19,
+              "scaled_value": 0.108875,
+              "shap_value": -0.1298616967000547
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 3.803769419987892,
+              "scaled_value": -0.409978,
+              "shap_value": 0.1253412713972961
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.148,
+              "scaled_value": 0.510782,
+              "shap_value": -0.12402783148231716
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 258.8,
+              "scaled_value": 0.107697,
+              "shap_value": -0.1060124791254051
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0544,
+              "scaled_value": 1.410326,
+              "shap_value": -0.06722421116119291
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.04780560115670211
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 58.0,
+              "scaled_value": 1.444444,
+              "shap_value": 0.03824387998548357
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.02915900516022755
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.248,
+              "scaled_value": 0.05167,
+              "shap_value": -0.02010025864070313
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.8,
+              "scaled_value": 0.20202,
+              "shap_value": 0.018511253008213352
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 10.0,
+              "scaled_value": 0.424088,
+              "shap_value": -0.0012014310527360401
+            }
+          ]
+        },
+        "Low": {
+          "base_value_log_odds": -4.4236878896000675,
+          "shap_sum_log_odds": -4.021195228053344,
+          "reconstructed_log_odds": -8.444883117653411,
+          "model_decision_log_odds": -8.444883117653411,
+          "predicted_probability": 2e-06,
+          "additive_error": 0.0,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 58.0,
+              "scaled_value": 1.444444,
+              "shap_value": 0.3066892796276767
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.2903089679487041
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 2.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.24554949041535562
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.93,
+              "scaled_value": 0.563758,
+              "shap_value": 0.23746378176636587
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.20214915475259315
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.18152246482561046
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0936,
+              "scaled_value": 0.601138,
+              "shap_value": 0.18058880754668236
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.746676552840153,
+              "scaled_value": 0.114583,
+              "shap_value": 0.15260502199353093
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.148,
+              "scaled_value": 0.510782,
+              "shap_value": 0.13691893003566458
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 39.19,
+              "scaled_value": 0.108875,
+              "shap_value": 0.11280839157394906
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.8943,
+              "scaled_value": 1.222759,
+              "shap_value": -2.0038383654223058
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 8.782783017393202,
+              "scaled_value": 1.001905,
+              "shap_value": -1.2747449341070007
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 39.0,
+              "scaled_value": 1.095238,
+              "shap_value": -1.0797053738286875
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.5799642194482357
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 6.243972707052095,
+              "scaled_value": 0.743413,
+              "shap_value": -0.4540541596935352
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.6889,
+              "scaled_value": 0.0,
+              "shap_value": -0.4178445346771677
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 6.0,
+              "scaled_value": 1.0,
+              "shap_value": -0.23510503349160708
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.17441051482602052
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 3.803769419987892,
+              "scaled_value": -0.409978,
+              "shap_value": -0.12455572580717164
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.8,
+              "scaled_value": 0.20202,
+              "shap_value": -0.07015646512112492
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.8943,
+              "scaled_value": 1.222759,
+              "shap_value": -2.0038383654223058
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 8.782783017393202,
+              "scaled_value": 1.001905,
+              "shap_value": -1.2747449341070007
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 39.0,
+              "scaled_value": 1.095238,
+              "shap_value": -1.0797053738286875
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.5799642194482357
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 6.243972707052095,
+              "scaled_value": 0.743413,
+              "shap_value": -0.4540541596935352
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.6889,
+              "scaled_value": 0.0,
+              "shap_value": -0.4178445346771677
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 58.0,
+              "scaled_value": 1.444444,
+              "shap_value": 0.3066892796276767
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.2903089679487041
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 2.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.24554949041535562
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.93,
+              "scaled_value": 0.563758,
+              "shap_value": 0.23746378176636587
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 6.0,
+              "scaled_value": 1.0,
+              "shap_value": -0.23510503349160708
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.20214915475259315
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.18152246482561046
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0936,
+              "scaled_value": 0.601138,
+              "shap_value": 0.18058880754668236
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.17441051482602052
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.746676552840153,
+              "scaled_value": 0.114583,
+              "shap_value": 0.15260502199353093
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.148,
+              "scaled_value": 0.510782,
+              "shap_value": 0.13691893003566458
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 3.803769419987892,
+              "scaled_value": -0.409978,
+              "shap_value": -0.12455572580717164
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 39.19,
+              "scaled_value": 0.108875,
+              "shap_value": 0.11280839157394906
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.248,
+              "scaled_value": 0.05167,
+              "shap_value": 0.09377769334454887
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 258.8,
+              "scaled_value": 0.107697,
+              "shap_value": 0.0894409874020846
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.8,
+              "scaled_value": 0.20202,
+              "shap_value": -0.07015646512112492
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0544,
+              "scaled_value": 1.410326,
+              "shap_value": 0.06776084854270954
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06704476007181563
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.02652573307447788
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 10.0,
+              "scaled_value": 0.424088,
+              "shap_value": 0.0020297854477441457
+            }
+          ]
+        },
+        "Medium": {
+          "base_value_log_odds": 4.929060741160217,
+          "shap_sum_log_odds": -0.9269102613512948,
+          "reconstructed_log_odds": 4.002150479808923,
+          "model_decision_log_odds": 4.002150479808922,
+          "predicted_probability": 0.391602,
+          "additive_error": 8.881784197001252e-16,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.746676552840153,
+              "scaled_value": 0.114583,
+              "shap_value": 0.14340487784603037
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 39.0,
+              "scaled_value": 1.095238,
+              "shap_value": 0.10004372921446054
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 6.243972707052095,
+              "scaled_value": 0.743413,
+              "shap_value": 0.053907684707223284
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.8,
+              "scaled_value": 0.20202,
+              "shap_value": 0.05164521211291102
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.017964350712505264
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 39.19,
+              "scaled_value": 0.108875,
+              "shap_value": 0.017053305126105606
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 258.8,
+              "scaled_value": 0.107697,
+              "shap_value": 0.01657149172332156
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.011751735735412125
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "log1p_population",
+              "raw_value": 8.782783017393202,
+              "scaled_value": 1.001905,
+              "shap_value": -0.8151750472519962
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 58.0,
+              "scaled_value": 1.444444,
+              "shap_value": -0.3449331596131638
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.2611499627884746
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.6889,
+              "scaled_value": 0.0,
+              "shap_value": -0.14454185554759644
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.8943,
+              "scaled_value": 1.222759,
+              "shap_value": -0.11597891237218204
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.248,
+              "scaled_value": 0.05167,
+              "shap_value": -0.07367743470384508
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.027695846206006697
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.019239158915113685
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.148,
+              "scaled_value": 0.510782,
+              "shap_value": -0.012891098553346901
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.93,
+              "scaled_value": 0.563758,
+              "shap_value": -0.0059062375559483056
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "log1p_population",
+              "raw_value": 8.782783017393202,
+              "scaled_value": 1.001905,
+              "shap_value": -0.8151750472519962
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 58.0,
+              "scaled_value": 1.444444,
+              "shap_value": -0.3449331596131638
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.2611499627884746
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.6889,
+              "scaled_value": 0.0,
+              "shap_value": -0.14454185554759644
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.746676552840153,
+              "scaled_value": 0.114583,
+              "shap_value": 0.14340487784603037
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.8943,
+              "scaled_value": 1.222759,
+              "shap_value": -0.11597891237218204
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 39.0,
+              "scaled_value": 1.095238,
+              "shap_value": 0.10004372921446054
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.248,
+              "scaled_value": 0.05167,
+              "shap_value": -0.07367743470384508
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 6.243972707052095,
+              "scaled_value": 0.743413,
+              "shap_value": 0.053907684707223284
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.8,
+              "scaled_value": 0.20202,
+              "shap_value": 0.05164521211291102
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.027695846206006697
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.019239158915113685
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.017964350712505264
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 39.19,
+              "scaled_value": 0.108875,
+              "shap_value": 0.017053305126105606
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 258.8,
+              "scaled_value": 0.107697,
+              "shap_value": 0.01657149172332156
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.148,
+              "scaled_value": 0.510782,
+              "shap_value": -0.012891098553346901
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.011751735735412125
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.93,
+              "scaled_value": 0.563758,
+              "shap_value": -0.0059062375559483056
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0936,
+              "scaled_value": 0.601138,
+              "shap_value": -0.004287410924256109
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 2.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.0037452954945485593
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 6.0,
+              "scaled_value": 1.0,
+              "shap_value": -0.00137277320041126
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 10.0,
+              "scaled_value": 0.424088,
+              "shap_value": -0.0008283543950081149
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 3.803769419987892,
+              "scaled_value": -0.409978,
+              "shap_value": -0.0007855455901243767
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0544,
+              "scaled_value": 1.410326,
+              "shap_value": -0.0005366373815175418
+            }
+          ]
+        }
+      },
+      "deterministic_ahp_comparison": {
+        "provenance": "DETERMINISTIC_AHP_SEPARATE_FROM_SHAP",
+        "ahp_tier": "Medium",
+        "ahp_score": 58.28,
+        "ahp_agreement": false,
+        "precedence_note": "Deterministic AHP tier and priority band are computed from domain rules, NOT SHAP; AHP Low tiers cannot be downgraded by surrogate classifier probabilities."
+      },
+      "limitations": [
+        "Surrogate Scope: Explains an L2-regularized multinomial Logistic Regression surrogate trained on Census 2011 and spatial indicators to approximate AHP preparedness tiers\u2014NOT physical storm-surge or casualty risk.",
+        "Log-Odds Margin Space: SHAP values are computed after RobustScaler preprocessing in linear log-odds margin space (base_value + sum(phi_j) == decision_function(X_scaled)); nonlinear softmax couples probabilities across all 3 classes.",
+        "Correlation vs. Causation: Feature contributions reflect statistical associations under an interventional feature-independence background masker and do not prove causal engineering efficacy.",
+        "Non-Blocking Boundary Rule: Deterministic AHP tier and domain-deficit priority bands retain absolute operational precedence; SHAP explanations never override or downgrade AHP Low classifications."
+      ]
+    },
+    {
+      "status": "SUCCESS",
+      "is_fallback_decision": false,
+      "generated_at_utc": "2026-12-02T13:19:28.292262+00:00",
+      "explanation_method": "shap.LinearExplainer",
+      "shap_version": "0.54.1",
+      "explanation_space": "log_odds_margin_over_robust_scaled_features",
+      "model_name": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "artifact_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+      "unit_context": {
+        "identifier": "603623",
+        "area_id": "11-29-563-05486-603623",
+        "village_name": "Talekeri",
+        "district_name": "Uttara Kannada",
+        "cluster_assignment_status": "UNASSIGNED_OUT_OF_STUDY_AREA"
+      },
+      "predicted_preparedness_tier": "Medium",
+      "predicted_probabilities": {
+        "High": 0.0,
+        "Low": 0.179474,
+        "Medium": 0.820526
+      },
+      "input_features": {
+        "dist_coast_km": 24.26,
+        "elevation_mean": 149.1,
+        "avg_household_size": 3.89,
+        "sc_share": 0.1149,
+        "st_share": 0.0,
+        "vulnerable_pop_share": 0.1149,
+        "road_connectivity_score": 0.5,
+        "drinking_water_score": 0.4,
+        "n_hc_10km": 9.0,
+        "n_phc_chc_10km": 3.0,
+        "n_gauges_20km": 28.0,
+        "n_shelters_10km": 0.0,
+        "cvi_physical": 4.5,
+        "cvi_social": 3.0,
+        "has_pucca_road": 0.0,
+        "has_major_district_road": 0.0,
+        "bus_connectivity": 1.0,
+        "log1p_population": 5.003946305945459,
+        "log1p_pop_density_sqkm": 2.91235066461494,
+        "log1p_dist_nearest_shelter_km": 3.2359295794340284,
+        "log1p_dist_nearest_hospital_km": 4.383026135006965,
+        "coastal_risk_score": 0.0006,
+        "evacuation_sufficiency": 0.0,
+        "vulnerability_exposure": 0.2618,
+        "infra_composite": 0.4555666666666667,
+        "monitoring_coverage": 0.6611
+      },
+      "predicted_class_explanation": {
+        "target_class": "Medium",
+        "base_value_log_odds": 4.929060741160217,
+        "shap_sum_log_odds": 0.9101050171121638,
+        "reconstructed_log_odds": 5.839165758272381,
+        "model_decision_log_odds": 5.839165758272381,
+        "additive_error": 0.0,
+        "is_additively_consistent": true,
+        "positive_contributions": [
+          {
+            "feature": "log1p_population",
+            "raw_value": 5.003946305945459,
+            "scaled_value": -0.761637,
+            "shap_value": 0.4534106008742385
+          },
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.41745925944888235
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.4555666666666667,
+            "scaled_value": -1.312582,
+            "shap_value": 0.24491981535925267
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 28.0,
+            "scaled_value": -0.222222,
+            "shap_value": 0.08957886729679922
+          },
+          {
+            "feature": "cvi_social",
+            "raw_value": 3.0,
+            "scaled_value": -0.06734,
+            "shap_value": 0.07727208440617603
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 4.5,
+            "scaled_value": -0.042409,
+            "shap_value": 0.07341967091043482
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.06854223152629564
+          },
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.6611,
+            "scaled_value": -0.511714,
+            "shap_value": 0.050070515655799855
+          },
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 0.5,
+            "scaled_value": -1.5,
+            "shap_value": 0.04934773600687593
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.4,
+            "scaled_value": 0.0,
+            "shap_value": 0.019116541661472492
+          }
+        ],
+        "negative_contributions": [
+          {
+            "feature": "coastal_risk_score",
+            "raw_value": 0.0006,
+            "scaled_value": 0.005658,
+            "shap_value": -0.2599320414644365
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": -0.10015125522221685
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 9.0,
+            "scaled_value": -0.333333,
+            "shap_value": -0.07584312481247775
+          },
+          {
+            "feature": "log1p_pop_density_sqkm",
+            "raw_value": 2.91235066461494,
+            "scaled_value": -1.086321,
+            "shap_value": -0.06064487830543786
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 149.1,
+            "scaled_value": -0.21957,
+            "shap_value": -0.05127842069567711
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 24.26,
+            "scaled_value": -0.21951,
+            "shap_value": -0.040082014286984935
+          },
+          {
+            "feature": "vulnerability_exposure",
+            "raw_value": 0.2618,
+            "scaled_value": 0.123695,
+            "shap_value": -0.038128674831183505
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 1.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.019239158915113685
+          },
+          {
+            "feature": "sc_share",
+            "raw_value": 0.1149,
+            "scaled_value": 0.821521,
+            "shap_value": -0.007746332887334808
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.1149,
+            "scaled_value": 0.287736,
+            "shap_value": -0.001958803799048758
+          }
+        ],
+        "all_contributions_by_abs": [
+          {
+            "feature": "log1p_population",
+            "raw_value": 5.003946305945459,
+            "scaled_value": -0.761637,
+            "shap_value": 0.4534106008742385
+          },
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.41745925944888235
+          },
+          {
+            "feature": "coastal_risk_score",
+            "raw_value": 0.0006,
+            "scaled_value": 0.005658,
+            "shap_value": -0.2599320414644365
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.4555666666666667,
+            "scaled_value": -1.312582,
+            "shap_value": 0.24491981535925267
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": -0.10015125522221685
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 28.0,
+            "scaled_value": -0.222222,
+            "shap_value": 0.08957886729679922
+          },
+          {
+            "feature": "cvi_social",
+            "raw_value": 3.0,
+            "scaled_value": -0.06734,
+            "shap_value": 0.07727208440617603
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 9.0,
+            "scaled_value": -0.333333,
+            "shap_value": -0.07584312481247775
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 4.5,
+            "scaled_value": -0.042409,
+            "shap_value": 0.07341967091043482
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.06854223152629564
+          },
+          {
+            "feature": "log1p_pop_density_sqkm",
+            "raw_value": 2.91235066461494,
+            "scaled_value": -1.086321,
+            "shap_value": -0.06064487830543786
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 149.1,
+            "scaled_value": -0.21957,
+            "shap_value": -0.05127842069567711
+          },
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.6611,
+            "scaled_value": -0.511714,
+            "shap_value": 0.050070515655799855
+          },
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 0.5,
+            "scaled_value": -1.5,
+            "shap_value": 0.04934773600687593
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 24.26,
+            "scaled_value": -0.21951,
+            "shap_value": -0.040082014286984935
+          },
+          {
+            "feature": "vulnerability_exposure",
+            "raw_value": 0.2618,
+            "scaled_value": 0.123695,
+            "shap_value": -0.038128674831183505
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 1.0,
+            "scaled_value": 0.0,
+            "shap_value": -0.019239158915113685
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.4,
+            "scaled_value": 0.0,
+            "shap_value": 0.019116541661472492
+          },
+          {
+            "feature": "evacuation_sufficiency",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.011751735735412125
+          },
+          {
+            "feature": "sc_share",
+            "raw_value": 0.1149,
+            "scaled_value": 0.821521,
+            "shap_value": -0.007746332887334808
+          },
+          {
+            "feature": "avg_household_size",
+            "raw_value": 3.89,
+            "scaled_value": -0.832215,
+            "shap_value": 0.0056289082248052996
+          },
+          {
+            "feature": "log1p_dist_nearest_hospital_km",
+            "raw_value": 4.383026135006965,
+            "scaled_value": 0.285259,
+            "shap_value": 0.0040435082900367346
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.1149,
+            "scaled_value": 0.287736,
+            "shap_value": -0.001958803799048758
+          },
+          {
+            "feature": "st_share",
+            "raw_value": 0.0,
+            "scaled_value": -0.067935,
+            "shap_value": 0.0017749716823855625
+          },
+          {
+            "feature": "log1p_dist_nearest_shelter_km",
+            "raw_value": 3.2359295794340284,
+            "scaled_value": -0.222748,
+            "shap_value": -0.0016891227682111934
+          },
+          {
+            "feature": "n_phc_chc_10km",
+            "raw_value": 3.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.00046239802141944856
+          }
+        ]
+      },
+      "per_class_explanations": {
+        "High": {
+          "base_value_log_odds": -0.5053728515601885,
+          "shap_sum_log_odds": -9.65304287282955,
+          "reconstructed_log_odds": -10.158415724389739,
+          "model_decision_log_odds": -10.158415724389736,
+          "predicted_probability": 0.0,
+          "additive_error": 3.552713678800501e-15,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "elevation_mean",
+              "raw_value": 149.1,
+              "scaled_value": -0.21957,
+              "shap_value": 0.3280424354274485
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 24.26,
+              "scaled_value": -0.21951,
+              "shap_value": 0.3052263677904629
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.067935,
+              "shap_value": 0.22234953302060353
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 3.89,
+              "scaled_value": -0.832215,
+              "shap_value": 0.22068468340035297
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.5,
+              "scaled_value": -0.042409,
+              "shap_value": 0.10648663548479537
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.0,
+              "scaled_value": -0.06734,
+              "shap_value": 0.027696722433581587
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.2359295794340284,
+              "scaled_value": -0.222748,
+              "shap_value": 0.00348661125719691
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.5,
+              "scaled_value": -1.5,
+              "shap_value": -3.2846896328684485
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 5.003946305945459,
+              "scaled_value": -0.761637,
+              "shap_value": -1.162439745575438
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.4555666666666667,
+              "scaled_value": -1.312582,
+              "shap_value": -0.9529389970301644
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6611,
+              "scaled_value": -0.511714,
+              "shap_value": -0.9151693357378109
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.8721873649328461
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 9.0,
+              "scaled_value": -0.333333,
+              "shap_value": -0.7426812351946375
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.383026135006965,
+              "scaled_value": 0.285259,
+              "shap_value": -0.6451802114992022
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 2.91235066461494,
+              "scaled_value": -1.086321,
+              "shap_value": -0.45015537973277425
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.4,
+              "scaled_value": 0.0,
+              "shap_value": -0.41942603503384357
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.5,
+              "scaled_value": -1.5,
+              "shap_value": -3.2846896328684485
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 5.003946305945459,
+              "scaled_value": -0.761637,
+              "shap_value": -1.162439745575438
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.4555666666666667,
+              "scaled_value": -1.312582,
+              "shap_value": -0.9529389970301644
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6611,
+              "scaled_value": -0.511714,
+              "shap_value": -0.9151693357378109
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.8721873649328461
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 9.0,
+              "scaled_value": -0.333333,
+              "shap_value": -0.7426812351946375
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.383026135006965,
+              "scaled_value": 0.285259,
+              "shap_value": -0.6451802114992022
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 2.91235066461494,
+              "scaled_value": -1.086321,
+              "shap_value": -0.45015537973277425
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.4,
+              "scaled_value": 0.0,
+              "shap_value": -0.41942603503384357
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 149.1,
+              "scaled_value": -0.21957,
+              "shap_value": 0.3280424354274485
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.821521,
+              "shap_value": -0.31853473596686105
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 24.26,
+              "scaled_value": -0.21951,
+              "shap_value": 0.3052263677904629
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.27069138627888817
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.067935,
+              "shap_value": 0.22234953302060353
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 3.89,
+              "scaled_value": -0.832215,
+              "shap_value": 0.22068468340035297
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.19327420056102237
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.5,
+              "scaled_value": -0.042409,
+              "shap_value": 0.10648663548479537
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 3.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.07965399520564685
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.04780560115670211
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0006,
+              "scaled_value": 0.005658,
+              "shap_value": -0.029023016727400767
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.0,
+              "scaled_value": -0.06734,
+              "shap_value": 0.027696722433581587
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.287736,
+              "shap_value": -0.01884604221199334
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2618,
+              "scaled_value": 0.123695,
+              "shap_value": -0.010402048182251104
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 28.0,
+              "scaled_value": -0.222222,
+              "shap_value": -0.009931905224700254
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.2359295794340284,
+              "scaled_value": -0.222748,
+              "shap_value": 0.00348661125719691
+            }
+          ]
+        },
+        "Low": {
+          "base_value_log_odds": -4.4236878896000675,
+          "shap_sum_log_odds": 8.742937855717416,
+          "reconstructed_log_odds": 4.319249966117351,
+          "model_decision_log_odds": 4.319249966117349,
+          "predicted_probability": 0.179474,
+          "additive_error": 1.7763568394002505e-15,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.5,
+              "scaled_value": -1.5,
+              "shap_value": 3.2353418968615837
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.9723386201550644
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6611,
+              "scaled_value": -0.511714,
+              "shap_value": 0.8650988200820139
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 9.0,
+              "scaled_value": -0.333333,
+              "shap_value": 0.8185243600071216
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 5.003946305945459,
+              "scaled_value": -0.761637,
+              "shap_value": 0.7090291447012046
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.4555666666666667,
+              "scaled_value": -1.312582,
+              "shap_value": 0.7080191816709146
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.383026135006965,
+              "scaled_value": 0.285259,
+              "shap_value": 0.6411367032091652
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 2.91235066461494,
+              "scaled_value": -1.086321,
+              "shap_value": 0.5108002580382132
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.4,
+              "scaled_value": 0.0,
+              "shap_value": 0.40030949337236843
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.821521,
+              "shap_value": 0.3262810688541965
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "elevation_mean",
+              "raw_value": 149.1,
+              "scaled_value": -0.21957,
+              "shap_value": -0.2767640147317747
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 24.26,
+              "scaled_value": -0.21951,
+              "shap_value": -0.2651443535034779
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 3.89,
+              "scaled_value": -0.832215,
+              "shap_value": -0.22631359162515996
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.067935,
+              "shap_value": -0.2241245047029861
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.5,
+              "scaled_value": -0.042409,
+              "shap_value": -0.17990630639522937
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.0,
+              "scaled_value": -0.06734,
+              "shap_value": -0.10496880683975844
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 28.0,
+              "scaled_value": -0.222222,
+              "shap_value": -0.07964696207209805
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.2359295794340284,
+              "scaled_value": -0.222748,
+              "shap_value": -0.0017974884889857211
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.5,
+              "scaled_value": -1.5,
+              "shap_value": 3.2353418968615837
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.9723386201550644
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6611,
+              "scaled_value": -0.511714,
+              "shap_value": 0.8650988200820139
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 9.0,
+              "scaled_value": -0.333333,
+              "shap_value": 0.8185243600071216
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 5.003946305945459,
+              "scaled_value": -0.761637,
+              "shap_value": 0.7090291447012046
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.4555666666666667,
+              "scaled_value": -1.312582,
+              "shap_value": 0.7080191816709146
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.383026135006965,
+              "scaled_value": 0.285259,
+              "shap_value": 0.6411367032091652
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 2.91235066461494,
+              "scaled_value": -1.086321,
+              "shap_value": 0.5108002580382132
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.4,
+              "scaled_value": 0.0,
+              "shap_value": 0.40030949337236843
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.821521,
+              "shap_value": 0.3262810688541965
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0006,
+              "scaled_value": 0.005658,
+              "shap_value": 0.2889550581918392
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 149.1,
+              "scaled_value": -0.21957,
+              "shap_value": -0.2767640147317747
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 24.26,
+              "scaled_value": -0.21951,
+              "shap_value": -0.2651443535034779
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 3.89,
+              "scaled_value": -0.832215,
+              "shap_value": -0.22631359162515996
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.067935,
+              "shap_value": -0.2241245047029861
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.20214915475259315
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.18152246482561046
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.5,
+              "scaled_value": -0.042409,
+              "shap_value": -0.17990630639522937
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.0,
+              "scaled_value": -0.06734,
+              "shap_value": -0.10496880683975844
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 28.0,
+              "scaled_value": -0.222222,
+              "shap_value": -0.07964696207209805
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 3.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.07919159718422822
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06704476007181563
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2618,
+              "scaled_value": 0.123695,
+              "shap_value": 0.048530723013434945
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.02652573307447788
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.287736,
+              "shap_value": 0.020804846011042176
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.2359295794340284,
+              "scaled_value": -0.222748,
+              "shap_value": -0.0017974884889857211
+            }
+          ]
+        },
+        "Medium": {
+          "base_value_log_odds": 4.929060741160217,
+          "shap_sum_log_odds": 0.9101050171121638,
+          "reconstructed_log_odds": 5.839165758272381,
+          "model_decision_log_odds": 5.839165758272381,
+          "predicted_probability": 0.820526,
+          "additive_error": 0.0,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "log1p_population",
+              "raw_value": 5.003946305945459,
+              "scaled_value": -0.761637,
+              "shap_value": 0.4534106008742385
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.4555666666666667,
+              "scaled_value": -1.312582,
+              "shap_value": 0.24491981535925267
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 28.0,
+              "scaled_value": -0.222222,
+              "shap_value": 0.08957886729679922
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.0,
+              "scaled_value": -0.06734,
+              "shap_value": 0.07727208440617603
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.5,
+              "scaled_value": -0.042409,
+              "shap_value": 0.07341967091043482
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6611,
+              "scaled_value": -0.511714,
+              "shap_value": 0.050070515655799855
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.5,
+              "scaled_value": -1.5,
+              "shap_value": 0.04934773600687593
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.4,
+              "scaled_value": 0.0,
+              "shap_value": 0.019116541661472492
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0006,
+              "scaled_value": 0.005658,
+              "shap_value": -0.2599320414644365
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.10015125522221685
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 9.0,
+              "scaled_value": -0.333333,
+              "shap_value": -0.07584312481247775
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 2.91235066461494,
+              "scaled_value": -1.086321,
+              "shap_value": -0.06064487830543786
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 149.1,
+              "scaled_value": -0.21957,
+              "shap_value": -0.05127842069567711
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 24.26,
+              "scaled_value": -0.21951,
+              "shap_value": -0.040082014286984935
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2618,
+              "scaled_value": 0.123695,
+              "shap_value": -0.038128674831183505
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.019239158915113685
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.821521,
+              "shap_value": -0.007746332887334808
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.287736,
+              "shap_value": -0.001958803799048758
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "log1p_population",
+              "raw_value": 5.003946305945459,
+              "scaled_value": -0.761637,
+              "shap_value": 0.4534106008742385
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0006,
+              "scaled_value": 0.005658,
+              "shap_value": -0.2599320414644365
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.4555666666666667,
+              "scaled_value": -1.312582,
+              "shap_value": 0.24491981535925267
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.10015125522221685
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 28.0,
+              "scaled_value": -0.222222,
+              "shap_value": 0.08957886729679922
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 3.0,
+              "scaled_value": -0.06734,
+              "shap_value": 0.07727208440617603
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 9.0,
+              "scaled_value": -0.333333,
+              "shap_value": -0.07584312481247775
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.5,
+              "scaled_value": -0.042409,
+              "shap_value": 0.07341967091043482
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 2.91235066461494,
+              "scaled_value": -1.086321,
+              "shap_value": -0.06064487830543786
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 149.1,
+              "scaled_value": -0.21957,
+              "shap_value": -0.05127842069567711
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6611,
+              "scaled_value": -0.511714,
+              "shap_value": 0.050070515655799855
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.5,
+              "scaled_value": -1.5,
+              "shap_value": 0.04934773600687593
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 24.26,
+              "scaled_value": -0.21951,
+              "shap_value": -0.040082014286984935
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2618,
+              "scaled_value": 0.123695,
+              "shap_value": -0.038128674831183505
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 1.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.019239158915113685
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.4,
+              "scaled_value": 0.0,
+              "shap_value": 0.019116541661472492
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.011751735735412125
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.821521,
+              "shap_value": -0.007746332887334808
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 3.89,
+              "scaled_value": -0.832215,
+              "shap_value": 0.0056289082248052996
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.383026135006965,
+              "scaled_value": 0.285259,
+              "shap_value": 0.0040435082900367346
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.1149,
+              "scaled_value": 0.287736,
+              "shap_value": -0.001958803799048758
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.067935,
+              "shap_value": 0.0017749716823855625
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 3.2359295794340284,
+              "scaled_value": -0.222748,
+              "shap_value": -0.0016891227682111934
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 3.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.00046239802141944856
+            }
+          ]
+        }
+      },
+      "deterministic_ahp_comparison": {
+        "provenance": "DETERMINISTIC_AHP_SEPARATE_FROM_SHAP",
+        "ahp_tier": "Low",
+        "ahp_score": 38.94,
+        "ahp_agreement": false,
+        "precedence_note": "Deterministic AHP tier and priority band are computed from domain rules, NOT SHAP; AHP Low tiers cannot be downgraded by surrogate classifier probabilities."
+      },
+      "limitations": [
+        "Surrogate Scope: Explains an L2-regularized multinomial Logistic Regression surrogate trained on Census 2011 and spatial indicators to approximate AHP preparedness tiers\u2014NOT physical storm-surge or casualty risk.",
+        "Log-Odds Margin Space: SHAP values are computed after RobustScaler preprocessing in linear log-odds margin space (base_value + sum(phi_j) == decision_function(X_scaled)); nonlinear softmax couples probabilities across all 3 classes.",
+        "Correlation vs. Causation: Feature contributions reflect statistical associations under an interventional feature-independence background masker and do not prove causal engineering efficacy.",
+        "Non-Blocking Boundary Rule: Deterministic AHP tier and domain-deficit priority bands retain absolute operational precedence; SHAP explanations never override or downgrade AHP Low classifications."
+      ]
+    },
+    {
+      "status": "SUCCESS",
+      "is_fallback_decision": false,
+      "generated_at_utc": "2026-12-02T13:19:28.334711+00:00",
+      "explanation_method": "shap.LinearExplainer",
+      "shap_version": "0.54.1",
+      "explanation_space": "log_odds_margin_over_robust_scaled_features",
+      "model_name": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "artifact_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+      "unit_context": {
+        "identifier": "602989",
+        "area_id": "11-29-563-05481-602989",
+        "village_name": "Hullaramane",
+        "district_name": "Uttara Kannada",
+        "cluster_assignment_status": "UNASSIGNED_OUT_OF_STUDY_AREA"
+      },
+      "predicted_preparedness_tier": "Low",
+      "predicted_probabilities": {
+        "High": 0.0,
+        "Low": 0.999964,
+        "Medium": 3.6e-05
+      },
+      "input_features": {
+        "dist_coast_km": 64.16,
+        "elevation_mean": 447.6,
+        "avg_household_size": 4.14,
+        "sc_share": 0.0,
+        "st_share": 0.7586,
+        "vulnerable_pop_share": 0.7586,
+        "road_connectivity_score": 0.0,
+        "drinking_water_score": 0.0,
+        "n_hc_10km": 10.0,
+        "n_phc_chc_10km": 2.0,
+        "n_gauges_20km": 17.0,
+        "n_shelters_10km": 0.0,
+        "cvi_physical": 4.0,
+        "cvi_social": 2.8,
+        "has_pucca_road": 0.0,
+        "has_major_district_road": 0.0,
+        "bus_connectivity": 0.0,
+        "log1p_population": 4.07753744390572,
+        "log1p_pop_density_sqkm": 3.6635616461296463,
+        "log1p_dist_nearest_shelter_km": 4.184337600748806,
+        "log1p_dist_nearest_hospital_km": 4.379147493923038,
+        "coastal_risk_score": 0.0,
+        "evacuation_sufficiency": 0.0,
+        "vulnerability_exposure": 0.2549,
+        "infra_composite": 0.0,
+        "monitoring_coverage": 0.5195
+      },
+      "predicted_class_explanation": {
+        "target_class": "Low",
+        "base_value_log_odds": -4.4236878896000675,
+        "shap_sum_log_odds": 22.402077747789257,
+        "reconstructed_log_odds": 17.97838985818919,
+        "model_decision_log_odds": 17.97838985818919,
+        "additive_error": 0.0,
+        "is_additively_consistent": true,
+        "positive_contributions": [
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 0.0,
+            "scaled_value": -2.0,
+            "shap_value": 4.231939365676993
+          },
+          {
+            "feature": "st_share",
+            "raw_value": 0.7586,
+            "scaled_value": 20.546196,
+            "shap_value": 3.8461738219915866
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.0,
+            "scaled_value": -3.875305,
+            "shap_value": 2.906187669003664
+          },
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.5195,
+            "scaled_value": -1.564894,
+            "shap_value": 2.6071292894963016
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.7586,
+            "scaled_value": 4.625337,
+            "shap_value": 2.278890522344863
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": 1.3805832061929726
+          },
+          {
+            "feature": "log1p_population",
+            "raw_value": 4.07753744390572,
+            "scaled_value": -1.193982,
+            "shap_value": 1.195365556466547
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": 0.9723386201550644
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 10.0,
+            "scaled_value": -0.285714,
+            "shap_value": 0.7552500355459278
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 64.16,
+            "scaled_value": 0.658089,
+            "shap_value": 0.7449235988467792
+          }
+        ],
+        "negative_contributions": [
+          {
+            "feature": "sc_share",
+            "raw_value": 0.0,
+            "scaled_value": -0.367305,
+            "shap_value": -0.459636340734225
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": -0.3003046544883408
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 17.0,
+            "scaled_value": -0.833333,
+            "shap_value": -0.22130358402868214
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 4.0,
+            "scaled_value": -0.084818,
+            "shap_value": -0.19644595110822696
+          },
+          {
+            "feature": "avg_household_size",
+            "raw_value": 4.14,
+            "scaled_value": -0.496644,
+            "shap_value": -0.114828646098351
+          },
+          {
+            "feature": "cvi_social",
+            "raw_value": 2.8,
+            "scaled_value": -0.13468,
+            "shap_value": -0.11367189226941685
+          }
+        ],
+        "all_contributions_by_abs": [
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 0.0,
+            "scaled_value": -2.0,
+            "shap_value": 4.231939365676993
+          },
+          {
+            "feature": "st_share",
+            "raw_value": 0.7586,
+            "scaled_value": 20.546196,
+            "shap_value": 3.8461738219915866
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.0,
+            "scaled_value": -3.875305,
+            "shap_value": 2.906187669003664
+          },
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.5195,
+            "scaled_value": -1.564894,
+            "shap_value": 2.6071292894963016
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.7586,
+            "scaled_value": 4.625337,
+            "shap_value": 2.278890522344863
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": 1.3805832061929726
+          },
+          {
+            "feature": "log1p_population",
+            "raw_value": 4.07753744390572,
+            "scaled_value": -1.193982,
+            "shap_value": 1.195365556466547
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": 0.9723386201550644
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 10.0,
+            "scaled_value": -0.285714,
+            "shap_value": 0.7552500355459278
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 64.16,
+            "scaled_value": 0.658089,
+            "shap_value": 0.7449235988467792
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 447.6,
+            "scaled_value": 0.670943,
+            "shap_value": 0.7197008269907138
+          },
+          {
+            "feature": "log1p_dist_nearest_hospital_km",
+            "raw_value": 4.379147493923038,
+            "scaled_value": 0.280604,
+            "shap_value": 0.6360097085005468
+          },
+          {
+            "feature": "sc_share",
+            "raw_value": 0.0,
+            "scaled_value": -0.367305,
+            "shap_value": -0.459636340734225
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": -0.3003046544883408
+          },
+          {
+            "feature": "log1p_pop_density_sqkm",
+            "raw_value": 3.6635616461296463,
+            "scaled_value": -0.673754,
+            "shap_value": 0.2932457980992781
+          },
+          {
+            "feature": "coastal_risk_score",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.2903089679487041
+          },
+          {
+            "feature": "log1p_dist_nearest_shelter_km",
+            "raw_value": 4.184337600748806,
+            "scaled_value": 0.403644,
+            "shap_value": 0.28491312768204247
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 17.0,
+            "scaled_value": -0.833333,
+            "shap_value": -0.22130358402868214
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.20214915475259315
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 4.0,
+            "scaled_value": -0.084818,
+            "shap_value": -0.19644595110822696
+          },
+          {
+            "feature": "n_phc_chc_10km",
+            "raw_value": 2.0,
+            "scaled_value": -0.333333,
+            "shap_value": 0.18395714074284
+          },
+          {
+            "feature": "evacuation_sufficiency",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.18152246482561046
+          },
+          {
+            "feature": "avg_household_size",
+            "raw_value": 4.14,
+            "scaled_value": -0.496644,
+            "shap_value": -0.114828646098351
+          },
+          {
+            "feature": "cvi_social",
+            "raw_value": 2.8,
+            "scaled_value": -0.13468,
+            "shap_value": -0.11367189226941685
+          },
+          {
+            "feature": "vulnerability_exposure",
+            "raw_value": 0.2549,
+            "scaled_value": 0.087683,
+            "shap_value": 0.07115420817899182
+          },
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.02652573307447788
+          }
+        ]
+      },
+      "per_class_explanations": {
+        "High": {
+          "base_value_log_odds": -0.5053728515601885,
+          "shap_sum_log_odds": -25.215382812413093,
+          "reconstructed_log_odds": -25.720755663973282,
+          "model_decision_log_odds": -25.720755663973282,
+          "predicted_probability": 0.0,
+          "additive_error": 0.0,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": 0.4487239819052329
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.21412925518106155
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.0,
+              "scaled_value": -0.084818,
+              "shap_value": 0.11627645971548005
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.14,
+              "scaled_value": -0.496644,
+              "shap_value": 0.11197260945545677
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 2.8,
+              "scaled_value": -0.13468,
+              "shap_value": 0.02999308978992365
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": -4.296487915187964
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.0,
+              "scaled_value": -3.875305,
+              "shap_value": -3.9115035781177494
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7586,
+              "scaled_value": 20.546196,
+              "shap_value": -3.8157137452204046
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.5195,
+              "scaled_value": -1.564894,
+              "shap_value": -2.758025701416082
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7586,
+              "scaled_value": 4.625337,
+              "shap_value": -2.064329962251494
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 4.07753744390572,
+              "scaled_value": -1.193982,
+              "shap_value": -1.9597790072708337
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -1.4465121357219335
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.8721873649328461
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 64.16,
+              "scaled_value": 0.658089,
+              "shap_value": -0.8575340992672501
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 447.6,
+              "scaled_value": 0.670943,
+              "shap_value": -0.8530459145636798
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": -4.296487915187964
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.0,
+              "scaled_value": -3.875305,
+              "shap_value": -3.9115035781177494
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7586,
+              "scaled_value": 20.546196,
+              "shap_value": -3.8157137452204046
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.5195,
+              "scaled_value": -1.564894,
+              "shap_value": -2.758025701416082
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7586,
+              "scaled_value": 4.625337,
+              "shap_value": -2.064329962251494
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 4.07753744390572,
+              "scaled_value": -1.193982,
+              "shap_value": -1.9597790072708337
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -1.4465121357219335
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.8721873649328461
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 64.16,
+              "scaled_value": 0.658089,
+              "shap_value": -0.8575340992672501
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 447.6,
+              "scaled_value": 0.670943,
+              "shap_value": -0.8530459145636798
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 10.0,
+              "scaled_value": -0.285714,
+              "shap_value": -0.6852698058676755
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.379147493923038,
+              "scaled_value": 0.280604,
+              "shap_value": -0.6400208819616723
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 4.184337600748806,
+              "scaled_value": 0.403644,
+              "shap_value": -0.5526496132723113
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": 0.4487239819052329
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.27069138627888817
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 3.6635616461296463,
+              "scaled_value": -0.673754,
+              "shap_value": -0.25843012316674585
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.21412925518106155
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.19327420056102237
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 2.0,
+              "scaled_value": -0.333333,
+              "shap_value": -0.1850312625048678
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.0,
+              "scaled_value": -0.084818,
+              "shap_value": 0.11627645971548005
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.14,
+              "scaled_value": -0.496644,
+              "shap_value": 0.11197260945545677
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 2.8,
+              "scaled_value": -0.13468,
+              "shap_value": 0.02999308978992365
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.02915900516022755
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 17.0,
+              "scaled_value": -0.833333,
+              "shap_value": -0.027596359801767657
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2549,
+              "scaled_value": 0.087683,
+              "shap_value": -0.015251153411477099
+            }
+          ]
+        },
+        "Low": {
+          "base_value_log_odds": -4.4236878896000675,
+          "shap_sum_log_odds": 22.402077747789257,
+          "reconstructed_log_odds": 17.97838985818919,
+          "model_decision_log_odds": 17.97838985818919,
+          "predicted_probability": 0.999964,
+          "additive_error": 0.0,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 4.231939365676993
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7586,
+              "scaled_value": 20.546196,
+              "shap_value": 3.8461738219915866
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.0,
+              "scaled_value": -3.875305,
+              "shap_value": 2.906187669003664
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.5195,
+              "scaled_value": -1.564894,
+              "shap_value": 2.6071292894963016
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7586,
+              "scaled_value": 4.625337,
+              "shap_value": 2.278890522344863
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 1.3805832061929726
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 4.07753744390572,
+              "scaled_value": -1.193982,
+              "shap_value": 1.195365556466547
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.9723386201550644
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 10.0,
+              "scaled_value": -0.285714,
+              "shap_value": 0.7552500355459278
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 64.16,
+              "scaled_value": 0.658089,
+              "shap_value": 0.7449235988467792
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": -0.459636340734225
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.3003046544883408
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 17.0,
+              "scaled_value": -0.833333,
+              "shap_value": -0.22130358402868214
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.0,
+              "scaled_value": -0.084818,
+              "shap_value": -0.19644595110822696
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.14,
+              "scaled_value": -0.496644,
+              "shap_value": -0.114828646098351
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 2.8,
+              "scaled_value": -0.13468,
+              "shap_value": -0.11367189226941685
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 4.231939365676993
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7586,
+              "scaled_value": 20.546196,
+              "shap_value": 3.8461738219915866
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.0,
+              "scaled_value": -3.875305,
+              "shap_value": 2.906187669003664
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.5195,
+              "scaled_value": -1.564894,
+              "shap_value": 2.6071292894963016
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7586,
+              "scaled_value": 4.625337,
+              "shap_value": 2.278890522344863
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 1.3805832061929726
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 4.07753744390572,
+              "scaled_value": -1.193982,
+              "shap_value": 1.195365556466547
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.9723386201550644
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 10.0,
+              "scaled_value": -0.285714,
+              "shap_value": 0.7552500355459278
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 64.16,
+              "scaled_value": 0.658089,
+              "shap_value": 0.7449235988467792
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 447.6,
+              "scaled_value": 0.670943,
+              "shap_value": 0.7197008269907138
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.379147493923038,
+              "scaled_value": 0.280604,
+              "shap_value": 0.6360097085005468
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": -0.459636340734225
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.3003046544883408
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 3.6635616461296463,
+              "scaled_value": -0.673754,
+              "shap_value": 0.2932457980992781
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.2903089679487041
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 4.184337600748806,
+              "scaled_value": 0.403644,
+              "shap_value": 0.28491312768204247
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 17.0,
+              "scaled_value": -0.833333,
+              "shap_value": -0.22130358402868214
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.20214915475259315
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.0,
+              "scaled_value": -0.084818,
+              "shap_value": -0.19644595110822696
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 2.0,
+              "scaled_value": -0.333333,
+              "shap_value": 0.18395714074284
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.18152246482561046
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.14,
+              "scaled_value": -0.496644,
+              "shap_value": -0.114828646098351
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 2.8,
+              "scaled_value": -0.13468,
+              "shap_value": -0.11367189226941685
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2549,
+              "scaled_value": 0.087683,
+              "shap_value": 0.07115420817899182
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.02652573307447788
+            }
+          ]
+        },
+        "Medium": {
+          "base_value_log_odds": 4.929060741160217,
+          "shap_sum_log_odds": 2.8133050646238558,
+          "reconstructed_log_odds": 7.742365805784074,
+          "model_decision_log_odds": 7.742365805784074,
+          "predicted_probability": 3.6e-05,
+          "additive_error": 0.0,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.0,
+              "scaled_value": -3.875305,
+              "shap_value": 1.0053159091140966
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 4.07753744390572,
+              "scaled_value": -1.193982,
+              "shap_value": 0.764413450804295
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 4.184337600748806,
+              "scaled_value": 0.403644,
+              "shap_value": 0.26773648559026947
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 17.0,
+              "scaled_value": -0.833333,
+              "shap_value": 0.24889994383045233
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.5195,
+              "scaled_value": -1.564894,
+              "shap_value": 0.15089641191978892
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 447.6,
+              "scaled_value": 0.670943,
+              "shap_value": 0.13334508757297467
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 64.16,
+              "scaled_value": 0.658089,
+              "shap_value": 0.11261050042047072
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.08617539930728005
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 2.8,
+              "scaled_value": -0.13468,
+              "shap_value": 0.0836788024794923
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.2611499627884746
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7586,
+              "scaled_value": 4.625337,
+              "shap_value": -0.21456056009336047
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.10015125522221685
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 10.0,
+              "scaled_value": -0.285714,
+              "shap_value": -0.06998022967824646
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2549,
+              "scaled_value": 0.087683,
+              "shap_value": -0.055903054767514226
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 3.6635616461296463,
+              "scaled_value": -0.673754,
+              "shap_value": -0.03481567493253166
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7586,
+              "scaled_value": 20.546196,
+              "shap_value": -0.03046007677123384
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.0,
+              "scaled_value": -3.875305,
+              "shap_value": 1.0053159091140966
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 4.07753744390572,
+              "scaled_value": -1.193982,
+              "shap_value": 0.764413450804295
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 4.184337600748806,
+              "scaled_value": 0.403644,
+              "shap_value": 0.26773648559026947
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.2611499627884746
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 17.0,
+              "scaled_value": -0.833333,
+              "shap_value": 0.24889994383045233
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7586,
+              "scaled_value": 4.625337,
+              "shap_value": -0.21456056009336047
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.5195,
+              "scaled_value": -1.564894,
+              "shap_value": 0.15089641191978892
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 447.6,
+              "scaled_value": 0.670943,
+              "shap_value": 0.13334508757297467
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 64.16,
+              "scaled_value": 0.658089,
+              "shap_value": 0.11261050042047072
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.10015125522221685
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.08617539930728005
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 2.8,
+              "scaled_value": -0.13468,
+              "shap_value": 0.0836788024794923
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 4.0,
+              "scaled_value": -0.084818,
+              "shap_value": 0.08016949139274782
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 10.0,
+              "scaled_value": -0.285714,
+              "shap_value": -0.06998022967824646
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.06592892952895169
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 0.06454854951098504
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.2549,
+              "scaled_value": 0.087683,
+              "shap_value": -0.055903054767514226
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 3.6635616461296463,
+              "scaled_value": -0.673754,
+              "shap_value": -0.03481567493253166
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7586,
+              "scaled_value": 20.546196,
+              "shap_value": -0.03046007677123384
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.011751735735412125
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": 0.010912358828991131
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.379147493923038,
+              "scaled_value": 0.280604,
+              "shap_value": 0.004011173461125045
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 4.14,
+              "scaled_value": -0.496644,
+              "shap_value": 0.0028560366428933785
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 2.0,
+              "scaled_value": -0.333333,
+              "shap_value": 0.0010741217620296847
+            }
+          ]
+        }
+      },
+      "deterministic_ahp_comparison": {
+        "provenance": "DETERMINISTIC_AHP_SEPARATE_FROM_SHAP",
+        "ahp_tier": "Low",
+        "ahp_score": 23.12,
+        "ahp_agreement": true,
+        "precedence_note": "Deterministic AHP tier and priority band are computed from domain rules, NOT SHAP; AHP Low tiers cannot be downgraded by surrogate classifier probabilities."
+      },
+      "limitations": [
+        "Surrogate Scope: Explains an L2-regularized multinomial Logistic Regression surrogate trained on Census 2011 and spatial indicators to approximate AHP preparedness tiers\u2014NOT physical storm-surge or casualty risk.",
+        "Log-Odds Margin Space: SHAP values are computed after RobustScaler preprocessing in linear log-odds margin space (base_value + sum(phi_j) == decision_function(X_scaled)); nonlinear softmax couples probabilities across all 3 classes.",
+        "Correlation vs. Causation: Feature contributions reflect statistical associations under an interventional feature-independence background masker and do not prove causal engineering efficacy.",
+        "Non-Blocking Boundary Rule: Deterministic AHP tier and domain-deficit priority bands retain absolute operational precedence; SHAP explanations never override or downgrade AHP Low classifications."
+      ]
+    },
+    {
+      "status": "SUCCESS",
+      "is_fallback_decision": false,
+      "generated_at_utc": "2026-12-02T13:19:28.354564+00:00",
+      "explanation_method": "shap.LinearExplainer",
+      "shap_version": "0.54.1",
+      "explanation_space": "log_odds_margin_over_robust_scaled_features",
+      "model_name": "village-preparedness-classifier",
+      "model_version": "v1.0.0",
+      "artifact_sha256": "c7a4a48beeb326b328c59115b331542038cba3323a2c08e0eceba7f67888e67e",
+      "unit_context": {
+        "identifier": "603840",
+        "area_id": "11-29-563-05488-603840",
+        "village_name": "Kitre",
+        "district_name": "Uttara Kannada",
+        "cluster_assignment_status": "UNASSIGNED_OUT_OF_STUDY_AREA"
+      },
+      "predicted_preparedness_tier": "Medium",
+      "predicted_probabilities": {
+        "High": 0.0,
+        "Low": 0.450323,
+        "Medium": 0.549677
+      },
+      "input_features": {
+        "dist_coast_km": 4.63,
+        "elevation_mean": 22.1,
+        "avg_household_size": 5.29,
+        "sc_share": 0.0,
+        "st_share": 0.7587,
+        "vulnerable_pop_share": 0.7587,
+        "road_connectivity_score": 0.0,
+        "drinking_water_score": 0.8,
+        "n_hc_10km": 24.0,
+        "n_phc_chc_10km": 3.0,
+        "n_gauges_20km": 20.0,
+        "n_shelters_10km": 0.0,
+        "cvi_physical": 20.3,
+        "cvi_social": 21.21,
+        "has_pucca_road": 0.0,
+        "has_major_district_road": 0.0,
+        "bus_connectivity": 0.0,
+        "log1p_population": 6.447305862541213,
+        "log1p_pop_density_sqkm": 4.732683506287051,
+        "log1p_dist_nearest_shelter_km": 2.4915511925066687,
+        "log1p_dist_nearest_hospital_km": 4.361058328237685,
+        "coastal_risk_score": 0.3013,
+        "evacuation_sufficiency": 0.0,
+        "vulnerability_exposure": 0.9364,
+        "infra_composite": 0.13333333333333333,
+        "monitoring_coverage": 0.6288
+      },
+      "predicted_class_explanation": {
+        "target_class": "Medium",
+        "base_value_log_odds": 4.929060741160217,
+        "shap_sum_log_odds": 2.2710693731767515,
+        "reconstructed_log_odds": 7.200130114336969,
+        "model_decision_log_odds": 7.200130114336968,
+        "additive_error": 8.881784197001252e-16,
+        "is_additively_consistent": true,
+        "positive_contributions": [
+          {
+            "feature": "vulnerability_exposure",
+            "raw_value": 0.9364,
+            "scaled_value": 3.644572,
+            "shap_value": 1.699638963581682
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.13333333333333333,
+            "scaled_value": -3.125258,
+            "shap_value": 0.7827663828816115
+          },
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.41745925944888235
+          },
+          {
+            "feature": "coastal_risk_score",
+            "raw_value": 0.3013,
+            "scaled_value": 2.841113,
+            "shap_value": 0.35044952876599933
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 20.0,
+            "scaled_value": -0.666667,
+            "shap_value": 0.20544874113945602
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": 0.08617539930728005
+          },
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.6288,
+            "scaled_value": -0.751952,
+            "shap_value": 0.07306964312279735
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.06854223152629564
+          },
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 0.0,
+            "scaled_value": -2.0,
+            "shap_value": 0.06454854951098504
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 24.0,
+            "scaled_value": 0.380952,
+            "shap_value": 0.01210030220099139
+          }
+        ],
+        "negative_contributions": [
+          {
+            "feature": "cvi_social",
+            "raw_value": 21.21,
+            "scaled_value": 6.063973,
+            "shap_value": -0.5060595961692691
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.7587,
+            "scaled_value": 4.626011,
+            "shap_value": -0.21459358817418916
+          },
+          {
+            "feature": "log1p_dist_nearest_shelter_km",
+            "raw_value": 2.4915511925066687,
+            "scaled_value": -0.714386,
+            "shap_value": -0.21315359295350106
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 20.3,
+            "scaled_value": 1.29771,
+            "shap_value": -0.13987465633065582
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 22.1,
+            "scaled_value": -0.598449,
+            "shap_value": -0.1298284560394586
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 4.63,
+            "scaled_value": -0.65127,
+            "shap_value": -0.11520367001899885
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": -0.10015125522221685
+          },
+          {
+            "feature": "log1p_population",
+            "raw_value": 6.447305862541213,
+            "scaled_value": -0.088037,
+            "shap_value": -0.031136723712782022
+          },
+          {
+            "feature": "st_share",
+            "raw_value": 0.7587,
+            "scaled_value": 20.548913,
+            "shap_value": -0.03046432605260131
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.8,
+            "scaled_value": 1.0,
+            "shap_value": -0.027695846206006697
+          }
+        ],
+        "all_contributions_by_abs": [
+          {
+            "feature": "vulnerability_exposure",
+            "raw_value": 0.9364,
+            "scaled_value": 3.644572,
+            "shap_value": 1.699638963581682
+          },
+          {
+            "feature": "infra_composite",
+            "raw_value": 0.13333333333333333,
+            "scaled_value": -3.125258,
+            "shap_value": 0.7827663828816115
+          },
+          {
+            "feature": "cvi_social",
+            "raw_value": 21.21,
+            "scaled_value": 6.063973,
+            "shap_value": -0.5060595961692691
+          },
+          {
+            "feature": "n_shelters_10km",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.41745925944888235
+          },
+          {
+            "feature": "coastal_risk_score",
+            "raw_value": 0.3013,
+            "scaled_value": 2.841113,
+            "shap_value": 0.35044952876599933
+          },
+          {
+            "feature": "vulnerable_pop_share",
+            "raw_value": 0.7587,
+            "scaled_value": 4.626011,
+            "shap_value": -0.21459358817418916
+          },
+          {
+            "feature": "log1p_dist_nearest_shelter_km",
+            "raw_value": 2.4915511925066687,
+            "scaled_value": -0.714386,
+            "shap_value": -0.21315359295350106
+          },
+          {
+            "feature": "n_gauges_20km",
+            "raw_value": 20.0,
+            "scaled_value": -0.666667,
+            "shap_value": 0.20544874113945602
+          },
+          {
+            "feature": "cvi_physical",
+            "raw_value": 20.3,
+            "scaled_value": 1.29771,
+            "shap_value": -0.13987465633065582
+          },
+          {
+            "feature": "elevation_mean",
+            "raw_value": 22.1,
+            "scaled_value": -0.598449,
+            "shap_value": -0.1298284560394586
+          },
+          {
+            "feature": "dist_coast_km",
+            "raw_value": 4.63,
+            "scaled_value": -0.65127,
+            "shap_value": -0.11520367001899885
+          },
+          {
+            "feature": "has_pucca_road",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": -0.10015125522221685
+          },
+          {
+            "feature": "bus_connectivity",
+            "raw_value": 0.0,
+            "scaled_value": -1.0,
+            "shap_value": 0.08617539930728005
+          },
+          {
+            "feature": "monitoring_coverage",
+            "raw_value": 0.6288,
+            "scaled_value": -0.751952,
+            "shap_value": 0.07306964312279735
+          },
+          {
+            "feature": "has_major_district_road",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.06854223152629564
+          },
+          {
+            "feature": "road_connectivity_score",
+            "raw_value": 0.0,
+            "scaled_value": -2.0,
+            "shap_value": 0.06454854951098504
+          },
+          {
+            "feature": "log1p_population",
+            "raw_value": 6.447305862541213,
+            "scaled_value": -0.088037,
+            "shap_value": -0.031136723712782022
+          },
+          {
+            "feature": "st_share",
+            "raw_value": 0.7587,
+            "scaled_value": 20.548913,
+            "shap_value": -0.03046432605260131
+          },
+          {
+            "feature": "drinking_water_score",
+            "raw_value": 0.8,
+            "scaled_value": 1.0,
+            "shap_value": -0.027695846206006697
+          },
+          {
+            "feature": "n_hc_10km",
+            "raw_value": 24.0,
+            "scaled_value": 0.380952,
+            "shap_value": 0.01210030220099139
+          },
+          {
+            "feature": "evacuation_sufficiency",
+            "raw_value": 0.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.011751735735412125
+          },
+          {
+            "feature": "sc_share",
+            "raw_value": 0.0,
+            "scaled_value": -0.367305,
+            "shap_value": 0.010912358828991131
+          },
+          {
+            "feature": "avg_household_size",
+            "raw_value": 5.29,
+            "scaled_value": 1.04698,
+            "shap_value": -0.009899172633901483
+          },
+          {
+            "feature": "log1p_dist_nearest_hospital_km",
+            "raw_value": 4.361058328237685,
+            "scaled_value": 0.258893,
+            "shap_value": 0.0038603706245297783
+          },
+          {
+            "feature": "log1p_pop_density_sqkm",
+            "raw_value": 4.732683506287051,
+            "scaled_value": -0.08659,
+            "shap_value": 0.0019443919939990007
+          },
+          {
+            "feature": "n_phc_chc_10km",
+            "raw_value": 3.0,
+            "scaled_value": 0.0,
+            "shap_value": 0.00046239802141944856
+          }
+        ]
+      },
+      "per_class_explanations": {
+        "High": {
+          "base_value_log_odds": -0.5053728515601885,
+          "shap_sum_log_odds": -13.69552360968938,
+          "reconstructed_log_odds": -14.200896461249569,
+          "model_decision_log_odds": -14.200896461249569,
+          "predicted_probability": 0.0,
+          "additive_error": 0.0,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 4.63,
+              "scaled_value": -0.65127,
+              "shap_value": 0.8772812040897842
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 22.1,
+              "scaled_value": -0.598449,
+              "shap_value": 0.8305490365962033
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": 0.6076600656542462
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.9364,
+              "scaled_value": 3.644572,
+              "shap_value": 0.4636858340838176
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": 0.4487239819052329
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 2.4915511925066687,
+              "scaled_value": -0.714386,
+              "shap_value": 0.4399820609195195
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.21412925518106155
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 24.0,
+              "scaled_value": 0.380952,
+              "shap_value": 0.11849020470979045
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 6.447305862541213,
+              "scaled_value": -0.088037,
+              "shap_value": 0.07982734660581578
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.3013,
+              "scaled_value": 2.841113,
+              "shap_value": 0.03912985285762436
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": -4.296487915187964
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7587,
+              "scaled_value": 20.548913,
+              "shap_value": -3.8162460498972095
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.13333333333333333,
+              "scaled_value": -3.125258,
+              "shap_value": -3.0456033568292193
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7587,
+              "scaled_value": 4.626011,
+              "shap_value": -2.0646477320075975
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6288,
+              "scaled_value": -0.751952,
+              "shap_value": -1.3355384078522747
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.8721873649328461
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.361058328237685,
+              "scaled_value": 0.258893,
+              "shap_value": -0.615958854872733
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 5.29,
+              "scaled_value": 1.04698,
+              "shap_value": -0.3881029306910668
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.27069138627888817
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": -4.296487915187964
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7587,
+              "scaled_value": 20.548913,
+              "shap_value": -3.8162460498972095
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.13333333333333333,
+              "scaled_value": -3.125258,
+              "shap_value": -3.0456033568292193
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7587,
+              "scaled_value": 4.626011,
+              "shap_value": -2.0646477320075975
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6288,
+              "scaled_value": -0.751952,
+              "shap_value": -1.3355384078522747
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 4.63,
+              "scaled_value": -0.65127,
+              "shap_value": 0.8772812040897842
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.8721873649328461
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 22.1,
+              "scaled_value": -0.598449,
+              "shap_value": 0.8305490365962033
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.361058328237685,
+              "scaled_value": 0.258893,
+              "shap_value": -0.615958854872733
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": 0.6076600656542462
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.9364,
+              "scaled_value": 3.644572,
+              "shap_value": 0.4636858340838176
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": 0.4487239819052329
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.4439849925233592
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 2.4915511925066687,
+              "scaled_value": -0.714386,
+              "shap_value": 0.4399820609195195
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 5.29,
+              "scaled_value": 1.04698,
+              "shap_value": -0.3881029306910668
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.27069138627888817
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.21412925518106155
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 20.3,
+              "scaled_value": 1.29771,
+              "shap_value": -0.20287181020484035
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.19327420056102237
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 21.21,
+              "scaled_value": 6.063973,
+              "shap_value": -0.18138752536136296
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 24.0,
+              "scaled_value": 0.380952,
+              "shap_value": 0.11849020470979045
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 6.447305862541213,
+              "scaled_value": -0.088037,
+              "shap_value": 0.07982734660581578
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 3.0,
+              "scaled_value": 0.0,
+              "shap_value": -0.07965399520564685
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.3013,
+              "scaled_value": 2.841113,
+              "shap_value": 0.03912985285762436
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 20.0,
+              "scaled_value": -0.666667,
+              "shap_value": -0.022778781280749272
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 4.732683506287051,
+              "scaled_value": -0.08659,
+              "shap_value": 0.014432851394303193
+            }
+          ]
+        },
+        "Low": {
+          "base_value_log_odds": -4.4236878896000675,
+          "shap_sum_log_odds": 11.4244542365126,
+          "reconstructed_log_odds": 7.000766346912533,
+          "model_decision_log_odds": 7.0007663469125365,
+          "predicted_probability": 0.450323,
+          "additive_error": 3.552713678800501e-15,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 4.231939365676993
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7587,
+              "scaled_value": 20.548913,
+              "shap_value": 3.846710375949759
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7587,
+              "scaled_value": 4.626011,
+              "shap_value": 2.279241320181795
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.13333333333333333,
+              "scaled_value": -3.125258,
+              "shap_value": 2.262836973947617
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6288,
+              "scaled_value": -0.751952,
+              "shap_value": 1.2624687647294817
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.9723386201550644
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 21.21,
+              "scaled_value": 6.063973,
+              "shap_value": 0.6874471215306375
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.361058328237685,
+              "scaled_value": 0.258893,
+              "shap_value": 0.6120984842482029
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 5.29,
+              "scaled_value": 1.04698,
+              "shap_value": 0.3980021033249712
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 20.3,
+              "scaled_value": 1.29771,
+              "shap_value": 0.3427464665354946
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.9364,
+              "scaled_value": 3.644572,
+              "shap_value": -2.1633247976655148
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 4.63,
+              "scaled_value": -0.65127,
+              "shap_value": -0.7620775340707852
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 22.1,
+              "scaled_value": -0.598449,
+              "shap_value": -0.700720580556753
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.5799642194482357
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": -0.459636340734225
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.3013,
+              "scaled_value": 2.841113,
+              "shap_value": -0.3895793816236263
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.3003046544883408
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 2.4915511925066687,
+              "scaled_value": -0.714386,
+              "shap_value": -0.22682846796601902
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 20.0,
+              "scaled_value": -0.666667,
+              "shap_value": -0.18266995985870466
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 24.0,
+              "scaled_value": 0.380952,
+              "shap_value": -0.13059050691078286
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 4.231939365676993
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7587,
+              "scaled_value": 20.548913,
+              "shap_value": 3.846710375949759
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7587,
+              "scaled_value": 4.626011,
+              "shap_value": 2.279241320181795
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.13333333333333333,
+              "scaled_value": -3.125258,
+              "shap_value": 2.262836973947617
+            },
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.9364,
+              "scaled_value": 3.644572,
+              "shap_value": -2.1633247976655148
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6288,
+              "scaled_value": -0.751952,
+              "shap_value": 1.2624687647294817
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.9723386201550644
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 4.63,
+              "scaled_value": -0.65127,
+              "shap_value": -0.7620775340707852
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 22.1,
+              "scaled_value": -0.598449,
+              "shap_value": -0.700720580556753
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 21.21,
+              "scaled_value": 6.063973,
+              "shap_value": 0.6874471215306375
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.361058328237685,
+              "scaled_value": 0.258893,
+              "shap_value": 0.6120984842482029
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.5799642194482357
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": -0.459636340734225
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 5.29,
+              "scaled_value": 1.04698,
+              "shap_value": 0.3980021033249712
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.3013,
+              "scaled_value": 2.841113,
+              "shap_value": -0.3895793816236263
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 20.3,
+              "scaled_value": 1.29771,
+              "shap_value": 0.3427464665354946
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.3003046544883408
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 2.4915511925066687,
+              "scaled_value": -0.714386,
+              "shap_value": -0.22682846796601902
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.20214915475259315
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 20.0,
+              "scaled_value": -0.666667,
+              "shap_value": -0.18266995985870466
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.18152246482561046
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 24.0,
+              "scaled_value": 0.380952,
+              "shap_value": -0.13059050691078286
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 3.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.07919159718422822
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 6.447305862541213,
+              "scaled_value": -0.088037,
+              "shap_value": -0.048690622893034115
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.02652573307447788
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 4.732683506287051,
+              "scaled_value": -0.08659,
+              "shap_value": -0.016377243388302227
+            }
+          ]
+        },
+        "Medium": {
+          "base_value_log_odds": 4.929060741160217,
+          "shap_sum_log_odds": 2.2710693731767515,
+          "reconstructed_log_odds": 7.200130114336969,
+          "model_decision_log_odds": 7.200130114336968,
+          "predicted_probability": 0.549677,
+          "additive_error": 8.881784197001252e-16,
+          "is_additively_consistent": true,
+          "positive_contributions": [
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.9364,
+              "scaled_value": 3.644572,
+              "shap_value": 1.699638963581682
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.13333333333333333,
+              "scaled_value": -3.125258,
+              "shap_value": 0.7827663828816115
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.3013,
+              "scaled_value": 2.841113,
+              "shap_value": 0.35044952876599933
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 20.0,
+              "scaled_value": -0.666667,
+              "shap_value": 0.20544874113945602
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.08617539930728005
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6288,
+              "scaled_value": -0.751952,
+              "shap_value": 0.07306964312279735
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 0.06454854951098504
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 24.0,
+              "scaled_value": 0.380952,
+              "shap_value": 0.01210030220099139
+            }
+          ],
+          "negative_contributions": [
+            {
+              "feature": "cvi_social",
+              "raw_value": 21.21,
+              "scaled_value": 6.063973,
+              "shap_value": -0.5060595961692691
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7587,
+              "scaled_value": 4.626011,
+              "shap_value": -0.21459358817418916
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 2.4915511925066687,
+              "scaled_value": -0.714386,
+              "shap_value": -0.21315359295350106
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 20.3,
+              "scaled_value": 1.29771,
+              "shap_value": -0.13987465633065582
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 22.1,
+              "scaled_value": -0.598449,
+              "shap_value": -0.1298284560394586
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 4.63,
+              "scaled_value": -0.65127,
+              "shap_value": -0.11520367001899885
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.10015125522221685
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 6.447305862541213,
+              "scaled_value": -0.088037,
+              "shap_value": -0.031136723712782022
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7587,
+              "scaled_value": 20.548913,
+              "shap_value": -0.03046432605260131
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.027695846206006697
+            }
+          ],
+          "all_contributions_by_abs": [
+            {
+              "feature": "vulnerability_exposure",
+              "raw_value": 0.9364,
+              "scaled_value": 3.644572,
+              "shap_value": 1.699638963581682
+            },
+            {
+              "feature": "infra_composite",
+              "raw_value": 0.13333333333333333,
+              "scaled_value": -3.125258,
+              "shap_value": 0.7827663828816115
+            },
+            {
+              "feature": "cvi_social",
+              "raw_value": 21.21,
+              "scaled_value": 6.063973,
+              "shap_value": -0.5060595961692691
+            },
+            {
+              "feature": "n_shelters_10km",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.41745925944888235
+            },
+            {
+              "feature": "coastal_risk_score",
+              "raw_value": 0.3013,
+              "scaled_value": 2.841113,
+              "shap_value": 0.35044952876599933
+            },
+            {
+              "feature": "vulnerable_pop_share",
+              "raw_value": 0.7587,
+              "scaled_value": 4.626011,
+              "shap_value": -0.21459358817418916
+            },
+            {
+              "feature": "log1p_dist_nearest_shelter_km",
+              "raw_value": 2.4915511925066687,
+              "scaled_value": -0.714386,
+              "shap_value": -0.21315359295350106
+            },
+            {
+              "feature": "n_gauges_20km",
+              "raw_value": 20.0,
+              "scaled_value": -0.666667,
+              "shap_value": 0.20544874113945602
+            },
+            {
+              "feature": "cvi_physical",
+              "raw_value": 20.3,
+              "scaled_value": 1.29771,
+              "shap_value": -0.13987465633065582
+            },
+            {
+              "feature": "elevation_mean",
+              "raw_value": 22.1,
+              "scaled_value": -0.598449,
+              "shap_value": -0.1298284560394586
+            },
+            {
+              "feature": "dist_coast_km",
+              "raw_value": 4.63,
+              "scaled_value": -0.65127,
+              "shap_value": -0.11520367001899885
+            },
+            {
+              "feature": "has_pucca_road",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": -0.10015125522221685
+            },
+            {
+              "feature": "bus_connectivity",
+              "raw_value": 0.0,
+              "scaled_value": -1.0,
+              "shap_value": 0.08617539930728005
+            },
+            {
+              "feature": "monitoring_coverage",
+              "raw_value": 0.6288,
+              "scaled_value": -0.751952,
+              "shap_value": 0.07306964312279735
+            },
+            {
+              "feature": "has_major_district_road",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.06854223152629564
+            },
+            {
+              "feature": "road_connectivity_score",
+              "raw_value": 0.0,
+              "scaled_value": -2.0,
+              "shap_value": 0.06454854951098504
+            },
+            {
+              "feature": "log1p_population",
+              "raw_value": 6.447305862541213,
+              "scaled_value": -0.088037,
+              "shap_value": -0.031136723712782022
+            },
+            {
+              "feature": "st_share",
+              "raw_value": 0.7587,
+              "scaled_value": 20.548913,
+              "shap_value": -0.03046432605260131
+            },
+            {
+              "feature": "drinking_water_score",
+              "raw_value": 0.8,
+              "scaled_value": 1.0,
+              "shap_value": -0.027695846206006697
+            },
+            {
+              "feature": "n_hc_10km",
+              "raw_value": 24.0,
+              "scaled_value": 0.380952,
+              "shap_value": 0.01210030220099139
+            },
+            {
+              "feature": "evacuation_sufficiency",
+              "raw_value": 0.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.011751735735412125
+            },
+            {
+              "feature": "sc_share",
+              "raw_value": 0.0,
+              "scaled_value": -0.367305,
+              "shap_value": 0.010912358828991131
+            },
+            {
+              "feature": "avg_household_size",
+              "raw_value": 5.29,
+              "scaled_value": 1.04698,
+              "shap_value": -0.009899172633901483
+            },
+            {
+              "feature": "log1p_dist_nearest_hospital_km",
+              "raw_value": 4.361058328237685,
+              "scaled_value": 0.258893,
+              "shap_value": 0.0038603706245297783
+            },
+            {
+              "feature": "log1p_pop_density_sqkm",
+              "raw_value": 4.732683506287051,
+              "scaled_value": -0.08659,
+              "shap_value": 0.0019443919939990007
+            },
+            {
+              "feature": "n_phc_chc_10km",
+              "raw_value": 3.0,
+              "scaled_value": 0.0,
+              "shap_value": 0.00046239802141944856
+            }
+          ]
+        }
+      },
+      "deterministic_ahp_comparison": {
+        "provenance": "DETERMINISTIC_AHP_SEPARATE_FROM_SHAP",
+        "ahp_tier": "Low",
+        "ahp_score": 39.14,
+        "ahp_agreement": false,
+        "precedence_note": "Deterministic AHP tier and priority band are computed from domain rules, NOT SHAP; AHP Low tiers cannot be downgraded by surrogate classifier probabilities."
+      },
+      "limitations": [
+        "Surrogate Scope: Explains an L2-regularized multinomial Logistic Regression surrogate trained on Census 2011 and spatial indicators to approximate AHP preparedness tiers\u2014NOT physical storm-surge or casualty risk.",
+        "Log-Odds Margin Space: SHAP values are computed after RobustScaler preprocessing in linear log-odds margin space (base_value + sum(phi_j) == decision_function(X_scaled)); nonlinear softmax couples probabilities across all 3 classes.",
+        "Correlation vs. Causation: Feature contributions reflect statistical associations under an interventional feature-independence background masker and do not prove causal engineering efficacy.",
+        "Non-Blocking Boundary Rule: Deterministic AHP tier and domain-deficit priority bands retain absolute operational precedence; SHAP explanations never override or downgrade AHP Low classifications."
+      ],
+      "example_role": "boundary_case"
+    }
+  ],
+  "fallback_examples": [
+    {
+      "status": "FALLBACK_EXPLAINED",
+      "is_fallback_decision": true,
+      "shap_values_generated": false,
+      "shap_contributions": null,
+      "ml_explanation_status": "NOT_APPLICABLE_KMEANS_OUT_OF_STUDY_AREA_DETERMINISTIC_FALLBACK",
+      "decision_origin": "DETERMINISTIC_FALLBACK",
+      "generated_at_utc": "2026-12-02T13:19:28.358620+00:00",
+      "fallback_reason": "out_of_study_area_kmeans_exclusion",
+      "fallback_path": "src/integration/decision_matrix.py:evaluate_unit_advisories -> _evaluate_fallback_advisories",
+      "unit_context": {
+        "area_id": "11-29-563-05482-603028",
+        "village_name": "Bappalgundi",
+        "district_name": "Uttara Kannada",
+        "cluster_assignment_status": "UNASSIGNED_OUT_OF_STUDY_AREA",
+        "priority_band": "BAND_1_CRITICAL"
+      },
+      "missing_or_invalid_inputs": {
+        "missing_26_features": [
+          "log1p_population",
+          "log1p_pop_density_sqkm",
+          "log1p_dist_nearest_shelter_km",
+          "log1p_dist_nearest_hospital_km",
+          "coastal_risk_score",
+          "evacuation_sufficiency",
+          "vulnerability_exposure",
+          "infra_composite",
+          "monitoring_coverage"
+        ],
+        "invalid_26_features": {},
+        "missing_raw_sources": [],
+        "invalid_raw_sources": {},
+        "missing_ahp_critical_fields": [],
+        "invalid_ahp_critical_fields": {},
+        "explicit_validation_errors": []
+      },
+      "deterministic_rule_evaluation": {
+        "priority_explanation": "Unit assigned to BAND_1_CRITICAL with Deterministic AHP Preparedness Score of 20.14 (Low tier). Triggered sector vulnerabilities: shelter capacity deficit (score 0.0 < 20); medical remoteness (score 16.1 < 35). Spatial Coverage Notice: Unassigned to K-Means clustering (coverage limited to Dakshina Kannada & Udupi). Evaluated strictly via AHP domain scores and physical infrastructure indicators.",
+        "sector_triggers": {
+          "coastal_proximity_km_lt": {
+            "threshold": 5.0,
+            "observed": 89.81,
+            "triggered": false
+          },
+          "shelter_deficit_score_lt": {
+            "threshold": 20.0,
+            "observed": 0.0,
+            "triggered": true
+          },
+          "medical_deficit_score_lt": {
+            "threshold": 35.0,
+            "observed": 16.05,
+            "triggered": true
+          }
+        },
+        "advisories_emitted": [
+          {
+            "directive_id": "ADV_UK_BASELINE_LOW",
+            "advisory_focus": "Priority Administrative Review",
+            "operational_recommendation": "Advisory for District Disaster Management Authority (Uttara Kannada) to prioritize comprehensive administrative review across shelter, healthcare, and emergency transit sectors for this Low-preparedness baseline unit.",
+            "lead_coordinating_agency": "District Disaster Management Authority (Uttara Kannada)",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "preparedness_score < 40.0",
+            "supporting_evidence": {
+              "preparedness_score": 20.14,
+              "preparedness_tier": "Low"
+            }
+          },
+          {
+            "directive_id": "ADV_UK_SHELTER_DEFICIT",
+            "advisory_focus": "Local Shelter Space Audit",
+            "operational_recommendation": "Advisory to pre-identify sturdy public community structures (e.g. schools, temples, panchayat halls) as makeshift emergency shelters due to designated shelter score below 20.",
+            "lead_coordinating_agency": "Taluk Tehsildar & Gram Panchayats",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "score_shelters < 20.0",
+            "supporting_evidence": {
+              "score_shelters": 0.0,
+              "dist_nearest_shelter_km": 90.14
+            }
+          },
+          {
+            "directive_id": "ADV_UK_MEDICAL_REMOTENESS",
+            "advisory_focus": "Primary Healthcare Transit",
+            "operational_recommendation": "Advisory to review emergency transit connectivity to apex hospitals and assess essential first-aid and medical supplies at local sub-centres given medical score below 35.",
+            "lead_coordinating_agency": "District Health Officer (Uttara Kannada) & Taluk Health Officers",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "score_medical < 35.0",
+            "supporting_evidence": {
+              "score_medical": 16.05,
+              "dist_nearest_hospital_km": 103.29
+            }
+          }
+        ]
+      },
+      "model_vs_rule_separation": "This explanation describes deterministic AHP domain rules, missing-input safety guards, or two-district K-Means out-of-study-area fallback logic. No surrogate classifier or K-Means SHAP attributions were generated or fabricated."
+    },
+    {
+      "status": "FALLBACK_EXPLAINED",
+      "is_fallback_decision": true,
+      "shap_values_generated": false,
+      "shap_contributions": null,
+      "ml_explanation_status": "UNAVAILABLE_MISSING_OR_INVALID_INPUTS",
+      "decision_origin": "INCOMPLETE_INPUT_GUARD",
+      "generated_at_utc": "2026-12-02T13:19:28.358764+00:00",
+      "fallback_reason": "incomplete_critical_inputs",
+      "fallback_path": "src/integration/decision_matrix.py:compute_priority_bands_and_ranking -> BAND_UNVERIFIED",
+      "unit_context": {
+        "area_id": "SYNTHETIC_INCOMPLETE_EXAMPLE",
+        "village_name": null,
+        "district_name": "Uttara Kannada",
+        "cluster_assignment_status": "UNASSIGNED_OUT_OF_STUDY_AREA",
+        "priority_band": "BAND_UNVERIFIED"
+      },
+      "missing_or_invalid_inputs": {
+        "missing_26_features": [
+          "elevation_mean",
+          "avg_household_size",
+          "sc_share",
+          "st_share",
+          "vulnerable_pop_share",
+          "road_connectivity_score",
+          "drinking_water_score",
+          "n_hc_10km",
+          "n_phc_chc_10km",
+          "n_gauges_20km",
+          "n_shelters_10km",
+          "cvi_physical",
+          "cvi_social",
+          "has_pucca_road",
+          "has_major_district_road",
+          "bus_connectivity",
+          "log1p_population",
+          "log1p_pop_density_sqkm",
+          "log1p_dist_nearest_shelter_km",
+          "log1p_dist_nearest_hospital_km",
+          "coastal_risk_score",
+          "evacuation_sufficiency",
+          "vulnerability_exposure",
+          "infra_composite",
+          "monitoring_coverage"
+        ],
+        "invalid_26_features": {
+          "dist_coast_km": "Non-finite or non-numeric value: nan"
+        },
+        "missing_raw_sources": [
+          "population",
+          "pop_density_sqkm",
+          "dist_nearest_shelter_km",
+          "dist_nearest_hospital_km",
+          "shelter_capacity_nearby",
+          "cvi_integrated",
+          "dist_nearest_gauge_km",
+          "elevation_mean",
+          "avg_household_size",
+          "sc_share",
+          "st_share",
+          "vulnerable_pop_share",
+          "road_connectivity_score",
+          "drinking_water_score",
+          "n_hc_10km",
+          "n_phc_chc_10km",
+          "n_gauges_20km",
+          "n_shelters_10km",
+          "cvi_physical",
+          "cvi_social",
+          "has_pucca_road",
+          "has_major_district_road",
+          "bus_connectivity"
+        ],
+        "invalid_raw_sources": {
+          "dist_coast_km": "Non-finite or non-numeric value: nan"
+        },
+        "missing_ahp_critical_fields": [
+          "preparedness_score",
+          "score_shelters",
+          "score_medical",
+          "score_infrastructure",
+          "score_early_warning",
+          "dist_coast_km",
+          "dist_nearest_hospital_km"
+        ],
+        "invalid_ahp_critical_fields": {},
+        "explicit_validation_errors": [
+          "Missing preparedness_score and dist_coast_km; ML inference rejected and SHAP skipped."
+        ]
+      },
+      "deterministic_rule_evaluation": {
+        "priority_explanation": "Unit assigned to BAND_UNVERIFIED with incomplete or invalid AHP baseline inputs (score=unavailable, tier=Medium); verification required. Incomplete data notice: missing or invalid indicator(s) (dist_coast_km, score_shelters, score_medical); sector threshold verification is required prior to routine clearance. Spatial Coverage Notice: Unassigned to K-Means clustering (coverage limited to Dakshina Kannada & Udupi). Evaluated strictly via AHP domain scores and physical infrastructure indicators.",
+        "sector_triggers": {
+          "coastal_proximity_km_lt": {
+            "threshold": 5.0,
+            "observed": null,
+            "triggered": false
+          },
+          "shelter_deficit_score_lt": {
+            "threshold": 20.0,
+            "observed": null,
+            "triggered": false
+          },
+          "medical_deficit_score_lt": {
+            "threshold": 35.0,
+            "observed": null,
+            "triggered": false
+          }
+        },
+        "advisories_emitted": [
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'preparedness_score' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(preparedness_score) == True",
+            "supporting_evidence": {
+              "missing_indicator": "preparedness_score",
+              "data_source": "Census 2011 / Directory"
+            }
+          },
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'score_shelters' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(score_shelters) == True",
+            "supporting_evidence": {
+              "missing_indicator": "score_shelters",
+              "data_source": "Census 2011 / Directory"
+            }
+          },
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'score_medical' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(score_medical) == True",
+            "supporting_evidence": {
+              "missing_indicator": "score_medical",
+              "data_source": "Census 2011 / Directory"
+            }
+          },
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'score_infrastructure' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(score_infrastructure) == True",
+            "supporting_evidence": {
+              "missing_indicator": "score_infrastructure",
+              "data_source": "Census 2011 / Directory"
+            }
+          },
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'score_early_warning' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(score_early_warning) == True",
+            "supporting_evidence": {
+              "missing_indicator": "score_early_warning",
+              "data_source": "Census 2011 / Directory"
+            }
+          },
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'dist_coast_km' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(dist_coast_km) == True",
+            "supporting_evidence": {
+              "missing_indicator": "dist_coast_km",
+              "data_source": "Census 2011 / Directory"
+            }
+          },
+          {
+            "directive_id": "ADV_DATA_INCOMPLETE",
+            "advisory_focus": "Field Indicator Verification Required",
+            "operational_recommendation": "Required infrastructure indicator 'dist_nearest_hospital_km' is unrecorded or invalid in the baseline inventory. Local field verification is advised prior to finalizing operational allocations; automated routine clearance is withheld.",
+            "lead_coordinating_agency": "District Disaster Management Authority",
+            "advisory_type": "INDIVIDUAL_EVIDENCE",
+            "eligibility_rule": "is_null_or_invalid(dist_nearest_hospital_km) == True",
+            "supporting_evidence": {
+              "missing_indicator": "dist_nearest_hospital_km",
+              "data_source": "Census 2011 / Directory"
+            }
+          }
+        ]
+      },
+      "model_vs_rule_separation": "This explanation describes deterministic AHP domain rules, missing-input safety guards, or two-district K-Means out-of-study-area fallback logic. No surrogate classifier or K-Means SHAP attributions were generated or fabricated."
+    }
+  ]
+}

@@ -33,10 +33,13 @@ WORKDIR /app
 COPY docker/requirements-api.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code, processed data, and local baseline models
+# Copy application code, processed data, configs, benchmarks, and local baseline models
 COPY api/ /app/api/
 COPY src/ /app/src/
+COPY configs/model_quality_gates.json /app/configs/model_quality_gates.json
+COPY configs/privacy_policy.json /app/configs/privacy_policy.json
 COPY data/processed/ /app/data/processed/
+COPY data/benchmarks/slm_benchmark_v1.json /app/data/benchmarks/slm_benchmark_v1.json
 COPY models/ /app/models/
 
 # Selectively copy lightweight Phase 3 JSON summaries for /api/mlops/* without the 86 MB reports tree

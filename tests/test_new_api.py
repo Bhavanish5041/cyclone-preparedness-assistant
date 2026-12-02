@@ -280,7 +280,7 @@ def test_phase3_02_community_records_expected_schema(client: TestClient):
     for item in items:
         for key in required_keys:
             assert key in item, f"Missing required key '{key}' in community record"
-        assert item["unit_type"] in ("VILLAGE", "TOWN")
+        assert item["unit_type"] in ("VILLAGE", "TOWN", "UNKNOWN")
         assert isinstance(item["lat"], float) and -90 <= item["lat"] <= 90
         assert isinstance(item["lon"], float) and -180 <= item["lon"] <= 180
         assert item["preparedness_tier"] in ("High", "Medium", "Low")

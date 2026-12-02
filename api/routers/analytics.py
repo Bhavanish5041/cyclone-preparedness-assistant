@@ -149,13 +149,16 @@ def get_clusters_analytics(
             )
         )
 
+    total_units = len(df)
     assigned_count = int(df["vulnerability_archetype_id"].notna().sum())
     unassigned_count = int(df["vulnerability_archetype_id"].isna().sum())
+    coverage_pct = round((assigned_count / total_units) * 100.0, 2) if total_units > 0 else 0.0
 
     return ClustersAnalyticsResponse(
-        total_units=len(df),
+        total_units=total_units,
         assigned_count=assigned_count,
         unassigned_count=unassigned_count,
+        coverage_percentage=coverage_pct,
         clusters=cluster_list,
         disclaimer=ARCHETYPE_DISCLAIMER,
     )

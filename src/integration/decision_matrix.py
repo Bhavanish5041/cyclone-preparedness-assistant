@@ -11,6 +11,7 @@ Produces evidence-grounded advisory recommendations, priority bands, and determi
 
 from dataclasses import asdict, dataclass
 import logging
+import math
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
@@ -21,12 +22,20 @@ from src.api.schemas import (
     InterventionItem,
     RegionalDecisionSummaryResponse,
 )
+from src.monitoring.prometheus_metrics import (
+    record_fallback_assessment,
+    record_incomplete_data_assessment,
+)
 
 logger = logging.getLogger(__name__)
 
 # =============================================================================
 # Provisional Thresholds and Configurable Parameters (Audited Provenance)
 # =============================================================================
+UNIT_TYPE_UNKNOWN = "UNKNOWN"
+BAND_UNVERIFIED = "BAND_UNVERIFIED"
+VALID_PREPAREDNESS_TIERS = {"Low", "Medium", "High"}
+
 AHP_LOW_THRESHOLD = 40.0
 AHP_HIGH_THRESHOLD = 60.0
 
@@ -52,6 +61,67 @@ DECISION_SUPPORT_DISCLAIMER = (
 )
 
 
+def normalize_unit_type(
+    raw_unit_type: Any,
+    default: Optional[str] = UNIT_TYPE_UNKNOWN,
+) -> Optional[str]:
+    """Normalize administrative unit_type without silently coercing missing values to VILLAGE."""
+    if raw_unit_type is None:
+        return default
+    try:
+        if pd.isna(raw_unit_type):
+            return default
+    except (TypeError, ValueError):
+        pass
+
+    cleaned = str(raw_unit_type).strip()
+    lowered = cleaned.lower()
+    if lowered in ("", "nan", "none", "<na>", "null", "na", "n/a", "unknown", "unrecorded", "unavailable"):
+        return default
+
+    uppered = cleaned.upper()
+    if uppered in ("VILLAGE", "TOWN"):
+        return uppered
+    return uppered
+
+
+def _to_finite_float(val: Any) -> Optional[float]:
+    """Convert scalar input to a finite float, returning None for null, NaN, Inf, or invalid values."""
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        if pd.isna(val):
+            return None
+    except (TypeError, ValueError):
+        pass
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return num
+
+
+def _to_int_or_none(val: Any) -> Optional[int]:
+    """Convert scalar numeric value to int safely without inventing defaults on missing values."""
+    num = _to_finite_float(val)
+    return int(num) if num is not None else None
+
+
+def _normalize_preparedness_tier(raw_tier: Any) -> Optional[str]:
+    """Normalize preparedness_tier to {'Low', 'Medium', 'High'}, returning None if invalid/missing."""
+    if raw_tier is None:
+        return None
+    try:
+        if pd.isna(raw_tier):
+            return None
+    except (TypeError, ValueError):
+        pass
+    cleaned = str(raw_tier).strip().capitalize()
+    return cleaned if cleaned in VALID_PREPAREDNESS_TIERS else None
+
+
 def compute_priority_bands_and_ranking(df: pd.DataFrame) -> pd.DataFrame:
     """Assign 4-band priority classification and compute deterministic null-safe ranking.
 
@@ -59,8 +129,10 @@ def compute_priority_bands_and_ranking(df: pd.DataFrame) -> pd.DataFrame:
     - BAND_1_CRITICAL: preparedness_tier == 'Low' (AHP Score < 40.0) -> Expected: 155 units.
     - BAND_2_SPECIALIZED: preparedness_tier == 'Medium' AND individual deficit trigger met
       (dist_coast_km < 5.0 OR score_shelters < 20.0 OR score_medical < 35.0) -> Expected: 829 units.
-    - BAND_3_MODERATE: preparedness_tier == 'Medium' AND no individual deficit trigger met -> Expected: 299 units.
+    - BAND_3_MODERATE: preparedness_tier == 'Medium' AND all trigger inputs valid AND no trigger met -> Expected: 299 units.
     - BAND_4_ADEQUATE: preparedness_tier == 'High' (AHP Score > 60.0) -> Expected: 596 units.
+    - BAND_UNVERIFIED: Missing/invalid preparedness_tier, missing/invalid preparedness_score, or Medium
+      unit with missing trigger inputs where no active trigger fired.
 
     Ranking within each band:
     1. preparedness_score ascending
@@ -77,50 +149,62 @@ def compute_priority_bands_and_ranking(df: pd.DataFrame) -> pd.DataFrame:
     """
     res = df.copy()
 
-    # Tier boolean masks
-    tier_str = res["preparedness_tier"].astype(str).str.strip().str.capitalize()
-    is_low = tier_str == "Low"
-    is_med = tier_str == "Medium"
-    is_high = tier_str == "High"
+    # Coerce critical numeric inputs safely (non-numeric/Inf -> NaN, never invent defaults)
+    prep_score = pd.to_numeric(res["preparedness_score"], errors="coerce").replace([np.inf, -np.inf], np.nan)
+    dist_coast = pd.to_numeric(res["dist_coast_km"], errors="coerce").replace([np.inf, -np.inf], np.nan)
+    score_shelters = pd.to_numeric(res["score_shelters"], errors="coerce").replace([np.inf, -np.inf], np.nan)
+    score_medical = pd.to_numeric(res["score_medical"], errors="coerce").replace([np.inf, -np.inf], np.nan)
 
-    # Individual sector triggers
-    t_coast = res["dist_coast_km"] < COASTAL_PROXIMITY_THRESHOLD_KM
-    t_shelter = res["score_shelters"] < SHELTER_DEFICIT_THRESHOLD
-    t_medical = res["score_medical"] < MEDICAL_DEFICIT_THRESHOLD
+    # Tier boolean masks (only valid tiers with valid finite scores in [0, 100])
+    tier_clean = res["preparedness_tier"].map(_normalize_preparedness_tier)
+    is_valid_score = prep_score.notna() & (prep_score >= 0.0) & (prep_score <= 100.0)
+    is_low = (tier_clean == "Low") & is_valid_score
+    is_med = (tier_clean == "Medium") & is_valid_score
+    is_high = (tier_clean == "High") & is_valid_score
+
+    # Individual sector triggers (evaluated strictly on finite values)
+    t_coast = dist_coast.notna() & (dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM)
+    t_shelter = score_shelters.notna() & (score_shelters < SHELTER_DEFICIT_THRESHOLD)
+    t_medical = score_medical.notna() & (score_medical < MEDICAL_DEFICIT_THRESHOLD)
     ind_trigger = t_coast | t_shelter | t_medical
+    all_trigger_inputs_valid = dist_coast.notna() & score_shelters.notna() & score_medical.notna()
 
-    # Assign priority bands
+    # Assign priority bands without silently defaulting invalid/incomplete inputs to BAND_3_MODERATE
     bands = pd.Series(index=res.index, dtype="object")
     bands[is_low] = "BAND_1_CRITICAL"
     bands[is_med & ind_trigger] = "BAND_2_SPECIALIZED"
-    bands[is_med & ~ind_trigger] = "BAND_3_MODERATE"
+    bands[is_med & ~ind_trigger & all_trigger_inputs_valid] = "BAND_3_MODERATE"
     bands[is_high] = "BAND_4_ADEQUATE"
 
-    # Fallback for unexpected tier labels
-    unassigned_mask = bands.isna()
-    if unassigned_mask.any():
-        bands[unassigned_mask] = "BAND_3_MODERATE"
+    unverified_mask = bands.isna()
+    if unverified_mask.any():
+        bands[unverified_mask] = BAND_UNVERIFIED
+        record_incomplete_data_assessment(
+            stage="priority_band_ranking",
+            count=int(unverified_mask.sum()),
+        )
 
     res["priority_band"] = bands
 
     # Secondary sort key: min(score_shelters, score_medical) preserving nulls
-    shelter_series = res["score_shelters"]
-    medical_series = res["score_medical"]
-    sec_key = pd.concat([shelter_series, medical_series], axis=1).min(axis=1, skipna=False)
+    sec_key = pd.concat([score_shelters, score_medical], axis=1).min(axis=1, skipna=False)
+    res["_score_sort_key"] = prep_score
     res["_sec_sort_key"] = sec_key
+    res["_coast_sort_key"] = dist_coast
 
-    # Band integer for hierarchical sorting
+    # Band integer for hierarchical sorting (unverified sorts after valid operational bands)
     band_order_map = {
         "BAND_1_CRITICAL": 1,
         "BAND_2_SPECIALIZED": 2,
         "BAND_3_MODERATE": 3,
         "BAND_4_ADEQUATE": 4,
+        BAND_UNVERIFIED: 99,
     }
     res["_band_num"] = res["priority_band"].map(band_order_map).fillna(99)
 
     # Multi-key hierarchical sort with na_position='last'
     res = res.sort_values(
-        by=["_band_num", "preparedness_score", "_sec_sort_key", "dist_coast_km", "shrid2"],
+        by=["_band_num", "_score_sort_key", "_sec_sort_key", "_coast_sort_key", "shrid2"],
         ascending=[True, True, True, True, True],
         na_position="last",
     ).copy()
@@ -132,7 +216,7 @@ def compute_priority_bands_and_ranking(df: pd.DataFrame) -> pd.DataFrame:
     res["band_rank"] = res.groupby("priority_band").cumcount() + 1
 
     # Cleanup temporary sorting columns
-    res = res.drop(columns=["_sec_sort_key", "_band_num"])
+    res = res.drop(columns=["_score_sort_key", "_sec_sort_key", "_coast_sort_key", "_band_num"])
 
     # Compute probability metrics
     p_low = res["prob_low"].values
@@ -155,13 +239,445 @@ def compute_priority_bands_and_ranking(df: pd.DataFrame) -> pd.DataFrame:
     return res
 
 
+def _round_opt(val: Optional[float], ndigits: int) -> Optional[float]:
+    return round(val, ndigits) if val is not None else None
+
+
+def _make_data_incomplete_advisory(indicator: str, recommendation: Optional[str] = None) -> InterventionItem:
+    return InterventionItem(
+        directive_id="ADV_DATA_INCOMPLETE",
+        advisory_focus="Field Indicator Verification Required",
+        operational_recommendation=recommendation or (
+            f"Required infrastructure indicator '{indicator}' is unrecorded or invalid in the baseline inventory. "
+            "Local field verification is advised prior to finalizing operational allocations; automated routine "
+            "clearance is withheld."
+        ),
+        lead_coordinating_agency="District Disaster Management Authority",
+        advisory_type="INDIVIDUAL_EVIDENCE",
+        eligibility_rule=f"is_null_or_invalid({indicator}) == True",
+        supporting_evidence={"missing_indicator": indicator, "data_source": "Census 2011 / Directory"},
+    )
+
+
+def _evaluate_assigned_advisories(
+    row: Union[pd.Series, Dict[str, Any]],
+    arch_id: Optional[int],
+) -> List[InterventionItem]:
+    """Evaluate archetype-specific individual eligibility rules for assigned study-area units."""
+    advisories: List[InterventionItem] = []
+
+    if arch_id == 0:
+        score_infra = _to_finite_float(row.get("score_infrastructure"))
+        if score_infra is not None and score_infra < INFRASTRUCTURE_DEFICIT_THRESHOLD:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_0_DRAINAGE_INFRA",
+                    advisory_focus="Urban Drainage Inspection",
+                    operational_recommendation=(
+                        "Advisory for municipal local bodies to inspect arterial stormwater culverts and "
+                        "storm drains for siltation and debris prior to severe cyclonic rainfall events."
+                    ),
+                    lead_coordinating_agency="Urban Local Bodies (ULBs) & PWD",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="score_infrastructure < 50.0",
+                    supporting_evidence={
+                        "score_infrastructure": round(score_infra, 4),
+                        "road_connectivity_score": _round_opt(_to_finite_float(row.get("road_connectivity_score")), 2),
+                    },
+                )
+            )
+
+        pop_density = _to_finite_float(row.get("pop_density_sqkm"))
+        unit_type_str = normalize_unit_type(row.get("unit_type"), default=UNIT_TYPE_UNKNOWN) or UNIT_TYPE_UNKNOWN
+        if (pop_density is not None and pop_density > POP_DENSITY_HIGH_THRESHOLD) or unit_type_str == "TOWN":
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_0_POP_DENSITY",
+                    advisory_focus="High-Density Transit Alert",
+                    operational_recommendation=(
+                        "Advisory to review pedestrian evacuation corridors and potential transit bottlenecks "
+                        "in high-density peri-urban or census town settlements (density > 1000/km² heuristic)."
+                    ),
+                    lead_coordinating_agency="City Municipal Council & Traffic Police",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="pop_density_sqkm > 1000.0 or unit_type == 'TOWN'",
+                    supporting_evidence={
+                        "pop_density_sqkm": _round_opt(pop_density, 2),
+                        "population": _to_int_or_none(row.get("population")),
+                        "unit_type": unit_type_str,
+                    },
+                )
+            )
+
+        score_med = _to_finite_float(row.get("score_medical"))
+        dist_hosp = _to_finite_float(row.get("dist_nearest_hospital_km"))
+        if score_med is not None and dist_hosp is not None and score_med >= 60.0 and dist_hosp <= 15.0:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_0_CRITICAL_HOSPITAL",
+                    advisory_focus="Apex Hospital Emergency Reception Review",
+                    operational_recommendation=(
+                        "Advisory for district health authorities to verify emergency reception facilities "
+                        "and backup power equipment at nearby apex hospital facilities."
+                    ),
+                    lead_coordinating_agency="District Health Officer (DHO) & District Administration",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="score_medical >= 60.0 and dist_nearest_hospital_km <= 15.0",
+                    supporting_evidence={
+                        "score_medical": round(score_med, 4),
+                        "dist_nearest_hospital_km": round(dist_hosp, 2),
+                    },
+                )
+            )
+
+    elif arch_id == 1:
+        dist_hosp = _to_finite_float(row.get("dist_nearest_hospital_km"))
+        if dist_hosp is not None and dist_hosp > HOSPITAL_DISTANCE_THRESHOLD_KM:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_1_HOSPITAL_ISOLATION",
+                    advisory_focus="Hospital Distance & Referral Transit Review",
+                    operational_recommendation=(
+                        "Advisory to assess emergency transport routes to apex hospitals given Euclidean "
+                        "distance > 20 km, and verify primary medical supplies at local Primary Health Centres (PHCs)."
+                    ),
+                    lead_coordinating_agency="Taluk Health Officer & Gram Panchayats",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="dist_nearest_hospital_km > 20.0",
+                    supporting_evidence={
+                        "dist_nearest_hospital_km": round(dist_hosp, 2),
+                        "dist_nearest_phc_km": _round_opt(_to_finite_float(row.get("dist_nearest_phc_km")), 2),
+                        "score_medical": _round_opt(_to_finite_float(row.get("score_medical")), 4),
+                    },
+                )
+            )
+
+        score_shelter = _to_finite_float(row.get("score_shelters"))
+        if score_shelter is not None and score_shelter < SHELTER_DEFICIT_THRESHOLD:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_1_SHELTER_GAP",
+                    advisory_focus="Local Public Shelter Identification",
+                    operational_recommendation=(
+                        "Advisory for Gram Panchayats to pre-identify sturdy local public buildings (schools, "
+                        "community halls) as temporary emergency shelter spaces where designated shelter scores "
+                        "fall below 20."
+                    ),
+                    lead_coordinating_agency="Grama Panchayat Disaster Management Committee",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="score_shelters < 20.0",
+                    supporting_evidence={
+                        "score_shelters": round(score_shelter, 4),
+                        "dist_nearest_shelter_km": _round_opt(_to_finite_float(row.get("dist_nearest_shelter_km")), 2),
+                    },
+                )
+            )
+
+        elev = _to_finite_float(row.get("elevation_mean"))
+        pucca = _to_finite_float(row.get("has_pucca_road"))
+        if elev is not None and pucca is not None and elev > FOOTHILL_ELEVATION_THRESHOLD and pucca == 0.0:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_1_FOOTHILL_ROAD",
+                    advisory_focus="Foothill Access Road Vulnerability",
+                    operational_recommendation=(
+                        "Advisory to review unpaved approach roads (no pucca road amenity recorded in 2011 "
+                        "Census) and foothill stream culverts for washaway or debris blockage vulnerability "
+                        "during heavy rains."
+                    ),
+                    lead_coordinating_agency="Taluk Panchayat & PWD Rural Roads",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="elevation_mean > 100.0 and has_pucca_road == 0.0",
+                    supporting_evidence={
+                        "elevation_mean": round(elev, 2),
+                        "has_pucca_road": int(pucca),
+                        "road_connectivity_score": _round_opt(_to_finite_float(row.get("road_connectivity_score")), 2),
+                    },
+                )
+            )
+
+    elif arch_id == 2:
+        vul_share = _to_finite_float(row.get("vulnerable_pop_share"))
+        if vul_share is not None and vul_share > VULNERABLE_POP_SHARE_THRESHOLD:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_2_VULNERABLE_POP",
+                    advisory_focus="Vulnerable Group Accessibility",
+                    operational_recommendation=(
+                        "Advisory to review physical accessibility to public shelters for vulnerable demographic "
+                        "groups and ensure barrier-free approach paths."
+                    ),
+                    lead_coordinating_agency="Social Welfare Dept & Gram Panchayats",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="vulnerable_pop_share > 0.20",
+                    supporting_evidence={
+                        "vulnerable_pop_share": round(vul_share, 4),
+                        "sc_share": _round_opt(_to_finite_float(row.get("sc_share")), 4),
+                        "st_share": _round_opt(_to_finite_float(row.get("st_share")), 4),
+                        "households": _to_int_or_none(row.get("households")),
+                    },
+                )
+            )
+
+        water_score = _to_finite_float(row.get("drinking_water_score"))
+        if water_score is not None and water_score <= DRINKING_WATER_DEFICIT_THRESHOLD:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_2_WATER_SANITATION",
+                    advisory_focus="Community Water Sanitization",
+                    operational_recommendation=(
+                        "Advisory for rural drinking water officers to verify community water chlorination "
+                        "supplies where treated tap water is unrecorded in the decennial baseline inventory."
+                    ),
+                    lead_coordinating_agency="Rural Drinking Water & Sanitation Dept",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="drinking_water_score <= 0.4",
+                    supporting_evidence={"drinking_water_score": round(water_score, 2)},
+                )
+            )
+
+        score_shelter = _to_finite_float(row.get("score_shelters"))
+        if score_shelter is not None and score_shelter < SHELTER_DEFICIT_THRESHOLD:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_2_SHELTER_CAPACITY",
+                    advisory_focus="Rural Shelter Weatherproofing",
+                    operational_recommendation=(
+                        "Advisory to inspect designated community halls and school facilities for basic "
+                        "weatherproofing and sanitation facilities where shelter scores are below 20."
+                    ),
+                    lead_coordinating_agency="Panchayat Development Officers (PDOs)",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="score_shelters < 20.0",
+                    supporting_evidence={
+                        "score_shelters": round(score_shelter, 4),
+                        "n_shelters_10km": _to_int_or_none(row.get("n_shelters_10km")),
+                    },
+                )
+            )
+
+    elif arch_id == 3:
+        dist_coast = _to_finite_float(row.get("dist_coast_km"))
+        if dist_coast is not None and dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_3_COASTAL_PROXIMITY",
+                    advisory_focus="Coastal Barrier & Siren Check",
+                    operational_recommendation=(
+                        "Advisory to inspect coastal protection structures and verify early-warning dissemination "
+                        "channels for settlements within 5 km of the coast."
+                    ),
+                    lead_coordinating_agency="Minor Irrigation & Coastal Protection Dept",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="dist_coast_km < 5.0",
+                    supporting_evidence={
+                        "dist_coast_km": round(dist_coast, 2),
+                        "elevation_mean": _round_opt(_to_finite_float(row.get("elevation_mean")), 2),
+                    },
+                )
+            )
+
+        n_shelters = _to_int_or_none(row.get("n_shelters_10km"))
+        if n_shelters is not None and n_shelters > 0:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_3_CYCLONE_SHELTER",
+                    advisory_focus="Cyclone Shelter Physical Inspection",
+                    operational_recommendation=(
+                        "Advisory to conduct physical inspections of recorded shelter structures to assess "
+                        "approach accessibility, building exterior integrity, and emergency backup power equipment."
+                    ),
+                    lead_coordinating_agency="District Disaster Management Authority (DDMA)",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="n_shelters_10km > 0",
+                    supporting_evidence={
+                        "n_shelters_10km": n_shelters,
+                        "dist_nearest_shelter_km": _round_opt(_to_finite_float(row.get("dist_nearest_shelter_km")), 2),
+                        "shelter_capacity_nearby": _to_int_or_none(row.get("shelter_capacity_nearby")),
+                    },
+                )
+            )
+
+        tauktae = _to_int_or_none(row.get("tauktae_affected"))
+        if tauktae == 1:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_3_HISTORIC_IMPACT",
+                    advisory_focus="Historical Inundation Review",
+                    operational_recommendation=(
+                        "Advisory to review local drainage and low-lying inundation zones based on reported severe "
+                        "weather impacts during Cyclone Tauktae (2021)."
+                    ),
+                    lead_coordinating_agency="Revenue Dept & Coastal Police",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="tauktae_affected == 1",
+                    supporting_evidence={
+                        "tauktae_affected": tauktae,
+                        "dist_coast_km": _round_opt(dist_coast, 2),
+                    },
+                )
+            )
+
+    return advisories
+
+
+def _evaluate_fallback_advisories(
+    row: Union[pd.Series, Dict[str, Any]],
+    has_unverified: bool,
+) -> List[InterventionItem]:
+    """Evaluate deterministic fallback rules for unassigned units without inventing optimistic defaults."""
+    advisories: List[InterventionItem] = []
+
+    prep_score = _to_finite_float(row.get("preparedness_score"))
+    dist_coast = _to_finite_float(row.get("dist_coast_km"))
+    score_shelter = _to_finite_float(row.get("score_shelters"))
+    score_med = _to_finite_float(row.get("score_medical"))
+    tier_clean = _normalize_preparedness_tier(row.get("preparedness_tier"))
+
+    is_low_tier = prep_score is not None and prep_score < AHP_LOW_THRESHOLD
+    if is_low_tier and prep_score is not None:
+        advisories.append(
+            InterventionItem(
+                directive_id="ADV_UK_BASELINE_LOW",
+                advisory_focus="Priority Administrative Review",
+                operational_recommendation=(
+                    "Advisory for District Disaster Management Authority (Uttara Kannada) to prioritize "
+                    "comprehensive administrative review across shelter, healthcare, and emergency transit "
+                    "sectors for this Low-preparedness baseline unit."
+                ),
+                lead_coordinating_agency="District Disaster Management Authority (Uttara Kannada)",
+                advisory_type="INDIVIDUAL_EVIDENCE",
+                eligibility_rule="preparedness_score < 40.0",
+                supporting_evidence={
+                    "preparedness_score": round(prep_score, 4),
+                    "preparedness_tier": tier_clean or "Low",
+                },
+            )
+        )
+
+    t_coast_active = dist_coast is not None and dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM
+    t_shelter_active = score_shelter is not None and score_shelter < SHELTER_DEFICIT_THRESHOLD
+    t_medical_active = score_med is not None and score_med < MEDICAL_DEFICIT_THRESHOLD
+    sector_trig_count = int(t_coast_active) + int(t_shelter_active) + int(t_medical_active)
+
+    if t_coast_active and dist_coast is not None:
+        advisories.append(
+            InterventionItem(
+                directive_id="ADV_UK_COASTAL_PROXIMITY",
+                advisory_focus="Coastal Exposure Verification",
+                operational_recommendation=(
+                    "Advisory to inspect coastal sea dikes, estuarine embankments, and emergency warning "
+                    "broadcast channels within 5 km of the coastline."
+                ),
+                lead_coordinating_agency="Coastal Protection Dept & Taluk Administration",
+                advisory_type="INDIVIDUAL_EVIDENCE",
+                eligibility_rule="dist_coast_km < 5.0",
+                supporting_evidence={
+                    "dist_coast_km": round(dist_coast, 2),
+                    "elevation_mean": _round_opt(_to_finite_float(row.get("elevation_mean")), 2),
+                },
+            )
+        )
+
+    if t_shelter_active and score_shelter is not None:
+        advisories.append(
+            InterventionItem(
+                directive_id="ADV_UK_SHELTER_DEFICIT",
+                advisory_focus="Local Shelter Space Audit",
+                operational_recommendation=(
+                    "Advisory to pre-identify sturdy public community structures (e.g. schools, temples, "
+                    "panchayat halls) as makeshift emergency shelters due to designated shelter score below 20."
+                ),
+                lead_coordinating_agency="Taluk Tehsildar & Gram Panchayats",
+                advisory_type="INDIVIDUAL_EVIDENCE",
+                eligibility_rule="score_shelters < 20.0",
+                supporting_evidence={
+                    "score_shelters": round(score_shelter, 4),
+                    "dist_nearest_shelter_km": _round_opt(_to_finite_float(row.get("dist_nearest_shelter_km")), 2),
+                },
+            )
+        )
+
+    if t_medical_active and score_med is not None:
+        advisories.append(
+            InterventionItem(
+                directive_id="ADV_UK_MEDICAL_REMOTENESS",
+                advisory_focus="Primary Healthcare Transit",
+                operational_recommendation=(
+                    "Advisory to review emergency transit connectivity to apex hospitals and assess "
+                    "essential first-aid and medical supplies at local sub-centres given medical score "
+                    "below 35."
+                ),
+                lead_coordinating_agency="District Health Officer (Uttara Kannada) & Taluk Health Officers",
+                advisory_type="INDIVIDUAL_EVIDENCE",
+                eligibility_rule="score_medical < 35.0",
+                supporting_evidence={
+                    "score_medical": round(score_med, 4),
+                    "dist_nearest_hospital_km": _round_opt(_to_finite_float(row.get("dist_nearest_hospital_km")), 2),
+                },
+            )
+        )
+
+    all_fallback_inputs_present = (
+        not has_unverified
+        and prep_score is not None
+        and dist_coast is not None
+        and score_shelter is not None
+        and score_med is not None
+        and tier_clean is not None
+    )
+
+    if sector_trig_count == 0:
+        if is_low_tier and prep_score is not None:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_UK_GENERAL_DEFICIT_REVIEW",
+                    advisory_focus="Multi-Domain Non-Sector Capacity Review",
+                    operational_recommendation=(
+                        "Advisory to review generalized domain bottlenecks (infrastructure, early warning "
+                        "dissemination, or socioeconomic support) that contribute to an aggregate Low preparedness "
+                        "score despite absence of acute shelter or medical distance triggers."
+                    ),
+                    lead_coordinating_agency="Taluk Disaster Management Committee",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="sector_triggers == 0 and preparedness_score < 40.0",
+                    supporting_evidence={
+                        "preparedness_score": round(prep_score, 4),
+                        "score_infrastructure": _round_opt(_to_finite_float(row.get("score_infrastructure")), 4),
+                        "score_early_warning": _round_opt(_to_finite_float(row.get("score_early_warning")), 4),
+                        "score_socioeconomic": _round_opt(_to_finite_float(row.get("score_socioeconomic")), 4),
+                    },
+                )
+            )
+        elif all_fallback_inputs_present and prep_score is not None:
+            advisories.append(
+                InterventionItem(
+                    directive_id="ADV_UK_ROUTINE",
+                    advisory_focus="Routine Seasonal Checklist",
+                    operational_recommendation=(
+                        "Standard seasonal preparedness checklist: verify local Gram Panchayat communication "
+                        "channels, emergency battery lighting, and community contact registers."
+                    ),
+                    lead_coordinating_agency="Panchayat Development Officers (PDOs)",
+                    advisory_type="INDIVIDUAL_EVIDENCE",
+                    eligibility_rule="sector_triggers == 0 and preparedness_score >= 40.0",
+                    supporting_evidence={
+                        "preparedness_score": round(prep_score, 4),
+                        "road_connectivity_score": _round_opt(_to_finite_float(row.get("road_connectivity_score")), 2),
+                    },
+                )
+            )
+
+    return advisories
+
+
 def evaluate_unit_advisories(row: Union[pd.Series, Dict[str, Any]]) -> List[InterventionItem]:
     """Evaluate unit-level eligibility rules and generate grounded advisory interventions.
 
     Distinguishes:
     - Assigned units (Dakshina Kannada & Udupi, N=622): Archetype-specific individual eligibility rules.
     - Unassigned units (Uttara Kannada, N=1,257): Independent multi-trigger domain deficit rules.
-    - Missing indicators: Automatically attaches ADV_DATA_INCOMPLETE if any required field is null.
+    - Missing/invalid indicators: Attaches ADV_DATA_INCOMPLETE and suppresses optimistic routine clearance.
 
     Args:
         row: Series or dictionary containing unit attributes.
@@ -175,15 +691,7 @@ def evaluate_unit_advisories(row: Union[pd.Series, Dict[str, Any]]) -> List[Inte
     assignment_status = str(row.get("cluster_assignment_status", "")).strip()
     is_assigned = assignment_status == "ASSIGNED"
 
-    # Helper to check nulls safely
-    def is_null(val: Any) -> bool:
-        if val is None:
-            return True
-        if isinstance(val, float) and (np.isnan(val) or val != val):
-            return True
-        return False
-
-    # Check primary indicators for missingness
+    # Check primary numeric indicators for missingness or non-finite values
     critical_cols = [
         "preparedness_score",
         "score_shelters",
@@ -194,467 +702,94 @@ def evaluate_unit_advisories(row: Union[pd.Series, Dict[str, Any]]) -> List[Inte
         "dist_nearest_hospital_km",
     ]
     for c in critical_cols:
-        if is_null(row.get(c)):
+        if _to_finite_float(row.get(c)) is None:
             has_unverified = True
-            advisories.append(
-                InterventionItem(
-                    directive_id="ADV_DATA_INCOMPLETE",
-                    advisory_focus="Field Indicator Verification Required",
-                    operational_recommendation=(
-                        f"Required infrastructure indicator '{c}' is unrecorded in the baseline inventory. "
-                        "Local field verification is advised prior to finalizing operational allocations."
-                    ),
-                    lead_coordinating_agency="District Disaster Management Authority",
-                    advisory_type="INDIVIDUAL_EVIDENCE",
-                    eligibility_rule=f"is_null({c}) == True",
-                    supporting_evidence={"missing_indicator": c, "data_source": "Census 2011 / Directory"},
-                )
-            )
+            advisories.append(_make_data_incomplete_advisory(c))
 
-    # -------------------------------------------------------------------------
-    # Path A: Assigned Units (Dakshina Kannada & Udupi, N=622)
-    # -------------------------------------------------------------------------
+    # Validate preparedness_tier when supplied or missing
+    if "preparedness_tier" in row and _normalize_preparedness_tier(row.get("preparedness_tier")) is None:
+        has_unverified = True
+        advisories.append(
+            _make_data_incomplete_advisory(
+                "preparedness_tier",
+                recommendation=(
+                    "Preparedness tier is missing or unrecognized (expected High, Medium, or Low). "
+                    "Automated priority band and routine clearance are withheld pending verification."
+                ),
+            )
+        )
+
+    if has_unverified:
+        record_incomplete_data_assessment(stage="advisory_evaluation")
+
     if is_assigned:
-        raw_arch_id = row.get("vulnerability_archetype_id")
-        arch_id = int(raw_arch_id) if not is_null(raw_arch_id) else None
-
-        if arch_id == 0:
-            # Archetype 0: Urban & Peri-Urban Well-Resourced Corridor
-            # ADV_0_DRAINAGE_INFRA
-            score_infra = float(row.get("score_infrastructure", 0.0))
-            if score_infra < INFRASTRUCTURE_DEFICIT_THRESHOLD:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_0_DRAINAGE_INFRA",
-                        advisory_focus="Urban Drainage Inspection",
-                        operational_recommendation=(
-                            "Advisory for municipal local bodies to inspect arterial stormwater culverts and "
-                            "storm drains for siltation and debris prior to severe cyclonic rainfall events."
-                        ),
-                        lead_coordinating_agency="Urban Local Bodies (ULBs) & PWD",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="score_infrastructure < 50.0",
-                        supporting_evidence={
-                            "score_infrastructure": round(score_infra, 4),
-                            "road_connectivity_score": round(float(row.get("road_connectivity_score", 0.0)), 2),
-                        },
-                    )
-                )
-
-            # ADV_0_POP_DENSITY
-            pop_density = float(row.get("pop_density_sqkm", 0.0))
-            unit_type_str = str(row.get("unit_type", "")).strip().upper()
-            if pop_density > POP_DENSITY_HIGH_THRESHOLD or unit_type_str == "TOWN":
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_0_POP_DENSITY",
-                        advisory_focus="High-Density Transit Alert",
-                        operational_recommendation=(
-                            "Advisory to review pedestrian evacuation corridors and potential transit bottlenecks "
-                            "in high-density peri-urban or census town settlements (density > 1000/km² heuristic)."
-                        ),
-                        lead_coordinating_agency="City Municipal Council & Traffic Police",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="pop_density_sqkm > 1000.0 or unit_type == 'TOWN'",
-                        supporting_evidence={
-                            "pop_density_sqkm": round(pop_density, 2),
-                            "population": int(row.get("population", 0)),
-                            "unit_type": unit_type_str if unit_type_str else "N/A",
-                        },
-                    )
-                )
-
-            # ADV_0_CRITICAL_HOSPITAL
-            score_med = float(row.get("score_medical", 0.0))
-            dist_hosp = float(row.get("dist_nearest_hospital_km", 0.0))
-            if score_med >= 60.0 and dist_hosp <= 15.0:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_0_CRITICAL_HOSPITAL",
-                        advisory_focus="Apex Hospital Emergency Reception Review",
-                        operational_recommendation=(
-                            "Advisory for district health authorities to verify emergency reception facilities "
-                            "and backup power equipment at nearby apex hospital facilities."
-                        ),
-                        lead_coordinating_agency="District Health Officer (DHO) & District Administration",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="score_medical >= 60.0 and dist_nearest_hospital_km <= 15.0",
-                        supporting_evidence={
-                            "score_medical": round(score_med, 4),
-                            "dist_nearest_hospital_km": round(dist_hosp, 2),
-                        },
-                    )
-                )
-
-        elif arch_id == 1:
-            # Archetype 1: Remote Foothill Communities
-            # ADV_1_HOSPITAL_ISOLATION
-            dist_hosp = float(row.get("dist_nearest_hospital_km", 0.0))
-            if dist_hosp > HOSPITAL_DISTANCE_THRESHOLD_KM:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_1_HOSPITAL_ISOLATION",
-                        advisory_focus="Hospital Distance & Referral Transit Review",
-                        operational_recommendation=(
-                            "Advisory to assess emergency transport routes to apex hospitals given Euclidean "
-                            "distance > 20 km, and verify primary medical supplies at local Primary Health Centres (PHCs)."
-                        ),
-                        lead_coordinating_agency="Taluk Health Officer & Gram Panchayats",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="dist_nearest_hospital_km > 20.0",
-                        supporting_evidence={
-                            "dist_nearest_hospital_km": round(dist_hosp, 2),
-                            "dist_nearest_phc_km": round(float(row.get("dist_nearest_phc_km", 0.0)), 2),
-                            "score_medical": round(float(row.get("score_medical", 0.0)), 4),
-                        },
-                    )
-                )
-
-            # ADV_1_SHELTER_GAP
-            score_shelter = float(row.get("score_shelters", 0.0))
-            if score_shelter < SHELTER_DEFICIT_THRESHOLD:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_1_SHELTER_GAP",
-                        advisory_focus="Local Public Shelter Identification",
-                        operational_recommendation=(
-                            "Advisory for Gram Panchayats to pre-identify sturdy local public buildings (schools, "
-                            "community halls) as temporary emergency shelter spaces where designated shelter scores "
-                            "fall below 20."
-                        ),
-                        lead_coordinating_agency="Grama Panchayat Disaster Management Committee",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="score_shelters < 20.0",
-                        supporting_evidence={
-                            "score_shelters": round(score_shelter, 4),
-                            "dist_nearest_shelter_km": round(float(row.get("dist_nearest_shelter_km", 0.0)), 2),
-                        },
-                    )
-                )
-
-            # ADV_1_FOOTHILL_ROAD
-            elev = float(row.get("elevation_mean", 0.0))
-            pucca = float(row.get("has_pucca_road", 1.0))
-            if elev > FOOTHILL_ELEVATION_THRESHOLD and pucca == 0.0:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_1_FOOTHILL_ROAD",
-                        advisory_focus="Foothill Access Road Vulnerability",
-                        operational_recommendation=(
-                            "Advisory to review unpaved approach roads (no pucca road amenity recorded in 2011 "
-                            "Census) and foothill stream culverts for washaway or debris blockage vulnerability "
-                            "during heavy rains."
-                        ),
-                        lead_coordinating_agency="Taluk Panchayat & PWD Rural Roads",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="elevation_mean > 100.0 and has_pucca_road == 0.0",
-                        supporting_evidence={
-                            "elevation_mean": round(elev, 2),
-                            "has_pucca_road": int(pucca),
-                            "road_connectivity_score": round(float(row.get("road_connectivity_score", 0.0)), 2),
-                        },
-                    )
-                )
-
-        elif arch_id == 2:
-            # Archetype 2: Socioeconomically Vulnerable Rural Interior
-            # ADV_2_VULNERABLE_POP
-            vul_share = float(row.get("vulnerable_pop_share", 0.0))
-            if vul_share > VULNERABLE_POP_SHARE_THRESHOLD:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_2_VULNERABLE_POP",
-                        advisory_focus="Vulnerable Group Accessibility",
-                        operational_recommendation=(
-                            "Advisory to review physical accessibility to public shelters for vulnerable demographic "
-                            "groups and ensure barrier-free approach paths."
-                        ),
-                        lead_coordinating_agency="Social Welfare Dept & Gram Panchayats",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="vulnerable_pop_share > 0.20",
-                        supporting_evidence={
-                            "vulnerable_pop_share": round(vul_share, 4),
-                            "sc_share": round(float(row.get("sc_share", 0.0)), 4),
-                            "st_share": round(float(row.get("st_share", 0.0)), 4),
-                            "households": int(row.get("households", 0)),
-                        },
-                    )
-                )
-
-            # ADV_2_WATER_SANITATION
-            water_score = float(row.get("drinking_water_score", 1.0))
-            if water_score <= DRINKING_WATER_DEFICIT_THRESHOLD:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_2_WATER_SANITATION",
-                        advisory_focus="Community Water Sanitization",
-                        operational_recommendation=(
-                            "Advisory for rural drinking water officers to verify community water chlorination "
-                            "supplies where treated tap water is unrecorded in the decennial baseline inventory."
-                        ),
-                        lead_coordinating_agency="Rural Drinking Water & Sanitation Dept",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="drinking_water_score <= 0.4",
-                        supporting_evidence={"drinking_water_score": round(water_score, 2)},
-                    )
-                )
-
-            # ADV_2_SHELTER_CAPACITY
-            score_shelter = float(row.get("score_shelters", 0.0))
-            if score_shelter < SHELTER_DEFICIT_THRESHOLD:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_2_SHELTER_CAPACITY",
-                        advisory_focus="Rural Shelter Weatherproofing",
-                        operational_recommendation=(
-                            "Advisory to inspect designated community halls and school facilities for basic "
-                            "weatherproofing and sanitation facilities where shelter scores are below 20."
-                        ),
-                        lead_coordinating_agency="Panchayat Development Officers (PDOs)",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="score_shelters < 20.0",
-                        supporting_evidence={
-                            "score_shelters": round(score_shelter, 4),
-                            "n_shelters_10km": int(row.get("n_shelters_10km", 0)),
-                        },
-                    )
-                )
-
-        elif arch_id == 3:
-            # Archetype 3: High-Exposure Coastal Rural Belt
-            # ADV_3_COASTAL_PROXIMITY
-            dist_coast = float(row.get("dist_coast_km", 99.0))
-            if dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_3_COASTAL_PROXIMITY",
-                        advisory_focus="Coastal Barrier & Siren Check",
-                        operational_recommendation=(
-                            "Advisory to inspect coastal protection structures and verify early-warning dissemination "
-                            "channels for settlements within 5 km of the coast."
-                        ),
-                        lead_coordinating_agency="Minor Irrigation & Coastal Protection Dept",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="dist_coast_km < 5.0",
-                        supporting_evidence={
-                            "dist_coast_km": round(dist_coast, 2),
-                            "elevation_mean": round(float(row.get("elevation_mean", 0.0)), 2),
-                        },
-                    )
-                )
-
-            # ADV_3_CYCLONE_SHELTER
-            n_shelters = int(row.get("n_shelters_10km", 0))
-            if n_shelters > 0:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_3_CYCLONE_SHELTER",
-                        advisory_focus="Cyclone Shelter Physical Inspection",
-                        operational_recommendation=(
-                            "Advisory to conduct physical inspections of recorded shelter structures to assess "
-                            "approach accessibility, building exterior integrity, and emergency backup power equipment."
-                        ),
-                        lead_coordinating_agency="District Disaster Management Authority (DDMA)",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="n_shelters_10km > 0",
-                        supporting_evidence={
-                            "n_shelters_10km": n_shelters,
-                            "dist_nearest_shelter_km": round(float(row.get("dist_nearest_shelter_km", 0.0)), 2),
-                            "shelter_capacity_nearby": int(row.get("shelter_capacity_nearby", 0)),
-                        },
-                    )
-                )
-
-            # ADV_3_HISTORIC_IMPACT
-            tauktae = int(row.get("tauktae_affected", 0))
-            if tauktae == 1:
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_3_HISTORIC_IMPACT",
-                        advisory_focus="Historical Inundation Review",
-                        operational_recommendation=(
-                            "Advisory to review local drainage and low-lying inundation zones based on reported severe "
-                            "weather impacts during Cyclone Tauktae (2021)."
-                        ),
-                        lead_coordinating_agency="Revenue Dept & Coastal Police",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="tauktae_affected == 1",
-                        supporting_evidence={
-                            "tauktae_affected": tauktae,
-                            "dist_coast_km": round(dist_coast, 2),
-                        },
-                    )
-                )
-
-    # -------------------------------------------------------------------------
-    # Path B: Unassigned Units (Uttara Kannada, N=1,257)
-    # -------------------------------------------------------------------------
+        arch_id = _to_int_or_none(row.get("vulnerability_archetype_id"))
+        advisories.extend(_evaluate_assigned_advisories(row, arch_id))
     else:
-        prep_score = float(row.get("preparedness_score", 50.0))
-        dist_coast = float(row.get("dist_coast_km", 99.0))
-        score_shelter = float(row.get("score_shelters", 50.0))
-        score_med = float(row.get("score_medical", 50.0))
-
-        # Check AHP Low tier overlay
-        is_low_tier = prep_score < AHP_LOW_THRESHOLD
-        if is_low_tier:
-            advisories.append(
-                InterventionItem(
-                    directive_id="ADV_UK_BASELINE_LOW",
-                    advisory_focus="Priority Administrative Review",
-                    operational_recommendation=(
-                        "Advisory for District Disaster Management Authority (Uttara Kannada) to prioritize "
-                        "comprehensive administrative review across shelter, healthcare, and emergency transit "
-                        "sectors for this Low-preparedness baseline unit."
-                    ),
-                    lead_coordinating_agency="District Disaster Management Authority (Uttara Kannada)",
-                    advisory_type="INDIVIDUAL_EVIDENCE",
-                    eligibility_rule="preparedness_score < 40.0",
-                    supporting_evidence={
-                        "preparedness_score": round(prep_score, 4),
-                        "preparedness_tier": str(row.get("preparedness_tier", "Low")),
-                    },
-                )
-            )
-
-        # Evaluate the 3 independent sector triggers
-        t_coast_active = dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM
-        t_shelter_active = score_shelter < SHELTER_DEFICIT_THRESHOLD
-        t_medical_active = score_med < MEDICAL_DEFICIT_THRESHOLD
-        sector_trig_count = int(t_coast_active) + int(t_shelter_active) + int(t_medical_active)
-
-        if t_coast_active:
-            advisories.append(
-                InterventionItem(
-                    directive_id="ADV_UK_COASTAL_PROXIMITY",
-                    advisory_focus="Coastal Exposure Verification",
-                    operational_recommendation=(
-                        "Advisory to inspect coastal sea dikes, estuarine embankments, and emergency warning "
-                        "broadcast channels within 5 km of the coastline."
-                    ),
-                    lead_coordinating_agency="Coastal Protection Dept & Taluk Administration",
-                    advisory_type="INDIVIDUAL_EVIDENCE",
-                    eligibility_rule="dist_coast_km < 5.0",
-                    supporting_evidence={
-                        "dist_coast_km": round(dist_coast, 2),
-                        "elevation_mean": round(float(row.get("elevation_mean", 0.0)), 2),
-                    },
-                )
-            )
-
-        if t_shelter_active:
-            advisories.append(
-                InterventionItem(
-                    directive_id="ADV_UK_SHELTER_DEFICIT",
-                    advisory_focus="Local Shelter Space Audit",
-                    operational_recommendation=(
-                        "Advisory to pre-identify sturdy public community structures (e.g. schools, temples, "
-                        "panchayat halls) as makeshift emergency shelters due to designated shelter score below 20."
-                    ),
-                    lead_coordinating_agency="Taluk Tehsildar & Gram Panchayats",
-                    advisory_type="INDIVIDUAL_EVIDENCE",
-                    eligibility_rule="score_shelters < 20.0",
-                    supporting_evidence={
-                        "score_shelters": round(score_shelter, 4),
-                        "dist_nearest_shelter_km": round(float(row.get("dist_nearest_shelter_km", 0.0)), 2),
-                    },
-                )
-            )
-
-        if t_medical_active:
-            advisories.append(
-                InterventionItem(
-                    directive_id="ADV_UK_MEDICAL_REMOTENESS",
-                    advisory_focus="Primary Healthcare Transit",
-                    operational_recommendation=(
-                        "Advisory to review emergency transit connectivity to apex hospitals and assess "
-                        "essential first-aid and medical supplies at local sub-centres given medical score "
-                        "below 35."
-                    ),
-                    lead_coordinating_agency="District Health Officer (Uttara Kannada) & Taluk Health Officers",
-                    advisory_type="INDIVIDUAL_EVIDENCE",
-                    eligibility_rule="score_medical < 35.0",
-                    supporting_evidence={
-                        "score_medical": round(score_med, 4),
-                        "dist_nearest_hospital_km": round(float(row.get("dist_nearest_hospital_km", 0.0)), 2),
-                    },
-                )
-            )
-
-        # Handling when sector_triggers == 0
-        if sector_trig_count == 0:
-            if is_low_tier:
-                # The 7 Low-tier units with zero sector triggers
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_UK_GENERAL_DEFICIT_REVIEW",
-                        advisory_focus="Multi-Domain Non-Sector Capacity Review",
-                        operational_recommendation=(
-                            "Advisory to review generalized domain bottlenecks (infrastructure, early warning "
-                            "dissemination, or socioeconomic support) that contribute to an aggregate Low preparedness "
-                            "score despite absence of acute shelter or medical distance triggers."
-                        ),
-                        lead_coordinating_agency="Taluk Disaster Management Committee",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="sector_triggers == 0 and preparedness_score < 40.0",
-                        supporting_evidence={
-                            "preparedness_score": round(prep_score, 4),
-                            "score_infrastructure": round(float(row.get("score_infrastructure", 0.0)), 4),
-                            "score_early_warning": round(float(row.get("score_early_warning", 0.0)), 4),
-                            "score_socioeconomic": round(float(row.get("score_socioeconomic", 0.0)), 4),
-                        },
-                    )
-                )
-            else:
-                # Exactly 282 units (211 Medium + 71 High) receive routine advisory
-                advisories.append(
-                    InterventionItem(
-                        directive_id="ADV_UK_ROUTINE",
-                        advisory_focus="Routine Seasonal Checklist",
-                        operational_recommendation=(
-                            "Standard seasonal preparedness checklist: verify local Gram Panchayat communication "
-                            "channels, emergency battery lighting, and community contact registers."
-                        ),
-                        lead_coordinating_agency="Panchayat Development Officers (PDOs)",
-                        advisory_type="INDIVIDUAL_EVIDENCE",
-                        eligibility_rule="sector_triggers == 0 and preparedness_score >= 40.0",
-                        supporting_evidence={
-                            "preparedness_score": round(prep_score, 4),
-                            "road_connectivity_score": round(float(row.get("road_connectivity_score", 0.0)), 2),
-                        },
-                    )
-                )
+        record_fallback_assessment(
+            reason="out_of_study_area" if assignment_status == "UNASSIGNED_OUT_OF_STUDY_AREA" else "other"
+        )
+        advisories.extend(_evaluate_fallback_advisories(row, has_unverified=has_unverified))
 
     return advisories
 
 
 def build_priority_explanation(row: Union[pd.Series, Dict[str, Any]]) -> str:
     """Generate transparent textual synthesis explaining priority factors for an administrative unit."""
-    tier = str(row.get("preparedness_tier", "Unknown")).strip().capitalize()
-    score = round(float(row.get("preparedness_score", 0.0)), 2)
-    band = str(row.get("priority_band", "BAND_3_MODERATE"))
+    tier = _normalize_preparedness_tier(row.get("preparedness_tier")) or "Unknown"
+    score = _to_finite_float(row.get("preparedness_score"))
+    raw_band = row.get("priority_band")
+    band = (
+        str(raw_band).strip()
+        if raw_band is not None and not pd.isna(raw_band) and str(raw_band).strip()
+        else BAND_UNVERIFIED
+    )
     assignment_status = str(row.get("cluster_assignment_status", "")).strip()
     is_assigned = assignment_status == "ASSIGNED"
 
-    parts = [f"Unit assigned to {band} with Deterministic AHP Preparedness Score of {score} ({tier} tier)."]
+    if score is not None and tier != "Unknown":
+        parts = [
+            f"Unit assigned to {band} with Deterministic AHP Preparedness Score of {round(score, 2)} ({tier} tier)."
+        ]
+    else:
+        parts = [
+            f"Unit assigned to {band} with incomplete or invalid AHP baseline inputs "
+            f"(score={'unavailable' if score is None else round(score, 2)}, tier={tier}); verification required."
+        ]
 
-    # Explain triggers
-    dist_coast = float(row.get("dist_coast_km", 99.0))
-    score_shelter = float(row.get("score_shelters", 50.0))
-    score_med = float(row.get("score_medical", 50.0))
+    # Explain sector triggers strictly from finite observed values
+    dist_coast = _to_finite_float(row.get("dist_coast_km"))
+    score_shelter = _to_finite_float(row.get("score_shelters"))
+    score_med = _to_finite_float(row.get("score_medical"))
 
     triggers_met = []
-    if dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM:
+    missing_trigger_inputs = []
+    if dist_coast is None:
+        missing_trigger_inputs.append("dist_coast_km")
+    elif dist_coast < COASTAL_PROXIMITY_THRESHOLD_KM:
         triggers_met.append(f"coastal proximity ({dist_coast:.1f} km < 5 km)")
-    if score_shelter < SHELTER_DEFICIT_THRESHOLD:
+
+    if score_shelter is None:
+        missing_trigger_inputs.append("score_shelters")
+    elif score_shelter < SHELTER_DEFICIT_THRESHOLD:
         triggers_met.append(f"shelter capacity deficit (score {score_shelter:.1f} < 20)")
-    if score_med < MEDICAL_DEFICIT_THRESHOLD:
+
+    if score_med is None:
+        missing_trigger_inputs.append("score_medical")
+    elif score_med < MEDICAL_DEFICIT_THRESHOLD:
         triggers_met.append(f"medical remoteness (score {score_med:.1f} < 35)")
 
     if triggers_met:
         parts.append("Triggered sector vulnerabilities: " + "; ".join(triggers_met) + ".")
-    else:
+    elif not missing_trigger_inputs:
         parts.append("No acute sector threshold triggers (coastal proximity, acute shelter or medical deficit) met.")
+
+    if missing_trigger_inputs:
+        parts.append(
+            "Incomplete data notice: missing or invalid indicator(s) ("
+            + ", ".join(missing_trigger_inputs)
+            + "); sector threshold verification is required prior to routine clearance."
+        )
 
     # Archetype Context
     if is_assigned:
@@ -672,11 +807,12 @@ def build_priority_explanation(row: Union[pd.Series, Dict[str, Any]]) -> str:
 
     # Model agreement note
     agreement = str(row.get("model_agreement_status", "FULL_AGREEMENT"))
-    pred_tier = str(row.get("predicted_preparedness_tier", tier)).strip().capitalize()
-    margin = round(float(row.get("probability_margin", 1.0)), 4)
+    pred_tier = _normalize_preparedness_tier(row.get("predicted_preparedness_tier")) or tier
+    margin = _to_finite_float(row.get("probability_margin"))
+    margin_disp = round(margin, 4) if margin is not None else 1.0
     if agreement == "BORDERLINE_DISAGREEMENT":
         parts.append(
-            f"Model Sensitivity Flag: Logistic Regression predicted '{pred_tier}' (margin: {margin:.4f}). "
+            f"Model Sensitivity Flag: Logistic Regression predicted '{pred_tier}' (margin: {margin_disp:.4f}). "
             "Deterministic AHP baseline tier is preserved for operational governance."
         )
 
@@ -685,59 +821,77 @@ def build_priority_explanation(row: Union[pd.Series, Dict[str, Any]]) -> str:
 
 def build_unit_evaluation(row: Union[pd.Series, Dict[str, Any]]) -> DecisionSupportEvaluation:
     """Build complete DecisionSupportEvaluation Pydantic model for a single unit row."""
-    # Ensure raw values convert cleanly
     shrid2 = str(row["shrid2"])
     pc11_id = str(row.get("pc11_id", ""))
     village_name = str(row.get("village_name", ""))
     district_name = str(row.get("district_name", ""))
     subdistrict_name = str(row.get("subdistrict_name", ""))
 
-    raw_ut = row.get("unit_type")
-    unit_type = str(raw_ut) if (raw_ut is not None and str(raw_ut).strip() and str(raw_ut).lower() != "nan") else None
+    unit_type = normalize_unit_type(row.get("unit_type"), default=None)
 
-    lat = float(row.get("lat", 0.0))
-    lon = float(row.get("lon", 0.0))
+    lat = _to_finite_float(row.get("lat")) or 0.0
+    lon = _to_finite_float(row.get("lon")) or 0.0
 
-    prep_score = round(float(row["preparedness_score"]), 4)
-    prep_tier = str(row["preparedness_tier"]).strip().capitalize()
+    raw_prep_score = _to_finite_float(row.get("preparedness_score"))
+    prep_score = (
+        round(raw_prep_score, 4)
+        if (raw_prep_score is not None and 0.0 <= raw_prep_score <= 100.0)
+        else None
+    )
+    prep_tier_valid = _normalize_preparedness_tier(row.get("preparedness_tier"))
+    prep_tier = prep_tier_valid if prep_tier_valid is not None else "Unknown"
 
     domain_scores = {
-        "score_medical": round(float(row.get("score_medical", 0.0)), 4),
-        "score_shelters": round(float(row.get("score_shelters", 0.0)), 4),
-        "score_infrastructure": round(float(row.get("score_infrastructure", 0.0)), 4),
-        "score_early_warning": round(float(row.get("score_early_warning", 0.0)), 4),
-        "score_socioeconomic": round(float(row.get("score_socioeconomic", 0.0)), 4),
+        "score_medical": round(_to_finite_float(row.get("score_medical")) or 0.0, 4),
+        "score_shelters": round(_to_finite_float(row.get("score_shelters")) or 0.0, 4),
+        "score_infrastructure": round(_to_finite_float(row.get("score_infrastructure")) or 0.0, 4),
+        "score_early_warning": round(_to_finite_float(row.get("score_early_warning")) or 0.0, 4),
+        "score_socioeconomic": round(_to_finite_float(row.get("score_socioeconomic")) or 0.0, 4),
     }
 
-    pred_tier = str(row.get("predicted_preparedness_tier", prep_tier)).strip().capitalize()
+    pred_tier = _normalize_preparedness_tier(row.get("predicted_preparedness_tier")) or prep_tier
     class_probs = {
-        "prob_low": round(float(row.get("prob_low", 0.0)), 4),
-        "prob_medium": round(float(row.get("prob_medium", 0.0)), 4),
-        "prob_high": round(float(row.get("prob_high", 0.0)), 4),
+        "prob_low": round(_to_finite_float(row.get("prob_low")) or 0.0, 4),
+        "prob_medium": round(_to_finite_float(row.get("prob_medium")) or 0.0, 4),
+        "prob_high": round(_to_finite_float(row.get("prob_high")) or 0.0, 4),
     }
 
-    max_prob = round(float(row.get("max_class_probability", max(class_probs.values()))), 4)
-    prob_margin = round(float(row.get("probability_margin", 1.0)), 4)
+    raw_max_prob = _to_finite_float(row.get("max_class_probability"))
+    max_prob = round(raw_max_prob if raw_max_prob is not None else max(class_probs.values()), 4)
+    raw_margin = _to_finite_float(row.get("probability_margin"))
+    prob_margin = round(raw_margin if raw_margin is not None else 1.0, 4)
     provenance = str(row.get("prediction_provenance", "UNKNOWN"))
     agreement_status = str(row.get("model_agreement_status", "FULL_AGREEMENT"))
     is_boundary = bool(row.get("is_boundary_case", (prob_margin < 0.10 or max_prob < 0.60)))
 
     # Archetype fields
-    raw_arch_id = row.get("vulnerability_archetype_id")
-    archetype_id = int(raw_arch_id) if (raw_arch_id is not None and not pd.isna(raw_arch_id)) else None
+    archetype_id = _to_int_or_none(row.get("vulnerability_archetype_id"))
     raw_arch_lbl = row.get("vulnerability_archetype_label")
     archetype_label = str(raw_arch_lbl) if (raw_arch_lbl is not None and not pd.isna(raw_arch_lbl)) else None
     cluster_status = str(row.get("cluster_assignment_status", "UNASSIGNED_OUT_OF_STUDY_AREA"))
 
-    # Priority outputs
-    priority_band = str(row.get("priority_band", "BAND_3_MODERATE"))
-    band_rank = int(row.get("band_rank", 1))
-    overall_priority_rank = int(row.get("overall_priority_rank", 1))
+    # Priority outputs: invalid/missing tier or score cannot hold a standard priority band
+    raw_band = row.get("priority_band")
+    priority_band = (
+        str(raw_band).strip()
+        if raw_band is not None and not pd.isna(raw_band) and str(raw_band).strip()
+        else BAND_UNVERIFIED
+    )
+    if prep_score is None or prep_tier_valid is None:
+        priority_band = BAND_UNVERIFIED
+
+    band_rank = _to_int_or_none(row.get("band_rank")) or 1
+    overall_priority_rank = _to_int_or_none(row.get("overall_priority_rank")) or 1
 
     priority_explanation = build_priority_explanation(row)
     advisories = evaluate_unit_advisories(row)
 
-    has_unverified = any(a.directive_id == "ADV_DATA_INCOMPLETE" for a in advisories)
+    has_unverified = (
+        any(a.directive_id == "ADV_DATA_INCOMPLETE" for a in advisories)
+        or priority_band == BAND_UNVERIFIED
+        or prep_score is None
+        or prep_tier_valid is None
+    )
 
     return DecisionSupportEvaluation(
         shrid2=shrid2,

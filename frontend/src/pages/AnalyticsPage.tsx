@@ -24,7 +24,7 @@ import { KpiCard } from '../components/KpiCard';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorState } from '../components/ErrorState';
-import { formatPercent } from '../utils/formatting';
+import { computeCoveragePct, formatNumber, formatPercent } from '../utils/formatting';
 import { CLUSTER_COLORS } from '../utils/constants';
 
 export const AnalyticsPage: React.FC = () => {
@@ -61,6 +61,8 @@ export const AnalyticsPage: React.FC = () => {
 
   const model = modelQuery.data!;
   const clusters = clusterQuery.data!;
+  const coveragePct =
+    clusters.coverage_percentage ?? computeCoveragePct(clusters.assigned_count, clusters.total_units);
 
   // Confusion matrix classes & grid
   const cmClasses = model.test_confusion_matrix.classes;
@@ -219,15 +221,53 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Discovered Vulnerability Archetypes (k=4) */}
       <div>
-        <div className="flex items-center justify-between mb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-bronze" />
             <h3 className="font-display text-base font-semibold text-ivory">
               Vulnerability Archetypes (K-Means k=4)
             </h3>
           </div>
-          <span className="text-xs font-mono text-taupe">622 Units Assigned (Dakshina Kannada & Udupi)</span>
+          <span className="text-xs font-mono text-taupe">
+            {formatNumber(clusters.assigned_count)} Assigned ({formatPercent(coveragePct)} coverage) •{' '}
+            {formatNumber(clusters.unassigned_count)} Unassigned (Deterministic Fallback)
+          </span>
         </div>
+
+        {/* Geographic Coverage & Fallback Transparency Summary */}
+        <Card className="mb-4 p-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-2.5 rounded bg-roast border border-chocolate">
+              <div className="text-[10px] font-mono text-taupe uppercase">Total Units</div>
+              <div className="text-base font-bold font-mono text-ivory mt-0.5 tabular-nums">
+                {formatNumber(clusters.total_units)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-roast border border-chocolate">
+              <div className="text-[10px] font-mono text-taupe uppercase">K-Means Assigned</div>
+              <div className="text-base font-bold font-mono text-[#4EA5D9] mt-0.5 tabular-nums">
+                {formatNumber(clusters.assigned_count)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-roast border border-chocolate">
+              <div className="text-[10px] font-mono text-taupe uppercase">Unassigned (Fallback)</div>
+              <div className="text-base font-bold font-mono text-[#E5983B] mt-0.5 tabular-nums">
+                {formatNumber(clusters.unassigned_count)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-roast border border-chocolate">
+              <div className="text-[10px] font-mono text-taupe uppercase">Cluster Coverage</div>
+              <div className="text-base font-bold font-mono text-[#48A976] mt-0.5 tabular-nums">
+                {formatPercent(coveragePct)}
+              </div>
+            </div>
+          </div>
+          <p className="text-[11px] text-taupe mt-2.5 leading-relaxed">
+            K-Means archetypes apply strictly to the two-district study area (Dakshina Kannada &amp; Udupi). The{' '}
+            {formatNumber(clusters.unassigned_count)} unassigned Uttara Kannada units operate via deterministic AHP
+            fallback rules and do not represent model drift or missing source records.
+          </p>
+        </Card>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {clusters.clusters.map((c) => {

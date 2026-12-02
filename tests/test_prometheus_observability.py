@@ -614,10 +614,14 @@ def test_grafana_dashboard_queries_backed_and_provenance_safe():
         "cyclone_synthetic_drift_report_loaded": set(),
         "cyclone_synthetic_drift_share_ratio": {"scenario", "provenance"},
         "cyclone_synthetic_dataset_drift_detected": {"scenario", "provenance"},
+        "cyclone_geo_coverage_percentage": set(),
+        "cyclone_geo_coverage_units_by_status": {"district", "assignment_status"},
+        "cyclone_decision_fallback_assessments_total": {"reason"},
+        "cyclone_decision_incomplete_data_assessments_total": {"stage"},
     }
 
     target_panels = [p for p in dash.get("panels", []) if p.get("type") != "row" and p.get("targets")]
-    assert len(target_panels) == 15
+    assert len(target_panels) == 18
 
     synthetic_panel_ids = {13, 14, 15}
     for panel in target_panels:

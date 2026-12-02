@@ -30,6 +30,7 @@ from src.monitoring.slm_telemetry import (
     record_assistant_turn,
     record_fallback_activation,
     record_intent_parse_outcome,
+    record_intent_routing_mode,
     record_json_parse_result,
     record_pipeline_stage_latencies,
     record_slm_inference,
@@ -452,6 +453,7 @@ class ToolCallingOrchestrator:
         total_duration = round((time.perf_counter() - start_time) * 1000, 2)
 
         record_intent_parse_outcome("deterministic_fallback", validated_tools=tools_executed)
+        record_intent_routing_mode("deterministic_fallback")
         record_fallback_activation("unconfigured")
         record_assistant_turn(
             outcome="deterministic_fallback",
@@ -466,6 +468,8 @@ class ToolCallingOrchestrator:
             structured_evidence=structured_evidence if structured_evidence else None,
             is_fallback=True,
             fallback_reason=reason,
+            intent_routing_mode="deterministic_fallback",
+            intent_rescued=False,
             conversation_status=ConversationStatus.FALLBACK,
             model_name="deterministic-fallback",
             total_duration_ms=total_duration,
@@ -522,8 +526,10 @@ class ToolCallingOrchestrator:
                 "policy",
                 "advisory",
                 "advisories",
+                "advised",
                 "checklist",
                 "action plan",
+                "actions",
                 "what actions",
                 "which actions",
                 "prioritize",
@@ -785,6 +791,8 @@ class ToolCallingOrchestrator:
             logger.warning(f"Qwen intent parsing failed ({exc}); falling back to deterministic parser.")
             fb_parse = self._deterministic_intent_parse(query, community_hint)
             fb_parse.parse_fallback_reason = str(exc)
+            fb_parse.intent_routing_mode = "deterministic_fallback"
+            fb_parse.raw_qwen_intents = None
             return fb_parse
 
         try:
@@ -794,13 +802,18 @@ class ToolCallingOrchestrator:
                 cleaned = re.sub(r"\s*```$", "", cleaned)
             parsed = json.loads(cleaned)
             parse_obj = QwenIntentParse.model_validate(parsed)
+            parse_obj.raw_qwen_intents = list(parse_obj.intents)
             record_json_parse_result(True)
         except Exception as exc:
             record_json_parse_result(False)
             record_intent_parse_outcome("qwen_invalid_fallback")
             record_fallback_activation("json_parse_error")
             logger.warning(f"Qwen intent JSON validation failed ({exc}); falling back to deterministic parser.")
-            return self._deterministic_intent_parse(query, community_hint)
+            fb_parse = self._deterministic_intent_parse(query, community_hint)
+            fb_parse.parse_fallback_reason = f"json_parse_error: {type(exc).__name__}"
+            fb_parse.intent_routing_mode = "deterministic_fallback"
+            fb_parse.raw_qwen_intents = None
+            return fb_parse
 
         # Sanity validation for 0.5B model intent resolution:
         q_lower = query.lower()
@@ -872,6 +885,9 @@ class ToolCallingOrchestrator:
                 parse_obj.intents = [inferred_comm_tool]
                 parse_obj.needs_clarification = False
                 parse_obj.clarification_question = None
+                parse_obj.intent_rescued = True
+                parse_obj.intent_routing_mode = "deterministic_intent_rescue"
+                parse_obj.intent_rescue_reason = "community_entity_empty_intent_rescue"
             elif (
                 inferred_comm_tool == "analyze_infrastructure_and_exposure"
                 and parse_obj.intents in (["get_intervention_recommendations"], ["explain_preparedness_assessment"])
@@ -897,22 +913,42 @@ class ToolCallingOrchestrator:
         # 3. If no village/ID is detected, check ambiguous/incomplete domain queries vs out of scope
         else:
             out_of_scope_keywords = ["recipe", "cookie", "cake", "python", "script", "code", "movie", "book", "cricket", "world cup", "relativity"]
+            explicit_archetype_ref = bool(
+                re.search(
+                    r"\b(?:archetype|cluster)(?:\s*(?:#|id|number|no\.?)\s*|\s*[:=]\s*|\s+)-?\d+\b",
+                    q_lower,
+                )
+            )
+            explicit_uttara_fallback = (
+                "uttara kannada" in q_lower
+                and any(
+                    w in q_lower
+                    for w in ("fallback", "methodology", "unassigned", "clustering", "k-means", "kmeans", "three-sector", "3-sector")
+                )
+            )
             if any(w in q_lower for w in out_of_scope_keywords):
                 parse_obj.intents = []
                 parse_obj.needs_clarification = True
                 parse_obj.clarification_question = "Query is outside the scope of coastal Karnataka cyclone preparedness intelligence."
+                parse_obj.intent_routing_mode = "deterministic_gate"
             elif not parse_obj.intents and not parse_obj.needs_clarification:
                 domain_ambiguity_cues = (
                     "preparedness", "vulnerability", "cyclone", "ahp", "archetype",
                     "cluster", "community", "village", "infrastructure", "intervention",
                 )
-                if any(w in q_lower for w in domain_ambiguity_cues) and not is_plural_list and len(districts_in_query) == 0:
+                if (
+                    any(w in q_lower for w in domain_ambiguity_cues)
+                    and not is_plural_list
+                    and len(districts_in_query) == 0
+                    and not explicit_archetype_ref
+                    and not explicit_uttara_fallback
+                ):
                     parse_obj.needs_clarification = True
                     parse_obj.clarification_question = (
                         "Please clarify your request by specifying a coastal Karnataka village name, 6-digit Census PC11 ID, or district."
                     )
+                    parse_obj.intent_routing_mode = "deterministic_gate"
 
-        record_intent_parse_outcome("qwen_valid", validated_tools=parse_obj.intents)
         return parse_obj
 
     def _merge_validated_tool_arguments(
@@ -1078,6 +1114,7 @@ class ToolCallingOrchestrator:
                 query_length=len(query_text),
                 tools_executed=[],
             )
+            record_intent_routing_mode("deterministic_gate")
             logger.info(
                 f"[ASSISTANT RUNTIME] MODE=DETERMINISTIC_REFUSAL | Query='{query_text[:50]}' | "
                 f"Duration={total_duration}ms"
@@ -1091,6 +1128,8 @@ class ToolCallingOrchestrator:
                 tool_records=[],
                 structured_evidence=None,
                 is_fallback=False,
+                intent_routing_mode="deterministic_gate",
+                intent_rescued=False,
                 conversation_status=ConversationStatus.COMPLETED,
                 model_name="deterministic-gate",
                 total_duration_ms=total_duration,
@@ -1112,6 +1151,7 @@ class ToolCallingOrchestrator:
         # 3. Resolve & filter target tools against registered catalog
         allowed_tools = set(self.registry.get_tool_descriptions().keys())
         target_tools = [t for t in qwen_parse.intents if t in allowed_tools]
+        intent_rescued = bool(getattr(qwen_parse, "intent_rescued", False))
 
         # Conservative deterministic rescue ONLY when Qwen returned no valid tools and the query clearly satisfies the rule
         query_lower = query_text.lower()
@@ -1121,12 +1161,20 @@ class ToolCallingOrchestrator:
             has_single_comm = bool(rescue_comm and rescue_comm.lower() not in VALID_DISTRICTS)
             is_plural_rescue = any(cue in query_lower for cue in self._PLURAL_LIST_CUES) or bool(re.search(r"\btop\s+\d+\b", query_lower))
             has_band_token = bool(re.search(r"\bband\s+-?\d+\b", query_lower))
+            has_arch_id_cue = bool(
+                re.search(
+                    r"\b(?:archetype|cluster)(?:\s*(?:#|id|number|no\.?)\s*|\s*[:=]\s*|\s+)-?\d+\b",
+                    query_lower,
+                )
+            )
 
+            rescue_reason: Optional[str] = None
             if (
                 "uttara kannada" in query_lower
-                and any(w in query_lower for w in ("fallback", "methodology", "unassigned", "clustering", "k-means", "three-sector", "3-sector"))
-            ) or re.search(r"\b(?:archetype|cluster)\s+-?\d+\b", query_lower):
+                and any(w in query_lower for w in ("fallback", "methodology", "unassigned", "clustering", "k-means", "kmeans", "three-sector", "3-sector"))
+            ) or has_arch_id_cue:
                 target_tools = ["explain_vulnerability_archetype"]
+                rescue_reason = "archetype_or_cluster_empty_intent_rescue"
                 if "uttara kannada" in query_lower and not has_single_comm:
                     qwen_parse.arguments["community_identifier"] = "Bappalgundi"
             elif (
@@ -1138,11 +1186,28 @@ class ToolCallingOrchestrator:
                 and any(w in query_lower for w in self._COMPARE_STRONG_CUES)
             ):
                 target_tools = ["compare_districts"]
+                rescue_reason = "district_comparison_empty_intent_rescue"
             elif not has_single_comm and (
                 is_plural_rescue
                 or has_band_token
             ):
                 target_tools = ["filter_and_rank_communities"]
+                rescue_reason = "band_filter_empty_intent_rescue"
+
+            if target_tools:
+                intent_rescued = True
+                qwen_parse.intent_rescued = True
+                qwen_parse.intent_rescue_reason = rescue_reason
+                if getattr(qwen_parse, "intent_routing_mode", None) != "deterministic_fallback":
+                    qwen_parse.intent_routing_mode = "deterministic_intent_rescue"
+
+        # Record parse-stage outcome exactly once after all Stage-1 and Stage-2 rescue checks
+        # resolve (and only when Stage-1 did not already fail over to deterministic fallback).
+        if getattr(qwen_parse, "parse_fallback_reason", None) is None:
+            if intent_rescued:
+                record_intent_parse_outcome("qwen_empty_deterministic_rescue", validated_tools=target_tools)
+            else:
+                record_intent_parse_outcome("qwen_valid", validated_tools=target_tools)
 
         # If still no valid tools and user needs clarification / out-of-scope:
         if not target_tools:
@@ -1165,6 +1230,7 @@ class ToolCallingOrchestrator:
                 tools_executed=[],
                 qwen_intents=qwen_parse.intents,
             )
+            record_intent_routing_mode("deterministic_gate")
             logger.info(f"[ASSISTANT RUNTIME] MODE={mode} | Query='{query_text[:50]}' | Duration={total_duration}ms")
             return ChatResponse(
                 answer=msg,
@@ -1172,6 +1238,8 @@ class ToolCallingOrchestrator:
                 tool_records=[],
                 structured_evidence=None,
                 is_fallback=False,
+                intent_routing_mode="deterministic_gate",
+                intent_rescued=False,
                 conversation_status=ConversationStatus.COMPLETED,
                 model_name="deterministic-gate",
                 total_duration_ms=total_duration,
@@ -1249,12 +1317,15 @@ class ToolCallingOrchestrator:
                     tools_executed=[],
                     qwen_intents=target_tools,
                 )
+                record_intent_routing_mode("deterministic_gate")
                 return ChatResponse(
                     answer=cand_msg,
                     tools_executed=[],
                     tool_records=[],
                     structured_evidence=None,
                     is_fallback=False,
+                    intent_routing_mode="deterministic_gate",
+                    intent_rescued=False,
                     conversation_status=ConversationStatus.COMPLETED,
                     model_name="deterministic-router",
                     total_duration_ms=total_duration,
@@ -1286,6 +1357,7 @@ class ToolCallingOrchestrator:
                     qwen_intents=target_tools,
                     invalid_argument=True,
                 )
+                record_intent_routing_mode("deterministic_gate")
                 if tool_name == "compare_districts":
                     clar_msg = (
                         "Comparison requires two coastal districts (e.g., 'Compare Dakshina Kannada and Udupi'). "
@@ -1314,6 +1386,8 @@ class ToolCallingOrchestrator:
                     tool_records=[],
                     structured_evidence=None,
                     is_fallback=False,
+                    intent_routing_mode="deterministic_gate",
+                    intent_rescued=False,
                     conversation_status=ConversationStatus.COMPLETED,
                     model_name="deterministic-router",
                     total_duration_ms=total_duration,
@@ -1338,12 +1412,15 @@ class ToolCallingOrchestrator:
                     qwen_intents=target_tools,
                     invalid_argument=True,
                 )
+                record_intent_routing_mode("deterministic_gate")
                 return ChatResponse(
                     answer=merge_err or f"Invalid arguments for {tool_name.replace('_', ' ')}.",
                     tools_executed=[],
                     tool_records=[],
                     structured_evidence=None,
                     is_fallback=False,
+                    intent_routing_mode="deterministic_gate",
+                    intent_rescued=False,
                     conversation_status=ConversationStatus.COMPLETED,
                     model_name="deterministic-router",
                     total_duration_ms=total_duration,
@@ -1438,6 +1515,7 @@ class ToolCallingOrchestrator:
                     qwen_intents=target_tools,
                     invalid_argument=True,
                 )
+                record_intent_routing_mode("deterministic_gate")
                 logger.info(
                     f"[ASSISTANT RUNTIME] MODE=DETERMINISTIC_SAFE_REJECTION | Query='{query_text[:50]}' | Duration={total_duration}ms"
                 )
@@ -1447,6 +1525,8 @@ class ToolCallingOrchestrator:
                     tool_records=tool_records,
                     structured_evidence=None,
                     is_fallback=False,
+                    intent_routing_mode="deterministic_gate",
+                    intent_rescued=False,
                     conversation_status=ConversationStatus.COMPLETED,
                     model_name="deterministic-router",
                     total_duration_ms=total_duration,
@@ -1454,6 +1534,7 @@ class ToolCallingOrchestrator:
                 )
 
             record_fallback_activation("empty_evidence")
+            record_intent_routing_mode("deterministic_fallback")
             record_assistant_turn(
                 outcome="error",
                 query_length=len(query_text),
@@ -1473,6 +1554,8 @@ class ToolCallingOrchestrator:
                 structured_evidence=None,
                 is_fallback=True,
                 fallback_reason="All tool executions failed or returned empty data.",
+                intent_routing_mode="deterministic_fallback",
+                intent_rescued=False,
                 conversation_status=ConversationStatus.ERROR,
                 model_name=self.client.model,
                 total_duration_ms=total_duration,
@@ -1624,6 +1707,15 @@ class ToolCallingOrchestrator:
             "total_ms": total_duration,
         }
         record_pipeline_stage_latencies(stage_latencies)
+        if is_fallback or getattr(qwen_parse, "intent_routing_mode", None) == "deterministic_fallback":
+            final_routing_mode = "deterministic_fallback"
+        elif intent_rescued:
+            final_routing_mode = "deterministic_intent_rescue"
+        else:
+            final_routing_mode = "autonomous_slm"
+        effective_intent_rescued = bool(intent_rescued and final_routing_mode == "deterministic_intent_rescue")
+
+        record_intent_routing_mode(final_routing_mode)
         record_assistant_turn(
             outcome="deterministic_fallback" if is_fallback else "completed",
             query_length=len(query_text),
@@ -1638,6 +1730,8 @@ class ToolCallingOrchestrator:
             structured_evidence=structured_evidence if structured_evidence else None,
             is_fallback=is_fallback,
             fallback_reason=fallback_reason,
+            intent_routing_mode=final_routing_mode,
+            intent_rescued=effective_intent_rescued,
             conversation_status=ConversationStatus.COMPLETED if not is_fallback else ConversationStatus.FALLBACK,
             model_name=synth_model_name,
             total_duration_ms=total_duration,

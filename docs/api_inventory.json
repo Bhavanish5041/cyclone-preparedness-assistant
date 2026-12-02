@@ -3,7 +3,7 @@
     "title": "Cyclone Preparedness Decision Intelligence API",
     "version": "2.0.0",
     "description": "Production RESTful API for evidence-based spatial decision support and cyclone preparedness intelligence across coastal Karnataka (Dakshina Kannada, Udupi, and Uttara Kannada). Grounded in deterministic AHP criteria, Census 2011 baselines, MoHFW healthcare registries, and 4-tier operational priority allocations.",
-    "total_endpoints": 51,
+    "total_endpoints": 52,
     "generated_at_utc": "2026-11-11T12:00:00Z",
     "logical_groups": [
       "health_and_readiness",
@@ -477,6 +477,21 @@
             "type": "number",
             "title": "Total Duration Ms",
             "description": "Total round-trip processing duration in milliseconds."
+          },
+          "stage_latencies_ms": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Latencies Ms",
+            "description": "Per-stage latency breakdown in milliseconds (intent_extraction, tool_execution, evidence_preparation, synthesis, total)."
           },
           "scientific_precedence_note": {
             "type": "string",
@@ -2849,6 +2864,81 @@
       "group": "mlops_monitoring"
     },
     {
+      "method": "GET",
+      "path": "/api/mlops/summary",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Compact MLOps summary separating live metrics, Stage 1 baselines, synthetic drift, and unavailable capabilities",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "api_health": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Api Health"
+          },
+          "champion": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Champion"
+          },
+          "live_monitoring": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Live Monitoring"
+          },
+          "synthetic_drift_simulation": {
+            "$ref": "#/components/schemas/SyntheticDriftSimulationSummary"
+          },
+          "baseline_reference": {
+            "$ref": "#/components/schemas/BaselineReferenceSummary"
+          },
+          "unavailable_capabilities": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Unavailable Capabilities"
+          },
+          "prometheus": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Prometheus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "status",
+          "api_health",
+          "champion",
+          "live_monitoring",
+          "synthetic_drift_simulation",
+          "baseline_reference",
+          "unavailable_capabilities",
+          "prometheus"
+        ],
+        "title": "MlopsSummaryResponse",
+        "description": "Compact MLOps summary strictly separating LIVE, REGISTRY, BASELINE_REFERENCE, SYNTHETIC, and UNAVAILABLE."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/summary",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/summary\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
       "method": "POST",
       "path": "/api/models/predict",
       "tag": "Models & Inference",
@@ -3535,6 +3625,21 @@
             "type": "number",
             "title": "Total Duration Ms",
             "description": "Total round-trip processing duration in milliseconds."
+          },
+          "stage_latencies_ms": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Latencies Ms",
+            "description": "Per-stage latency breakdown in milliseconds (intent_extraction, tool_execution, evidence_preparation, synthesis, total)."
           },
           "scientific_precedence_note": {
             "type": "string",

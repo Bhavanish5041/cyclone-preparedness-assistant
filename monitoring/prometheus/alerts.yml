@@ -1,0 +1,103 @@
+# ==============================================================================
+# Prometheus Alerting Rules
+# Cyclone Preparedness Decision Support System
+#
+# Stage A integration from feat/phase3-person-a (9876c02), adapted to match
+# metrics currently exposed on /metrics and prevent synthetic/client-input
+# false positives.
+# ==============================================================================
+
+groups:
+  - name: cyclone_mlops_alerts
+    rules:
+      - alert: HighApiErrorRate
+        expr: >
+          (
+            sum(rate(cyclone_http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(cyclone_http_requests_total[5m])), 1)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          service: cyclone-api
+        annotations:
+          summary: "High HTTP 5xx error rate on Cyclone API"
+          description: "More than 5% of HTTP requests returned 5xx over the last 5 minutes."
+
+      - alert: ModelInferenceErrorsDetected
+        expr: >
+          sum by (error_type) (
+            increase(
+              cyclone_model_inference_errors_total{
+                error_type=~"runtime_error|model_unavailable|other"
+              }[5m]
+            )
+          ) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: cyclone-api
+        annotations:
+          summary: "Server-side model inference errors detected ({{ $labels.error_type }})"
+          description: >
+            One or more server/model inference errors ({{ $labels.error_type }}) were recorded
+            on model prediction endpoints in the last 5 minutes. Client 404/422 errors
+            (not_found, validation_error) are excluded.
+
+      - alert: HighInferenceLatencyP95
+        expr: >
+          histogram_quantile(
+            0.95,
+            sum(rate(cyclone_model_inference_duration_seconds_bucket[5m])) by (le)
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: cyclone-api
+        annotations:
+          summary: "Model inference p95 latency above 500ms"
+          description: "95th percentile inference latency exceeded 0.5s for 2 minutes."
+
+      - alert: SurrogateModelUnloaded
+        expr: cyclone_model_loaded == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: cyclone-api
+        annotations:
+          summary: "Surrogate classifier is not loaded"
+          description: "cyclone_model_loaded gauge is 0; model prediction endpoints cannot serve predictions."
+
+      - alert: SLMHighFallbackRate
+        expr: >
+          (
+            sum(rate(cyclone_slm_requests_total{outcome="deterministic_fallback"}[5m]))
+            /
+            sum(rate(cyclone_slm_requests_total[5m]))
+          ) > 0.2
+          and
+          sum(increase(cyclone_slm_requests_total[5m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+          service: cyclone-slm
+        annotations:
+          summary: "SLM fallback rate above 20%"
+          description: >
+            CycloneLM orchestrator deterministic fallback share exceeded 20% over the last
+            5 minutes (with at least 5 assistant turns in window).
+
+      # ------------------------------------------------------------------------
+      # Deferred: EvidentlyDatasetDriftDetected
+      # ------------------------------------------------------------------------
+      # Teammate rule (`cyclone_dataset_drift_detected == 1`) is intentionally
+      # omitted in Stage A for two reasons:
+      #   1. `cyclone_dataset_drift_detected` is not yet exposed by
+      #      src/monitoring/prometheus_metrics.py on this branch.
+      #   2. In 9876c02, `refresh_drift_gauges_from_reports()` populates that
+      #      gauge at API startup from offline synthetic simulation reports
+      #      (reports/phase3_drift_simulation/drift_simulation_summary.json),
+      #      which would trigger false production drift alerts on boot.
+      # Re-enable only after live production drift telemetry is implemented with
+      # an explicit live-origin discriminator (e.g. `origin="live"`).

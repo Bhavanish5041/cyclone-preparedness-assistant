@@ -17,9 +17,13 @@ Cardinality & Security Safeguards:
 - No sensitive, user-identifying, or spatial coordinate information is exposed.
 """
 
+import json
 import logging
+import math
+import os
+from pathlib import Path
 import time
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import Request, Response
 from prometheus_client import (
@@ -49,6 +53,24 @@ ALLOWED_AGREEMENT_STATUSES: Set[str] = {
     "BORDERLINE_DISAGREEMENT",
     "NONE",
 }
+ALLOWED_SYNTHETIC_DRIFT_SCENARIOS: Set[str] = {
+    "baseline_no_drift",
+    "sudden_covariate_drift",
+    "gradual_covariate_drift",
+    "missingness_data_quality_degradation",
+    "synthetic_cyclone_impact_shift",
+    "other",
+}
+ALLOWED_DRIFT_PROVENANCES: Set[str] = {"synthetic_experiment"}
+ALLOWED_DRIFT_REFRESH_ERROR_REASONS: Set[str] = {
+    "file_not_found",
+    "json_decode_error",
+    "invalid_schema",
+    "io_error",
+    "other",
+}
+SYNTHETIC_DRIFT_PROVENANCE = "synthetic_experiment"
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Static standard route paths for zero-overhead resolution
 KNOWN_STATIC_PATHS: Set[str] = {
@@ -133,8 +155,40 @@ MODEL_INFO = Gauge(
     ["artifact_name", "artifact_version"],
 )
 
-# Initialize default gauge states
+SYNTHETIC_DRIFT_SHARE_RATIO = Gauge(
+    "cyclone_synthetic_drift_share_ratio",
+    (
+        "Offline synthetic drift simulation feature drift share ratio (0.0 to 1.0); "
+        "NOT live production telemetry"
+    ),
+    ["scenario", "provenance"],
+)
+
+SYNTHETIC_DATASET_DRIFT_DETECTED = Gauge(
+    "cyclone_synthetic_dataset_drift_detected",
+    (
+        "Offline synthetic drift simulation dataset-drift flag (1.0 = detected, 0.0 = stable); "
+        "NOT live production drift"
+    ),
+    ["scenario", "provenance"],
+)
+
+SYNTHETIC_DRIFT_REPORT_LOADED = Gauge(
+    "cyclone_synthetic_drift_report_loaded",
+    "Whether offline synthetic drift simulation summary was loaded cleanly (1.0 = loaded, 0.0 = unavailable/error)",
+)
+
+SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL = Counter(
+    "cyclone_synthetic_drift_report_refresh_errors_total",
+    "Count of errors encountered while explicitly refreshing offline synthetic drift summary reports",
+    ["reason"],
+)
+
+# Initialize default gauge and label states cleanly in memory (never read report files on import)
 MODEL_LOADED.set(0.0)
+SYNTHETIC_DRIFT_REPORT_LOADED.set(0.0)
+for _tier in ("High", "Medium", "Low"):
+    MODEL_PREDICTIONS_TIER_TOTAL.labels(tier=_tier).inc(0)
 
 
 # ------------------------------------------------------------------------------
@@ -191,6 +245,22 @@ def sanitize_agreement_status(status: Optional[str]) -> str:
         return "NONE"
     s = str(status).upper()
     return s if s in ALLOWED_AGREEMENT_STATUSES else "NONE"
+
+
+def sanitize_drift_scenario(scenario: Optional[str]) -> str:
+    """Constrain synthetic drift scenario labels to the bounded scenario vocabulary."""
+    if not scenario:
+        return "other"
+    s = str(scenario).strip().lower()
+    return s if s in ALLOWED_SYNTHETIC_DRIFT_SCENARIOS else "other"
+
+
+def sanitize_drift_refresh_error_reason(reason: Optional[str]) -> str:
+    """Ensure synthetic drift report refresh error reasons stay bounded."""
+    if not reason:
+        return "other"
+    r = str(reason).strip().lower()
+    return r if r in ALLOWED_DRIFT_REFRESH_ERROR_REASONS else "other"
 
 
 # ------------------------------------------------------------------------------
@@ -277,6 +347,134 @@ def set_model_status(
         MODEL_LOADED.set(0.0)
 
 
+def get_default_synthetic_drift_summary_path() -> Path:
+    """Resolve the offline Sprint 2 synthetic drift summary report path."""
+    reports_root = Path(os.environ.get("CYCLONE_REPORTS_DIR", _PROJECT_ROOT / "reports"))
+    return reports_root / "phase3_drift_simulation" / "drift_simulation_summary.json"
+
+
+def _record_synthetic_drift_refresh_failure(
+    reason: str,
+    summary_path: Path,
+    detail: str,
+) -> Dict[str, Any]:
+    """Mark synthetic drift report gauges unavailable and record an observable failure reason."""
+    safe_reason = sanitize_drift_refresh_error_reason(reason)
+    SYNTHETIC_DRIFT_REPORT_LOADED.set(0.0)
+    SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason=safe_reason).inc()
+    logger.warning(
+        "Synthetic drift gauge refresh failed (%s) for %s: %s",
+        safe_reason,
+        summary_path,
+        detail,
+    )
+    return {
+        "loaded": False,
+        "provenance": "SYNTHETIC",
+        "status": "UNAVAILABLE",
+        "reason": safe_reason,
+        "report_path": str(summary_path),
+        "scenarios_updated": 0,
+    }
+
+
+def _parse_synthetic_drift_scenarios(payload: Any) -> Tuple[Optional[List[Tuple[str, float, float]]], Optional[str]]:
+    """Validate synthetic drift report JSON and extract bounded (scenario, drift_share, drift_flag) tuples."""
+    if not isinstance(payload, dict):
+        return None, "Report JSON root must be an object."
+
+    exp_meta = payload.get("experiment_metadata")
+    if isinstance(exp_meta, dict) and exp_meta.get("is_synthetic") is False:
+        return None, "Non-synthetic experiment metadata cannot populate synthetic drift gauges."
+
+    scenarios = payload.get("scenarios")
+    if not isinstance(scenarios, list) or not scenarios:
+        return None, "Report JSON must include a non-empty 'scenarios' list."
+
+    parsed: List[Tuple[str, float, float]] = []
+    for item in scenarios:
+        if not isinstance(item, dict):
+            return None, "Each scenario entry must be a JSON object."
+        if item.get("is_synthetic") is False:
+            return None, "Non-synthetic scenario entry rejected by synthetic drift loader."
+
+        raw_name = item.get("scenario_id") or item.get("scenario_name") or item.get("scenario")
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            return None, "Scenario entry missing valid scenario identifier."
+
+        ds = item.get("drift_summary") if isinstance(item.get("drift_summary"), dict) else item
+        drift_share = ds.get("drift_share")
+        drift_flag = ds.get("dataset_drift_detected")
+
+        if isinstance(drift_share, bool) or not isinstance(drift_share, (int, float)):
+            return None, f"Scenario '{raw_name}' has invalid numeric drift_share."
+        share_val = float(drift_share)
+        if not math.isfinite(share_val) or not (0.0 <= share_val <= 1.0):
+            return None, f"Scenario '{raw_name}' drift_share={share_val} is outside [0.0, 1.0]."
+        if not isinstance(drift_flag, bool):
+            return None, f"Scenario '{raw_name}' has non-boolean dataset_drift_detected."
+
+        parsed.append((sanitize_drift_scenario(raw_name), share_val, 1.0 if drift_flag else 0.0))
+
+    return parsed, None
+
+
+def refresh_synthetic_drift_gauges_from_reports(
+    summary_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Explicitly load offline Sprint 2 synthetic drift summary metrics into Prometheus gauges.
+
+    Strictly separated from live production monitoring: metrics carry synthetic-only
+    collector names and `provenance="synthetic_experiment"`, and are never loaded on
+    module import. Missing or malformed reports fail softly with observable logging
+    and counter increments rather than silent suppression.
+    """
+    target_path = Path(summary_path) if summary_path is not None else get_default_synthetic_drift_summary_path()
+
+    if not target_path.is_file():
+        return _record_synthetic_drift_refresh_failure(
+            "file_not_found",
+            target_path,
+            "Synthetic drift simulation summary file does not exist.",
+        )
+
+    try:
+        with open(target_path, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except json.JSONDecodeError as exc:
+        return _record_synthetic_drift_refresh_failure("json_decode_error", target_path, str(exc))
+    except OSError as exc:
+        return _record_synthetic_drift_refresh_failure("io_error", target_path, str(exc))
+
+    parsed, err_detail = _parse_synthetic_drift_scenarios(payload)
+    if parsed is None:
+        return _record_synthetic_drift_refresh_failure(
+            "invalid_schema",
+            target_path,
+            err_detail or "Malformed synthetic drift schema.",
+        )
+
+    for scenario_label, share_val, detected_val in parsed:
+        SYNTHETIC_DRIFT_SHARE_RATIO.labels(
+            scenario=scenario_label,
+            provenance=SYNTHETIC_DRIFT_PROVENANCE,
+        ).set(share_val)
+        SYNTHETIC_DATASET_DRIFT_DETECTED.labels(
+            scenario=scenario_label,
+            provenance=SYNTHETIC_DRIFT_PROVENANCE,
+        ).set(detected_val)
+
+    SYNTHETIC_DRIFT_REPORT_LOADED.set(1.0)
+    return {
+        "loaded": True,
+        "provenance": "SYNTHETIC",
+        "status": "LOADED",
+        "reason": None,
+        "report_path": str(target_path),
+        "scenarios_updated": len(parsed),
+    }
+
+
 def get_metrics_response() -> Response:
     """Expose registered Prometheus metrics in standard exposition format."""
     data = generate_latest(REGISTRY)
@@ -284,6 +482,71 @@ def get_metrics_response() -> Response:
         content=data,
         media_type=CONTENT_TYPE_LATEST,
     )
+
+
+def _collect_synthetic_drift_snapshot() -> Dict[str, Any]:
+    """Read synthetic drift gauges and error counters from REGISTRY without side effects."""
+    synthetic_report_loaded = False
+    synthetic_scenarios: Dict[str, Dict[str, Any]] = {}
+    synthetic_refresh_errors: Dict[str, int] = {}
+
+    for family in REGISTRY.collect():
+        for sample in family.samples:
+            sname = sample.name
+            labels = sample.labels
+            val = float(sample.value)
+            if sname == "cyclone_synthetic_drift_report_loaded":
+                synthetic_report_loaded = val >= 1.0
+            elif sname in (
+                "cyclone_synthetic_drift_share_ratio",
+                "cyclone_synthetic_dataset_drift_detected",
+            ):
+                sc_name = labels.get("scenario", "other")
+                entry = synthetic_scenarios.setdefault(
+                    sc_name,
+                    {"provenance": labels.get("provenance", SYNTHETIC_DRIFT_PROVENANCE)},
+                )
+                if sname == "cyclone_synthetic_drift_share_ratio":
+                    entry["drift_share"] = val
+                else:
+                    entry["dataset_drift_detected"] = val >= 1.0
+            elif sname == "cyclone_synthetic_drift_report_refresh_errors_total":
+                reason = labels.get("reason", "other")
+                synthetic_refresh_errors[reason] = int(val)
+
+    return {
+        "provenance": "SYNTHETIC",
+        "report_loaded": synthetic_report_loaded,
+        "scenarios": synthetic_scenarios,
+        "refresh_errors_by_reason": synthetic_refresh_errors,
+    }
+
+
+def _accumulate_tier_and_status_sample(
+    sname: str,
+    labels: Dict[str, str],
+    val: float,
+    state: Dict[str, Any],
+) -> None:
+    """Accumulate inference distribution, error, and model-status sample counters."""
+    counter_map = {
+        "cyclone_model_predictions_tier_total": ("tier_counts", "tier", "unknown"),
+        "cyclone_model_boundary_cases_total": ("boundary_counts", "tier", "unknown"),
+        "cyclone_model_inference_errors_total": ("error_counts", "error_type", "other"),
+        "cyclone_model_ahp_disagreements_total": ("ahp_agreements", "agreement_status", "NONE"),
+    }
+    if sname in counter_map:
+        bucket_key, label_key, default_val = counter_map[sname]
+        bucket = state[bucket_key]
+        k = labels.get(label_key, default_val)
+        bucket[k] = bucket.get(k, 0.0) + val
+    elif sname == "cyclone_model_loaded":
+        state["model_loaded"] = val >= 1.0
+    elif sname == "cyclone_model_info" and val >= 1.0:
+        state["model_info"] = {
+            "artifact_name": labels.get("artifact_name", ""),
+            "artifact_version": labels.get("artifact_version", ""),
+        }
 
 
 def get_prometheus_snapshot() -> Dict[str, Any]:
@@ -294,20 +557,21 @@ def get_prometheus_snapshot() -> Dict[str, Any]:
     http_by_endpoint: Dict[str, float] = {}
     http_lat_count = 0.0
     http_lat_sum = 0.0
-
     inf_success = 0.0
     inf_error = 0.0
     inf_lat_count = 0.0
     inf_lat_sum = 0.0
-    tier_counts: Dict[str, float] = {}
-    boundary_counts: Dict[str, float] = {}
-    error_counts: Dict[str, float] = {}
-    ahp_agreements: Dict[str, float] = {}
-    model_loaded = False
-    model_info: Optional[Dict[str, str]] = None
+
+    state: Dict[str, Any] = {
+        "tier_counts": {},
+        "boundary_counts": {},
+        "error_counts": {},
+        "ahp_agreements": {},
+        "model_loaded": False,
+        "model_info": None,
+    }
 
     for family in REGISTRY.collect():
-        name = family.name
         for sample in family.samples:
             sname = sample.name
             labels = sample.labels
@@ -316,10 +580,8 @@ def get_prometheus_snapshot() -> Dict[str, Any]:
             if sname == "cyclone_http_requests_total":
                 http_total += val
                 sc = labels.get("status_code", "")
-                if sc.startswith("4"):
-                    http_4xx += val
-                elif sc.startswith("5"):
-                    http_5xx += val
+                http_4xx += val if sc.startswith("4") else 0.0
+                http_5xx += val if sc.startswith("5") else 0.0
                 ep = labels.get("endpoint", "unknown")
                 http_by_endpoint[ep] = http_by_endpoint.get(ep, 0.0) + val
             elif sname == "cyclone_http_request_duration_seconds_count":
@@ -327,41 +589,22 @@ def get_prometheus_snapshot() -> Dict[str, Any]:
             elif sname == "cyclone_http_request_duration_seconds_sum":
                 http_lat_sum += val
             elif sname == "cyclone_model_inference_requests_total":
-                if labels.get("status") == "success":
-                    inf_success += val
-                elif labels.get("status") == "error":
-                    inf_error += val
+                inf_success += val if labels.get("status") == "success" else 0.0
+                inf_error += val if labels.get("status") == "error" else 0.0
             elif sname == "cyclone_model_inference_duration_seconds_count":
                 inf_lat_count += val
             elif sname == "cyclone_model_inference_duration_seconds_sum":
                 inf_lat_sum += val
-            elif sname == "cyclone_model_predictions_tier_total":
-                t = labels.get("tier", "unknown")
-                tier_counts[t] = tier_counts.get(t, 0.0) + val
-            elif sname == "cyclone_model_boundary_cases_total":
-                t = labels.get("tier", "unknown")
-                boundary_counts[t] = boundary_counts.get(t, 0.0) + val
-            elif sname == "cyclone_model_inference_errors_total":
-                et = labels.get("error_type", "other")
-                error_counts[et] = error_counts.get(et, 0.0) + val
-            elif sname == "cyclone_model_ahp_disagreements_total":
-                st = labels.get("agreement_status", "NONE")
-                ahp_agreements[st] = ahp_agreements.get(st, 0.0) + val
-            elif sname == "cyclone_model_loaded":
-                model_loaded = val >= 1.0
-            elif sname == "cyclone_model_info" and val >= 1.0:
-                model_info = {
-                    "artifact_name": labels.get("artifact_name", ""),
-                    "artifact_version": labels.get("artifact_version", ""),
-                }
+            else:
+                _accumulate_tier_and_status_sample(sname, labels, val, state)
 
     inf_total = inf_success + inf_error
     http_err_total = http_4xx + http_5xx
 
     return {
         "source": "in_process_prometheus_registry",
-        "model_loaded": model_loaded,
-        "model_info": model_info,
+        "model_loaded": state["model_loaded"],
+        "model_info": state["model_info"],
         "http": {
             "requests_total": int(http_total),
             "client_errors_4xx": int(http_4xx),
@@ -376,10 +619,20 @@ def get_prometheus_snapshot() -> Dict[str, Any]:
             "error_count": int(inf_error),
             "error_rate": round(inf_error / inf_total, 6) if inf_total > 0 else None,
             "avg_latency_ms": round((inf_lat_sum / inf_lat_count) * 1000.0, 3) if inf_lat_count > 0 else None,
-            "predictions_by_tier": {k: int(v) for k, v in tier_counts.items()},
-            "boundary_cases_by_tier": {k: int(v) for k, v in boundary_counts.items()},
-            "errors_by_type": {k: int(v) for k, v in error_counts.items()},
-            "ahp_agreement_counts": {k: int(v) for k, v in ahp_agreements.items()},
+            "predictions_by_tier": {k: int(v) for k, v in state["tier_counts"].items()},
+            "boundary_cases_by_tier": {k: int(v) for k, v in state["boundary_counts"].items()},
+            "errors_by_type": {k: int(v) for k, v in state["error_counts"].items()},
+            "ahp_agreement_counts": {k: int(v) for k, v in state["ahp_agreements"].items()},
+        },
+        "synthetic_drift": _collect_synthetic_drift_snapshot(),
+        "live_drift": {
+            "provenance": "UNAVAILABLE",
+            "available": False,
+            "status": "UNAVAILABLE_NOT_IMPLEMENTED",
+            "reason": (
+                "Live production feature/prediction drift monitoring is not yet implemented; "
+                "synthetic simulation reports are never exposed as live drift."
+            ),
         },
         "has_live_http_traffic": http_total > 0,
         "has_live_inference_traffic": inf_total > 0,

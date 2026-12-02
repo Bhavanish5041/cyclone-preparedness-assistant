@@ -53,6 +53,7 @@ from src.monitoring.prometheus_metrics import (
     get_metrics_response,
     get_normalized_endpoint,
     record_http_request,
+    refresh_synthetic_drift_gauges_from_reports,
     set_model_status,
 )
 from src.monitoring.slm_health import check_slm_health_async
@@ -101,6 +102,18 @@ async def lifespan(app: FastAPI):
         )
     except Exception as slm_exc:
         logger.warning("Initial SLM metadata probe skipped: %s", slm_exc)
+
+    # Explicit non-blocking refresh of offline synthetic drift simulation gauges
+    try:
+        drift_refresh = refresh_synthetic_drift_gauges_from_reports()
+        logger.info(
+            "Synthetic drift gauge refresh finished: status=%s loaded=%s scenarios=%s",
+            drift_refresh.get("status"),
+            drift_refresh.get("loaded"),
+            drift_refresh.get("scenarios_updated"),
+        )
+    except Exception as drift_exc:
+        logger.warning("Initial synthetic drift gauge refresh skipped: %s", drift_exc)
 
     yield
     logger.info("Cyclone Preparedness backend shut down successfully.")

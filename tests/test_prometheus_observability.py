@@ -13,9 +13,15 @@ Verifies:
 """
 
 from pathlib import Path
+import json
+import logging
+import re
+import subprocess
+import sys
 import time
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
+from prometheus_client import REGISTRY
 import pytest
 import yaml
 
@@ -35,11 +41,20 @@ from src.monitoring.prometheus_metrics import (
     MODEL_INFO,
     MODEL_LOADED,
     MODEL_PREDICTIONS_TIER_TOTAL,
+    SYNTHETIC_DATASET_DRIFT_DETECTED,
+    SYNTHETIC_DRIFT_PROVENANCE,
+    SYNTHETIC_DRIFT_REPORT_LOADED,
+    SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL,
+    SYNTHETIC_DRIFT_SHARE_RATIO,
     get_normalized_endpoint,
+    get_prometheus_snapshot,
     record_http_request,
     record_inference_error,
     record_inference_success,
+    refresh_synthetic_drift_gauges_from_reports,
     sanitize_agreement_status,
+    sanitize_drift_refresh_error_reason,
+    sanitize_drift_scenario,
     sanitize_error_type,
     sanitize_method,
     sanitize_tier,
@@ -48,7 +63,11 @@ from src.monitoring.prometheus_metrics import (
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PROMETHEUS_CONFIG_PATH = PROJECT_ROOT / "monitoring/prometheus/prometheus.yml"
+PROMETHEUS_ALERTS_PATH = PROJECT_ROOT / "monitoring/prometheus/alerts.yml"
 COMPOSE_CONFIG_PATH = PROJECT_ROOT / "docker-compose.yml"
+GRAFANA_DASHBOARD_PATH = PROJECT_ROOT / "monitoring/grafana/dashboards/cyclone_mlops.json"
+GRAFANA_DS_PROVISIONING_PATH = PROJECT_ROOT / "monitoring/grafana/provisioning/datasources/datasource.yml"
+GRAFANA_DB_PROVISIONING_PATH = PROJECT_ROOT / "monitoring/grafana/provisioning/dashboards/dashboard.yml"
 
 
 @pytest.fixture(scope="module")
@@ -336,3 +355,377 @@ def test_primary_models_predict_records_error_metrics(client: TestClient):
 
     metrics_text = client.get("/metrics").text
     assert "NonExistentVillage999999" not in metrics_text
+
+
+def test_import_does_not_load_synthetic_drift_reports():
+    """Importing prometheus_metrics must not perform report file I/O or populate synthetic drift gauges."""
+    code = (
+        "import json\n"
+        "from prometheus_client import REGISTRY\n"
+        "import src.monitoring.prometheus_metrics as pm\n"
+        "samples = [\n"
+        "    s.labels for f in REGISTRY.collect() for s in f.samples\n"
+        "    if s.name in ('cyclone_synthetic_drift_share_ratio', 'cyclone_synthetic_dataset_drift_detected')\n"
+        "]\n"
+        "print(json.dumps({\n"
+        "    'loaded': pm.SYNTHETIC_DRIFT_REPORT_LOADED._value.get(),\n"
+        "    'samples': samples,\n"
+        "    'live_registered': 'cyclone_dataset_drift_detected' in REGISTRY._names_to_collectors,\n"
+        "}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    state = json.loads(proc.stdout.strip())
+    assert state["loaded"] == 0.0
+    assert state["samples"] == []
+    assert state["live_registered"] is False
+
+
+def test_synthetic_drift_metric_registration_and_no_duplicates():
+    """Synthetic drift collectors are registered cleanly without duplicates or fake live drift metrics."""
+    collectors = REGISTRY._names_to_collectors
+    expected = {
+        "cyclone_synthetic_drift_share_ratio",
+        "cyclone_synthetic_dataset_drift_detected",
+        "cyclone_synthetic_drift_report_loaded",
+        "cyclone_synthetic_drift_report_refresh_errors_total",
+    }
+    for name in expected:
+        assert name in collectors
+
+    # Live production drift is not implemented yet; synthetic reports must not register a live drift collector.
+    assert "cyclone_dataset_drift_detected" not in collectors
+    assert "cyclone_drift_share_ratio" not in collectors
+
+    family_names = [f.name for f in REGISTRY.collect()]
+    assert len(family_names) == len(set(family_names))
+
+
+def test_synthetic_drift_scenario_and_error_sanitization():
+    """Scenario and refresh error labels remain bounded to prevent cardinality explosion."""
+    assert sanitize_drift_scenario("sudden_covariate_drift") == "sudden_covariate_drift"
+    assert sanitize_drift_scenario("BASELine_No_Drift") == "baseline_no_drift"
+    assert sanitize_drift_scenario("arbitrary_unbounded_id_12345") == "other"
+    assert sanitize_drift_scenario(None) == "other"
+
+    assert sanitize_drift_refresh_error_reason("file_not_found") == "file_not_found"
+    assert sanitize_drift_refresh_error_reason("unknown_error_xyz") == "other"
+
+
+def test_explicit_refresh_updates_synthetic_gauges_and_provenance(client: TestClient, tmp_path: Path):
+    """Explicit refresh loads synthetic report gauges with explicit synthetic provenance separation."""
+    report_file = tmp_path / "drift_simulation_summary.json"
+    report_file.write_text(
+        json.dumps(
+            {
+                "experiment_metadata": {"is_synthetic": True},
+                "scenarios": [
+                    {
+                        "scenario_id": "baseline_no_drift",
+                        "is_synthetic": True,
+                        "drift_summary": {"drift_share": 0.0, "dataset_drift_detected": False},
+                    },
+                    {
+                        "scenario_id": "sudden_covariate_drift",
+                        "is_synthetic": True,
+                        "drift_summary": {"drift_share": 0.4615, "dataset_drift_detected": True},
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = refresh_synthetic_drift_gauges_from_reports(report_file)
+    assert result["loaded"] is True
+    assert result["provenance"] == "SYNTHETIC"
+    assert result["status"] == "LOADED"
+    assert result["scenarios_updated"] == 2
+
+    assert SYNTHETIC_DRIFT_REPORT_LOADED._value.get() == 1.0
+    assert (
+        SYNTHETIC_DRIFT_SHARE_RATIO.labels(
+            scenario="sudden_covariate_drift",
+            provenance=SYNTHETIC_DRIFT_PROVENANCE,
+        )._value.get()
+        == pytest.approx(0.4615)
+    )
+    assert (
+        SYNTHETIC_DATASET_DRIFT_DETECTED.labels(
+            scenario="sudden_covariate_drift",
+            provenance=SYNTHETIC_DRIFT_PROVENANCE,
+        )._value.get()
+        == 1.0
+    )
+
+    snap = get_prometheus_snapshot()
+    assert snap["synthetic_drift"]["provenance"] == "SYNTHETIC"
+    assert snap["synthetic_drift"]["report_loaded"] is True
+    assert snap["synthetic_drift"]["scenarios"]["sudden_covariate_drift"]["provenance"] == SYNTHETIC_DRIFT_PROVENANCE
+    assert snap["live_drift"]["available"] is False
+    assert snap["live_drift"]["status"] == "UNAVAILABLE_NOT_IMPLEMENTED"
+
+    metrics_text = client.get("/metrics").text
+    expected_series = (
+        'cyclone_synthetic_drift_share_ratio{provenance="synthetic_experiment",'
+        'scenario="sudden_covariate_drift"}'
+    )
+    assert expected_series in metrics_text
+    assert "cyclone_dataset_drift_detected{" not in metrics_text
+
+
+def test_refresh_handles_missing_malformed_and_non_synthetic_reports(tmp_path: Path, caplog):
+    """Missing, corrupt, or non-synthetic payloads fail softly with logs and error counters."""
+    before_missing = SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason="file_not_found")._value.get()
+    before_json = SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason="json_decode_error")._value.get()
+    before_schema = SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason="invalid_schema")._value.get()
+
+    try:
+        with caplog.at_level(logging.WARNING, logger="prometheus_metrics"):
+            missing_res = refresh_synthetic_drift_gauges_from_reports(tmp_path / "does_not_exist.json")
+            assert missing_res["loaded"] is False
+            assert missing_res["reason"] == "file_not_found"
+            assert SYNTHETIC_DRIFT_REPORT_LOADED._value.get() == 0.0
+
+            bad_json = tmp_path / "corrupt.json"
+            bad_json.write_text("{not valid json", encoding="utf-8")
+            json_res = refresh_synthetic_drift_gauges_from_reports(bad_json)
+            assert json_res["loaded"] is False
+            assert json_res["reason"] == "json_decode_error"
+
+            non_synth = tmp_path / "live_claim.json"
+            non_synth.write_text(
+                json.dumps(
+                    {
+                        "experiment_metadata": {"is_synthetic": False},
+                        "scenarios": [
+                            {
+                                "scenario_id": "sudden_covariate_drift",
+                                "drift_summary": {"drift_share": 0.8, "dataset_drift_detected": True},
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            schema_res = refresh_synthetic_drift_gauges_from_reports(non_synth)
+            assert schema_res["loaded"] is False
+            assert schema_res["reason"] == "invalid_schema"
+
+        assert SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason="file_not_found")._value.get() == before_missing + 1
+        assert SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason="json_decode_error")._value.get() == before_json + 1
+        assert SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL.labels(reason="invalid_schema")._value.get() == before_schema + 1
+        assert "Synthetic drift gauge refresh failed" in caplog.text
+    finally:
+        # Restore state cleanly from the repository report if present
+        refresh_synthetic_drift_gauges_from_reports()
+
+
+def test_stage_a_alert_rules_compatible_and_ignore_synthetic_drift():
+    """All active Stage A alert rules map to live collectors and cannot fire from synthetic drift gauges."""
+    assert PROMETHEUS_ALERTS_PATH.is_file()
+    with open(PROMETHEUS_ALERTS_PATH, "r", encoding="utf-8") as f:
+        alerts_doc = yaml.safe_load(f)
+
+    collectors = set(REGISTRY._names_to_collectors.keys())
+    rules = [rule for grp in alerts_doc["groups"] for rule in grp["rules"]]
+    assert len(rules) == 5
+
+    for rule in rules:
+        expr = rule["expr"]
+        metric_names = set(re.findall(r"cyclone_[a-z0-9_]+", expr))
+        assert metric_names, f"No cyclone_* metric found in rule {rule['alert']}"
+        for m in metric_names:
+            base = m[:-7] if m.endswith("_bucket") else m
+            assert base in collectors or m in collectors, f"Rule {rule['alert']} references unregistered metric {m}"
+            assert not m.startswith("cyclone_synthetic_"), (
+                f"Active alert rule {rule['alert']} must not trigger on synthetic metric {m}"
+            )
+            assert m != "cyclone_dataset_drift_detected"
+
+
+def test_grafana_provisioning_hardened_and_consistent():
+    """Grafana provisioning YAML files parse cleanly, enforce read-only immutability, and contain no secrets."""
+    assert GRAFANA_DS_PROVISIONING_PATH.is_file()
+    assert GRAFANA_DB_PROVISIONING_PATH.is_file()
+
+    ds_doc = yaml.safe_load(GRAFANA_DS_PROVISIONING_PATH.read_text(encoding="utf-8"))
+    db_doc = yaml.safe_load(GRAFANA_DB_PROVISIONING_PATH.read_text(encoding="utf-8"))
+
+    assert ds_doc.get("apiVersion") == 1
+    datasources = ds_doc.get("datasources", [])
+    assert len(datasources) == 1
+    prom_ds = datasources[0]
+    assert prom_ds["uid"] == "prometheus"
+    assert prom_ds["type"] == "prometheus"
+    assert prom_ds["url"] == "http://prometheus:9090"
+    assert prom_ds["isDefault"] is True
+    assert prom_ds["editable"] is False
+
+    assert db_doc.get("apiVersion") == 1
+    providers = db_doc.get("providers", [])
+    assert len(providers) == 1
+    provider = providers[0]
+    assert provider["type"] == "file"
+    assert provider["disableDeletion"] is True
+    assert provider["allowUiUpdates"] is False
+    assert provider["options"]["path"] == "/var/lib/grafana/dashboards"
+
+    # Security scan: no weak passwords, tokens, or anonymous auth flags in provisioning files
+    for path in (GRAFANA_DS_PROVISIONING_PATH, GRAFANA_DB_PROVISIONING_PATH):
+        raw_lower = path.read_text(encoding="utf-8").lower()
+        assert "cyclone-admin" not in raw_lower
+        assert "securejson" not in raw_lower
+        assert "basicauthpassword" not in raw_lower
+
+
+def test_grafana_dashboard_queries_backed_and_provenance_safe():
+    """Grafana dashboard JSON parses cleanly, queries only registered metrics, and isolates synthetic drift."""
+    import src.monitoring.slm_telemetry  # noqa: F401
+
+    assert GRAFANA_DASHBOARD_PATH.is_file()
+    dash_raw = GRAFANA_DASHBOARD_PATH.read_text(encoding="utf-8")
+    dash = json.loads(dash_raw)
+
+    assert dash["uid"] == "cyclone-mlops"
+    assert dash["editable"] is False
+    assert "cyclone-admin" not in dash_raw.lower()
+
+    ds_doc = yaml.safe_load(GRAFANA_DS_PROVISIONING_PATH.read_text(encoding="utf-8"))
+    provisioned_uids = {d["uid"] for d in ds_doc["datasources"]}
+    collectors = set(REGISTRY._names_to_collectors.keys())
+
+    # Map each expected metric to its allowed label keys verified from source definitions
+    allowed_metric_labels = {
+        "cyclone_model_loaded": set(),
+        "cyclone_model_info": {"artifact_name", "artifact_version"},
+        "cyclone_http_requests_total": {"method", "endpoint", "status_code"},
+        "cyclone_http_request_duration_seconds_bucket": {"method", "endpoint", "le"},
+        "cyclone_model_inference_duration_seconds_bucket": {"model_version", "le"},
+        "cyclone_model_inference_errors_total": {"error_type"},
+        "cyclone_model_predictions_tier_total": {"tier"},
+        "cyclone_slm_requests_total": {"outcome"},
+        "cyclone_slm_inference_duration_seconds_bucket": {"stage", "le"},
+        "cyclone_synthetic_drift_report_loaded": set(),
+        "cyclone_synthetic_drift_share_ratio": {"scenario", "provenance"},
+        "cyclone_synthetic_dataset_drift_detected": {"scenario", "provenance"},
+    }
+
+    target_panels = [p for p in dash.get("panels", []) if p.get("type") != "row" and p.get("targets")]
+    assert len(target_panels) == 15
+
+    synthetic_panel_ids = {13, 14, 15}
+    for panel in target_panels:
+        title = panel["title"]
+        is_synthetic_panel = panel["id"] in synthetic_panel_ids
+        if is_synthetic_panel:
+            assert "SYNTHETIC" in title.upper() or "OFFLINE" in title.upper()
+
+        for target in panel["targets"]:
+            ds_uid = target["datasource"]["uid"]
+            assert ds_uid in provisioned_uids, f"Panel '{title}' uses unknown datasource uid '{ds_uid}'"
+
+            expr = target["expr"]
+            metrics = set(re.findall(r"cyclone_[a-z0-9_]+", expr))
+            assert metrics or "ALERTS{" in expr, f"Panel '{title}' has unexpected PromQL target: {expr}"
+
+            for m in metrics:
+                base = m[:-7] if m.endswith("_bucket") else m
+                assert base in collectors or m in collectors, f"Panel '{title}' references unregistered metric {m}"
+                assert m not in ("cyclone_dataset_drift_detected", "cyclone_drift_share_ratio"), (
+                    f"Panel '{title}' must not query legacy/live drift metric {m}"
+                )
+                if is_synthetic_panel:
+                    assert m.startswith("cyclone_synthetic_"), f"Synthetic panel '{title}' mixed live metric {m}"
+                    if m != "cyclone_synthetic_drift_report_loaded":
+                        assert 'provenance="synthetic_experiment"' in expr
+                else:
+                    assert not m.startswith("cyclone_synthetic_"), f"Live panel '{title}' mixed synthetic metric {m}"
+
+                # Validate label selectors used in braces for metric `m`
+                for sel_block in re.findall(rf"{m}\{{([^}}]*)\}}", expr):
+                    used_keys = set(re.findall(r"([a-zA-Z_][a-zA-Z0-9_]*)\s*=~?", sel_block))
+                    assert used_keys <= allowed_metric_labels.get(m, set()), (
+                        f"Panel '{title}' uses invalid label(s) {used_keys} for metric {m}"
+                    )
+
+    # Confirm explicit unavailable live-drift notice panel exists
+    text_panels = [p for p in dash.get("panels", []) if p.get("type") == "text"]
+    assert len(text_panels) == 1
+    notice_md = text_panels[0]["options"]["content"]
+    assert "UNAVAILABLE" in notice_md and "Not Yet Implemented" in notice_md
+
+
+def test_docker_compose_prometheus_and_grafana_hardened():
+    """Verify Compose pins monitoring images, binds loopback, mounts alerts/provisioning :ro, and locks Grafana auth."""
+    compose_raw = COMPOSE_CONFIG_PATH.read_text(encoding="utf-8")
+    compose_data = yaml.safe_load(compose_raw)
+    services = compose_data["services"]
+
+    # No privileged containers or Docker socket mounts
+    assert "docker.sock" not in compose_raw
+    for svc_name, svc in services.items():
+        assert svc.get("privileged") is not True, f"Service '{svc_name}' must not run privileged"
+
+    # Prometheus hardening
+    prom = services["prometheus"]
+    assert prom["image"] == "prom/prometheus:v3.16.0"
+    assert ":latest" not in prom["image"]
+    assert any("127.0.0.1" in p for p in prom["ports"])
+    assert "./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" in prom["volumes"]
+    assert "./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro" in prom["volumes"]
+    assert "cyclone-net" in prom["networks"]
+
+    # Grafana hardening
+    assert "grafana" in services
+    graf = services["grafana"]
+    assert graf["container_name"] == "cyclone-grafana"
+    assert graf["image"] == "grafana/grafana:13.3.1"
+    assert ":latest" not in graf["image"]
+    assert any("127.0.0.1" in p for p in graf["ports"])
+    assert "./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro" in graf["volumes"]
+    assert "./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro" in graf["volumes"]
+    assert "grafana_data:/var/lib/grafana" in graf["volumes"]
+    assert "grafana_data" in compose_data["volumes"]
+    assert "cyclone-net" in graf["networks"]
+    assert set(graf["depends_on"].keys()) == {"api", "prometheus"}
+
+    env_list = graf["environment"]
+    assert "GF_AUTH_ANONYMOUS_ENABLED=false" in env_list
+    assert "GF_USERS_ALLOW_SIGN_UP=false" in env_list
+    assert any("GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-}" == item for item in env_list)
+    entrypoint_str = "\n".join(graf["entrypoint"])
+    assert "GF_SECURITY_ADMIN_PASSWORD" in entrypoint_str
+    assert "exec /run.sh" in entrypoint_str
+
+
+def test_dockerfile_api_selective_reports_and_dockerignore():
+    """Verify Dockerfile.api avoids broad 86 MB COPY reports/ and .dockerignore excludes heavy offline outputs."""
+    dockerfile_api = (PROJECT_ROOT / "Dockerfile.api").read_text(encoding="utf-8")
+    dockerignore = (PROJECT_ROOT / ".dockerignore").read_text(encoding="utf-8")
+
+    assert "COPY reports/ /app/reports/" not in dockerfile_api
+    expected_copies = (
+        "COPY reports/phase3_drift_simulation/drift_simulation_summary.json "
+        "/app/reports/phase3_drift_simulation/",
+        "COPY reports/phase3_degradation/degradation_experiment_results.json "
+        "/app/reports/phase3_degradation/",
+        "COPY reports/phase3_retraining/*.json /app/reports/phase3_retraining/",
+        "COPY reports/slm_evaluation/ /app/reports/slm_evaluation/",
+    )
+    for copy_line in expected_copies:
+        assert copy_line in dockerfile_api
+
+    for excluded in (
+        "reports/phase3_drift_simulation/scenarios/",
+        "reports/model_monitoring/",
+        "reports/figures/",
+        "reports/k_selection_experiments/",
+        "reports/acceptance_screenshots/",
+    ):
+        assert excluded in dockerignore

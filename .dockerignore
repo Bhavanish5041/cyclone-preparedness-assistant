@@ -22,4 +22,9 @@ data/cyclonelm/
 models/cyclonelm/
 frontend/node_modules/
 frontend/dist/
+reports/phase3_drift_simulation/scenarios/
+reports/model_monitoring/
+reports/figures/
+reports/k_selection_experiments/
+reports/acceptance_screenshots/
 .DS_Store

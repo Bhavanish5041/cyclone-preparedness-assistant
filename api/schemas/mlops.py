@@ -62,3 +62,83 @@ class MlopsOverviewResponse(BaseModel):
     last_experiment_runs: Dict[str, Optional[str]]
     live_infrastructure: Dict[str, Any]
     pipeline_status: Dict[str, bool]
+
+
+class SyntheticDriftScenarioSummary(BaseModel):
+    """Bounded summary for a single offline synthetic drift scenario."""
+
+    scenario_id: str
+    title: Optional[str] = None
+    category: Optional[str] = None
+    is_synthetic: bool = True
+    provenance: str = "SYNTHETIC"
+    reference_sample_count: Optional[int] = None
+    current_sample_count: Optional[int] = None
+    drift_share: float
+    drift_threshold: Optional[float] = None
+    dataset_drift_detected: bool
+    drifted_features_count: Optional[int] = None
+    total_features_evaluated: Optional[int] = None
+    max_psi: Optional[float] = None
+    mean_psi: Optional[float] = None
+    schema_valid: Optional[bool] = None
+
+
+class SyntheticDriftSimulationSummary(BaseModel):
+    """Offline Sprint 2 synthetic drift simulation summary (strictly non-live provenance)."""
+
+    available: bool
+    provenance: str = "SYNTHETIC"
+    is_synthetic: bool = True
+    status: str
+    reason: Optional[str] = None
+    report_path: str
+    generated_at_utc: Optional[str] = None
+    disclaimer: Optional[str] = None
+    scenarios_count: int = 0
+    dataset_drift_alert_count: int = 0
+    drifted_scenarios: List[str] = Field(default_factory=list)
+    prometheus_report_loaded: bool = False
+    scenarios: List[SyntheticDriftScenarioSummary] = Field(default_factory=list)
+
+
+class BaselineArtifactSummary(BaseModel):
+    """Compact summary of a persisted Stage 1 reference baseline JSON artifact."""
+
+    available: bool
+    provenance: str
+    status: str
+    reason: Optional[str] = None
+    artifact_path: str
+    artifact_schema_version: Optional[str] = None
+    generated_at_utc: Optional[str] = None
+    model_name: Optional[str] = None
+    model_version: Optional[str] = None
+    reference_split: Optional[str] = None
+    reference_sample_count: Optional[int] = None
+    feature_count: Optional[int] = None
+    dataset_sha256: Optional[str] = None
+
+
+class BaselineReferenceSummary(BaseModel):
+    """Stage 1 persisted baseline reference artifacts metadata."""
+
+    available: bool
+    provenance: str
+    status: str
+    reason: Optional[str] = None
+    artifacts: Dict[str, BaselineArtifactSummary] = Field(default_factory=dict)
+
+
+class MlopsSummaryResponse(BaseModel):
+    """Compact MLOps summary strictly separating LIVE, REGISTRY, BASELINE_REFERENCE, SYNTHETIC, and UNAVAILABLE."""
+
+    generated_at_utc: str
+    status: str
+    api_health: Dict[str, Any]
+    champion: Dict[str, Any]
+    live_monitoring: Dict[str, Any]
+    synthetic_drift_simulation: SyntheticDriftSimulationSummary
+    baseline_reference: BaselineReferenceSummary
+    unavailable_capabilities: Dict[str, Any]
+    prometheus: Dict[str, Any]

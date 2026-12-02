@@ -13,6 +13,7 @@ from api.schemas.mlops import (
     MlopsInfrastructureResponse,
     MlopsOverviewResponse,
     MlopsRegistryResponse,
+    MlopsSummaryResponse,
 )
 from src.assistant.decision_support import DecisionSupportService
 from src.models.load_registered_model import RegisteredModelContainer
@@ -20,6 +21,7 @@ from src.monitoring.mlops_dashboard import (
     get_mlops_experiments_snapshot,
     get_mlops_overview_snapshot,
     get_mlops_registry_snapshot,
+    get_mlops_summary_snapshot,
 )
 from src.monitoring.prometheus_metrics import get_prometheus_snapshot
 
@@ -102,3 +104,17 @@ async def get_mlops_infrastructure(
         api_health=health,
         prometheus=get_prometheus_snapshot(),
     )
+
+
+@router.get(
+    "/summary",
+    response_model=MlopsSummaryResponse,
+    summary="Compact MLOps summary separating live metrics, Stage 1 baselines, synthetic drift, and unavailable capabilities",
+)
+def get_mlops_summary(
+    service: DecisionSupportService = Depends(get_service),
+    model: Optional[RegisteredModelContainer] = Depends(get_model),
+) -> MlopsSummaryResponse:
+    """Return a compact, provenance-separated MLOps summary without conflating synthetic drift with live monitoring."""
+    health = _build_api_health_summary(service, model)
+    return MlopsSummaryResponse(**get_mlops_summary_snapshot(api_health=health))

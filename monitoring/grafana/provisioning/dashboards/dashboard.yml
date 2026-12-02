@@ -1,0 +1,21 @@
+# ==============================================================================
+# Grafana Dashboard Provisioning (Read-Only / Deterministic)
+# Cyclone Preparedness Decision Support System
+#
+# - disableDeletion: true and allowUiUpdates: false enforce version-controlled
+#   immutability over provisioned dashboards.
+# ==============================================================================
+
+apiVersion: 1
+
+providers:
+  - name: "Cyclone MLOps Dashboards"
+    orgId: 1
+    folder: "Cyclone Intel"
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

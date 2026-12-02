@@ -1,0 +1,24 @@
+# ==============================================================================
+# Grafana Datasource Provisioning (Read-Only / Hardened)
+# Cyclone Preparedness Decision Support System
+#
+# Security & Future Compose Hardening Notes:
+# - editable: false prevents runtime UI modification of datasource targets (SSRF).
+# - Keep GF_AUTH_ANONYMOUS_ENABLED=false in Compose; bind 127.0.0.1 only by default.
+# - Do not commit admin passwords, tokens, or default fallback credentials.
+# - Pin a specific grafana/grafana-oss:<version> image tag when enabling Compose.
+# ==============================================================================
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: "10s"
+      httpMethod: POST

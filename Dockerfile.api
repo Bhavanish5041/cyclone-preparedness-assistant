@@ -39,6 +39,12 @@ COPY src/ /app/src/
 COPY data/processed/ /app/data/processed/
 COPY models/ /app/models/
 
+# Selectively copy lightweight Phase 3 JSON summaries for /api/mlops/* without the 86 MB reports tree
+COPY reports/phase3_drift_simulation/drift_simulation_summary.json /app/reports/phase3_drift_simulation/
+COPY reports/phase3_degradation/degradation_experiment_results.json /app/reports/phase3_degradation/
+COPY reports/phase3_retraining/*.json /app/reports/phase3_retraining/
+COPY reports/slm_evaluation/ /app/reports/slm_evaluation/
+
 # Seed immutable offline W&B artifact cache from tracked render_artifact bundle
 COPY models/render_artifact/ \
      /app/.wandb_artifacts_cache/bhavanishreddy69-na_cyclone-preparedness-assistant_village-preparedness-classifier_v0/

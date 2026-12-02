@@ -177,6 +177,20 @@ class ChatResponse(BaseModel):
         None,
         description="Reason why deterministic fallback was activated if applicable.",
     )
+    intent_routing_mode: Optional[str] = Field(
+        None,
+        description=(
+            "Explicit routing provenance: 'autonomous_slm', 'deterministic_intent_rescue', "
+            "'deterministic_fallback', or 'deterministic_gate'."
+        ),
+    )
+    intent_rescued: bool = Field(
+        False,
+        description=(
+            "True if deterministic routing supplied tool selection after SLM emitted empty intents "
+            "(kept distinct from genuine runtime is_fallback errors)."
+        ),
+    )
     conversation_status: ConversationStatus = Field(
         ConversationStatus.COMPLETED,
         description="'COMPLETED', 'FALLBACK', or 'ERROR'.",
@@ -221,5 +235,21 @@ class QwenIntentParse(BaseModel):
     parse_fallback_reason: Optional[str] = Field(
         None,
         description="Internal error reason if Stage-1 Ollama intent extraction failed over to deterministic parsing.",
+    )
+    raw_qwen_intents: Optional[List[str]] = Field(
+        None,
+        description="Unmodified intents list parsed directly from raw Qwen JSON before deterministic rescue or overrides.",
+    )
+    intent_routing_mode: str = Field(
+        "autonomous_slm",
+        description="Routing provenance mode ('autonomous_slm', 'deterministic_intent_rescue', 'deterministic_fallback', 'deterministic_gate').",
+    )
+    intent_rescued: bool = Field(
+        False,
+        description="True when deterministic post-parse rescue supplied missing intents for valid Qwen JSON.",
+    )
+    intent_rescue_reason: Optional[str] = Field(
+        None,
+        description="Bounded reason code describing deterministic intent rescue if triggered.",
     )
 

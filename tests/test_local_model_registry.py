@@ -578,6 +578,124 @@ def test_quality_gate_runner_offline_and_online_ollama_behavior(tmp_path):
     assert missing_runner.results["model_loading"]["registry_ollama_digest_verified"]["measured"] == STATUS_MISSING_ARTIFACT
 
 
+def test_quality_gate_runner_multiple_ollama_entries(tmp_path):
+    """Multi-Ollama registries enforce strict/offline/mismatch/missing/file-tamper rules consistently."""
+    reg_data = json.loads(DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8"))
+    second_tag = "qwen2.5:1.5b-instruct"
+    second_digest = "b" * 64
+    second_size = 123456789
+    reg_data["models"]["qwen-secondary-llm"] = {
+        "model_identifier": "qwen-secondary-llm",
+        "model_type": "ollama_slm",
+        "active_version": "1.5b-instruct",
+        "versions": {
+            "1.5b-instruct": {
+                "version": "1.5b-instruct",
+                "status": "production",
+                "artifact_files": [
+                    {
+                        "artifact_type": "ollama_model",
+                        "model_tag": second_tag,
+                        "digest": second_digest,
+                        "size_bytes": second_size,
+                    }
+                ],
+                "input_schema": {"type": "chat_prompt"},
+                "output_schema": {"type": "text"},
+                "evaluation_metrics": {},
+            }
+        },
+    }
+    multi_reg_path = tmp_path / "multi_ollama_registry.json"
+    multi_reg_path.write_text(json.dumps(reg_data), encoding="utf-8")
+
+    def _multi_tags_resp(second_present=True, second_resp_digest=second_digest):
+        models = [
+            {
+                "name": "qwen2.5:0.5b-instruct",
+                "model": "qwen2.5:0.5b-instruct",
+                "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+                "size": 397821319,
+            }
+        ]
+        if second_present:
+            models.append(
+                {
+                    "name": second_tag,
+                    "model": second_tag,
+                    "digest": second_resp_digest,
+                    "size": second_size,
+                }
+            )
+
+        class _Resp:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"models": models}
+
+        return _Resp()
+
+    # 1. Offline daemon with multiple Ollama entries: strict fails, allow_offline_ollama passes non-blocking
+    with patch("src.models.registry.local_registry.httpx.get", side_effect=ConnectionError("daemon down")):
+        strict_runner = QualityGateRunner(allow_offline_ollama=False)
+        strict_ok, _, _ = strict_runner.verify_registry_artifact_checksums(registry_path=multi_reg_path)
+    assert strict_ok is False
+    assert strict_runner.all_passed is False
+    strict_entry = strict_runner.results["model_loading"]["registry_ollama_digest_verified"]
+    assert strict_entry["passed"] is False
+    assert strict_entry["measured"] == f"{STATUS_DIGEST_UNVERIFIABLE}; {STATUS_DIGEST_UNVERIFIABLE}"
+    assert "qwen2.5:0.5b-instruct=DIGEST_UNVERIFIABLE" in strict_entry["detail"]
+    assert f"{second_tag}=DIGEST_UNVERIFIABLE" in strict_entry["detail"]
+
+    with patch("src.models.registry.local_registry.httpx.get", side_effect=ConnectionError("daemon down")):
+        offline_runner = QualityGateRunner(allow_offline_ollama=True)
+        offline_ok, _, _ = offline_runner.verify_registry_artifact_checksums(registry_path=multi_reg_path)
+    assert offline_ok is True
+    assert offline_runner.all_passed is True
+    assert offline_runner.results["model_loading"]["registry_file_artifacts_checksum_valid"]["passed"] is True
+    offline_entry = offline_runner.results["model_loading"]["registry_ollama_digest_verified"]
+    assert offline_entry["passed"] is None
+    assert offline_entry["status"] == STATUS_DIGEST_UNVERIFIABLE
+    assert offline_entry["measured"] == "UNAVAILABLE_OFFLINE"
+    assert f"{second_tag}=DIGEST_UNVERIFIABLE" in offline_entry["detail"]
+
+    # 2. Reachable Ollama with both models valid passes
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_multi_tags_resp()):
+        online_runner = QualityGateRunner(allow_offline_ollama=True)
+        online_ok, _, _ = online_runner.verify_registry_artifact_checksums(registry_path=multi_reg_path)
+    assert online_ok is True
+    assert online_runner.all_passed is True
+    assert online_runner.results["model_loading"]["registry_ollama_digest_verified"]["passed"] is True
+
+    # 3. One valid + one mismatched digest or missing tag still fails under allow_offline_ollama=True
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_multi_tags_resp(second_resp_digest="c" * 64)):
+        mismatch_runner = QualityGateRunner(allow_offline_ollama=True)
+        mismatch_ok, _, _ = mismatch_runner.verify_registry_artifact_checksums(registry_path=multi_reg_path)
+    assert mismatch_ok is False
+    assert mismatch_runner.all_passed is False
+    assert mismatch_runner.results["model_loading"]["registry_ollama_digest_verified"]["measured"] == STATUS_CHECKSUM_MISMATCH
+
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_multi_tags_resp(second_present=False)):
+        missing_runner = QualityGateRunner(allow_offline_ollama=True)
+        missing_ok, _, _ = missing_runner.verify_registry_artifact_checksums(registry_path=multi_reg_path)
+    assert missing_ok is False
+    assert missing_runner.all_passed is False
+    assert missing_runner.results["model_loading"]["registry_ollama_digest_verified"]["measured"] == STATUS_MISSING_ARTIFACT
+
+    # 4. File checksum mismatch still fails alongside multiple Ollama entries under allow_offline_ollama=True
+    reg_data["models"]["coastal-vulnerability-kmeans"]["versions"]["v1.0.0"]["artifact_files"][0]["sha256"] = "e" * 64
+    tampered_multi_path = tmp_path / "tampered_multi_ollama_registry.json"
+    tampered_multi_path.write_text(json.dumps(reg_data), encoding="utf-8")
+    with patch("src.models.registry.local_registry.httpx.get", side_effect=ConnectionError("daemon down")):
+        tamper_runner = QualityGateRunner(allow_offline_ollama=True)
+        tamper_ok, _, _ = tamper_runner.verify_registry_artifact_checksums(registry_path=tampered_multi_path)
+    assert tamper_ok is False
+    assert tamper_runner.all_passed is False
+    assert tamper_runner.results["model_loading"]["registry_file_artifacts_checksum_valid"]["passed"] is False
+
+
 def test_existing_registered_models_load_and_predict_compatibly():
     """Classifier and K-Means registered production artifacts remain fully loadable without inference changes."""
     container = load_registered_model("village-preparedness-classifier:v1.0.0")

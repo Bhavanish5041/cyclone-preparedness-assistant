@@ -54,12 +54,15 @@ def test_list_models_contains_all_three_families(registry):
 
 
 def test_validate_all_artifacts(registry):
-    """Verify all model artifact files exist and match their SHA256 hashes."""
+    """Verify all model artifact files match SHA256 hashes (and Ollama verifies online or reports unverifiable offline)."""
     results = registry.validate_artifacts()
     assert len(results) >= 5
 
     for res in results:
-        assert res["status"] == "VALID", f"Artifact check failed: {res}"
+        if res.get("artifact_type") == "ollama_model":
+            assert res["status"] in {STATUS_VALID, STATUS_DIGEST_UNVERIFIABLE}, f"Unexpected Ollama status: {res}"
+        else:
+            assert res["status"] == STATUS_VALID, f"Artifact check failed: {res}"
 
 
 def test_get_model_details(registry):
@@ -192,7 +195,10 @@ def test_artifact_size_and_checksum_consistency_all_versions(registry):
     results = registry.validate_artifacts(include_all_versions=True)
     assert len(results) >= 11
     for res in results:
-        assert res["status"] == "VALID", f"Validation failed for {res}"
+        if res.get("artifact_type") == "ollama_model":
+            assert res["status"] in {STATUS_VALID, STATUS_DIGEST_UNVERIFIABLE}, f"Unexpected Ollama status: {res}"
+        else:
+            assert res["status"] == STATUS_VALID, f"Validation failed for {res}"
         if res.get("artifact_path"):
             full_path = resolve_artifact_path(res["artifact_path"])
             assert res["size_bytes"] == full_path.stat().st_size
@@ -464,11 +470,35 @@ def test_wandb_cache_checksum_enforcement_and_tamper_rejection(tmp_path):
         load_registered_model(addr_cand, cache_dir=cache_cand, registry_path=bad_reg_path)
 
 
+def _mock_ollama_tags_response(digest: str = "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67", size: int = 397821319, include_model: bool = True):
+    class _FakeResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if not include_model:
+                return {"models": []}
+            return {
+                "models": [
+                    {
+                        "name": "qwen2.5:0.5b-instruct",
+                        "model": "qwen2.5:0.5b-instruct",
+                        "digest": digest,
+                        "size": size,
+                    }
+                ]
+            }
+
+    return _FakeResp()
+
+
 def test_quality_gate_runner_checksum_enforcement(tmp_path):
     """QualityGateRunner enforces registry checksums before loading artifacts and blocks tampering."""
-    runner_ok = QualityGateRunner()
-    ok, _, _ = runner_ok.verify_registry_artifact_checksums()
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_mock_ollama_tags_response()):
+        runner_ok = QualityGateRunner()
+        ok, _, _ = runner_ok.verify_registry_artifact_checksums()
     assert ok is True
+    assert runner_ok.results["model_loading"]["registry_ollama_digest_verified"]["passed"] is True
 
     # Tampered registry manifest causes verify_registry_artifact_checksums to fail cleanly
     tampered_reg = json.loads(DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8"))
@@ -476,8 +506,9 @@ def test_quality_gate_runner_checksum_enforcement(tmp_path):
     tampered_reg_path = tmp_path / "tampered_quality_reg.json"
     tampered_reg_path.write_text(json.dumps(tampered_reg), encoding="utf-8")
 
-    runner_bad = QualityGateRunner()
-    bad_ok, verified_map, _ = runner_bad.verify_registry_artifact_checksums(registry_path=tampered_reg_path)
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_mock_ollama_tags_response()):
+        runner_bad = QualityGateRunner()
+        bad_ok, verified_map, _ = runner_bad.verify_registry_artifact_checksums(registry_path=tampered_reg_path)
     assert bad_ok is False
     assert verified_map[str((PROJECT_ROOT / "models" / "kmeans_k4_model.joblib").resolve())] == STATUS_CHECKSUM_MISMATCH
     ml_checks = runner_bad.results["model_loading"]
@@ -486,10 +517,65 @@ def test_quality_gate_runner_checksum_enforcement(tmp_path):
     assert ml_checks["registry_kmeans_artifacts_verified"]["passed"] is False
 
     # Full run_model_loading_checks refuses to unpickle tampered K-Means model
-    pipe, le, _, km_model, km_scaler, km_meta = runner_bad.run_model_loading_checks(registry_path=tampered_reg_path)
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_mock_ollama_tags_response()):
+        pipe, le, _, km_model, km_scaler, km_meta = runner_bad.run_model_loading_checks(registry_path=tampered_reg_path)
     assert pipe is not None and le is not None
     assert km_model is None and km_scaler is None and km_meta is None
     assert runner_bad.results["model_loading"]["kmeans_artifacts_loadable"]["passed"] is False
+
+
+def test_quality_gate_runner_offline_and_online_ollama_behavior(tmp_path):
+    """Offline Ollama fails strict mode, stays unverified-non-blocking in offline CI mode, and still blocks mismatches."""
+    # 1. Offline Ollama fails strict default mode (allow_offline_ollama=False)
+    with patch("src.models.registry.local_registry.httpx.get", side_effect=ConnectionError("daemon down")):
+        strict_runner = QualityGateRunner(allow_offline_ollama=False)
+        strict_ok, _, _ = strict_runner.verify_registry_artifact_checksums()
+    assert strict_ok is False
+    assert strict_runner.all_passed is False
+    assert strict_runner.results["model_loading"]["registry_file_artifacts_checksum_valid"]["passed"] is True
+    assert strict_runner.results["model_loading"]["registry_ollama_digest_verified"]["passed"] is False
+    assert strict_runner.results["model_loading"]["registry_ollama_digest_verified"]["measured"] == STATUS_DIGEST_UNVERIFIABLE
+
+    # 2. Offline Ollama in CI mode (allow_offline_ollama=True) verifies all file artifacts,
+    #    records UNAVAILABLE_OFFLINE / DIGEST_UNVERIFIABLE explicitly (never passed=True / VALID)
+    with patch("src.models.registry.local_registry.httpx.get", side_effect=ConnectionError("daemon down")):
+        offline_runner = QualityGateRunner(allow_offline_ollama=True)
+        offline_ok, _, _ = offline_runner.verify_registry_artifact_checksums()
+    assert offline_ok is True
+    assert offline_runner.all_passed is True
+    assert offline_runner.results["model_loading"]["registry_file_artifacts_checksum_valid"]["passed"] is True
+    ollama_entry = offline_runner.results["model_loading"]["registry_ollama_digest_verified"]
+    assert ollama_entry["passed"] is None
+    assert ollama_entry["status"] == STATUS_DIGEST_UNVERIFIABLE
+    assert ollama_entry["measured"] == "UNAVAILABLE_OFFLINE"
+
+    # 3. Genuine file checksum mismatch STILL blocks even when allow_offline_ollama=True
+    tampered_reg = json.loads(DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8"))
+    tampered_reg["models"]["village-preparedness-classifier"]["versions"]["v1.0.0"]["artifact_files"][0]["sha256"] = "f" * 64
+    tampered_path = tmp_path / "tampered_file_offline_ollama.json"
+    tampered_path.write_text(json.dumps(tampered_reg), encoding="utf-8")
+    with patch("src.models.registry.local_registry.httpx.get", side_effect=ConnectionError("daemon down")):
+        tamper_runner = QualityGateRunner(allow_offline_ollama=True)
+        tamper_ok, _, _ = tamper_runner.verify_registry_artifact_checksums(registry_path=tampered_path)
+    assert tamper_ok is False
+    assert tamper_runner.all_passed is False
+    assert tamper_runner.results["model_loading"]["registry_file_artifacts_checksum_valid"]["passed"] is False
+
+    # 4. Reachable Ollama with mismatched digest or missing tag STILL blocks even when allow_offline_ollama=True
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_mock_ollama_tags_response(digest="0" * 64)):
+        mismatch_runner = QualityGateRunner(allow_offline_ollama=True)
+        mismatch_ok, _, _ = mismatch_runner.verify_registry_artifact_checksums()
+    assert mismatch_ok is False
+    assert mismatch_runner.all_passed is False
+    assert mismatch_runner.results["model_loading"]["registry_ollama_digest_verified"]["passed"] is False
+    assert mismatch_runner.results["model_loading"]["registry_ollama_digest_verified"]["measured"] == STATUS_CHECKSUM_MISMATCH
+
+    with patch("src.models.registry.local_registry.httpx.get", return_value=_mock_ollama_tags_response(include_model=False)):
+        missing_runner = QualityGateRunner(allow_offline_ollama=True)
+        missing_ok, _, _ = missing_runner.verify_registry_artifact_checksums()
+    assert missing_ok is False
+    assert missing_runner.all_passed is False
+    assert missing_runner.results["model_loading"]["registry_ollama_digest_verified"]["measured"] == STATUS_MISSING_ARTIFACT
 
 
 def test_existing_registered_models_load_and_predict_compatibly():

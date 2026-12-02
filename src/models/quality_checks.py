@@ -98,9 +98,10 @@ def make_serializable(obj: Any) -> Any:
 class QualityGateRunner:
     """Orchestrates comprehensive multi-dimensional model quality gate checks."""
 
-    def __init__(self, config_path: Optional[Path] = None):
+    def __init__(self, config_path: Optional[Path] = None, allow_offline_ollama: bool = False):
         os.chdir(PROJECT_ROOT)
         self.config_path = config_path or DEFAULT_CONFIG_PATH
+        self.allow_offline_ollama = bool(allow_offline_ollama)
         self.config = self._load_config()
         self.results: Dict[str, Dict[str, Any]] = {
             "code_quality": {},
@@ -213,13 +214,17 @@ class QualityGateRunner:
     def verify_registry_artifact_checksums(
         self,
         registry_path: Optional[Path] = None,
+        allow_offline_ollama: Optional[bool] = None,
     ) -> Tuple[bool, Dict[str, str], List[Dict[str, Any]]]:
         """Validate registry structure and enforce SHA256/size/digest checks before unpickling."""
         from src.models.registry.local_registry import (
+            STATUS_DIGEST_UNVERIFIABLE,
             STATUS_VALID,
             LocalModelRegistry,
             resolve_artifact_path,
         )
+
+        offline_ollama_allowed = self.allow_offline_ollama if allow_offline_ollama is None else bool(allow_offline_ollama)
 
         eff_reg_path = registry_path or (PROJECT_ROOT / "models" / "model_registry.json")
         if not eff_reg_path.exists():
@@ -265,18 +270,50 @@ class QualityGateRunner:
         self.record_check("model_loading", "registry_kmeans_artifacts_verified", km_ok)
 
         if ollama_results:
+            non_valid_ollama = [r for r in ollama_results if r.get("status") != STATUS_VALID]
             failed_ollama = [
                 f"{r.get('tag', 'ollama')}={r.get('status')}"
-                for r in ollama_results
-                if r.get("status") != STATUS_VALID
+                for r in non_valid_ollama
             ]
-            ollama_ok = len(failed_ollama) == 0
-            self.record_check(
-                "model_loading",
-                "registry_ollama_digest_verified",
-                ollama_ok,
-                detail="; ".join(failed_ollama) if failed_ollama else "Ollama digest verified",
+            only_unverifiable = bool(non_valid_ollama) and all(
+                r.get("status") == STATUS_DIGEST_UNVERIFIABLE for r in non_valid_ollama
             )
+            if not non_valid_ollama:
+                ollama_ok = True
+                self.record_check(
+                    "model_loading",
+                    "registry_ollama_digest_verified",
+                    True,
+                    measured=STATUS_VALID,
+                    threshold=STATUS_VALID,
+                    detail="Ollama digest verified",
+                )
+            elif offline_ollama_allowed and only_unverifiable:
+                # Local Ollama daemon is absent (e.g. hosted CI). Record explicit unverified
+                # status without misrepresenting the digest as verified or failing file gates.
+                ollama_ok = True
+                detail_msg = (
+                    f"{'; '.join(failed_ollama)} — Ollama runtime unavailable in offline environment; "
+                    "non-blocking under --allow-offline-ollama (not verified)"
+                )
+                print(f"  [!] UNAVAILABLE | registry_ollama_digest_verified [measured=UNAVAILABLE_OFFLINE] — {detail_msg}")
+                self.results["model_loading"]["registry_ollama_digest_verified"] = {
+                    "passed": None,
+                    "status": STATUS_DIGEST_UNVERIFIABLE,
+                    "measured": "UNAVAILABLE_OFFLINE",
+                    "threshold": "VALID_IF_ONLINE",
+                    "detail": detail_msg,
+                }
+            else:
+                ollama_ok = False
+                self.record_check(
+                    "model_loading",
+                    "registry_ollama_digest_verified",
+                    False,
+                    measured="; ".join(r.get("status", "UNKNOWN") for r in non_valid_ollama),
+                    threshold=STATUS_VALID,
+                    detail="; ".join(failed_ollama),
+                )
         else:
             ollama_ok = True
 
@@ -909,9 +946,15 @@ def main():
     parser.add_argument("--output-json", type=Path, default=DEFAULT_REPORT_JSON, help="Path for JSON report.")
     parser.add_argument("--output-summary", type=Path, default=DEFAULT_REPORT_MD, help="Path for Markdown summary.")
     parser.add_argument("--full", action="store_true", default=False, help="Execute the complete 8-dimension quality gate evaluation.")
+    parser.add_argument(
+        "--allow-offline-ollama",
+        action="store_true",
+        default=False,
+        help="Allow DIGEST_UNVERIFIABLE when Ollama runtime is unreachable (e.g. hosted CI); genuine mismatches still fail.",
+    )
     args = parser.parse_args()
 
-    runner = QualityGateRunner(config_path=args.config)
+    runner = QualityGateRunner(config_path=args.config, allow_offline_ollama=args.allow_offline_ollama)
     success = runner.run_all(output_json=args.output_json, output_md=args.output_summary)
     sys.exit(0 if success else 1)
 

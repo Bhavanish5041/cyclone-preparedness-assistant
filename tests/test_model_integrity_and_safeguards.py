@@ -100,7 +100,10 @@ def test_sha256_checksum_verification(local_registry):
     assert len(results) >= 5, "Expected at least 5 registered artifact files"
 
     for r in results:
-        assert r["status"] == "VALID", f"SHA256 mismatch or missing file: {r}"
+        if r.get("artifact_type") == "ollama_model":
+            assert r["status"] in {"VALID", "DIGEST_UNVERIFIABLE"}, f"Unexpected Ollama status: {r}"
+        else:
+            assert r["status"] == "VALID", f"SHA256 mismatch or missing file: {r}"
         if "sha256" in r:
             assert len(r["sha256"]) == 64
 

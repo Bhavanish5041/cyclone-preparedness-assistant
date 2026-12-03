@@ -1,0 +1,425 @@
+name: Weekly Health Check
+
+on:
+  schedule:
+    # Run weekly every Monday at 02:00 UTC
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: .
+  CYCLONE_SLM_ENABLED: "false"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ============================================================================
+  # JOB 1: Repository, YAML, Lint & Docker Compose Configuration Validation
+  # ============================================================================
+  repo-and-config-validation:
+    name: "1 · Repository & Configuration Validation"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: requirements-ci.txt
+
+      - name: Install linting and configuration validation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-ci.txt
+
+      - name: Validate YAML configuration syntax
+        id: yaml_check
+        run: |
+          python - <<'EOF'
+          import pathlib
+          import sys
+          import yaml
+
+          excluded_roots = {".git", ".venv", "venv", "node_modules", "__pycache__"}
+          yaml_files = sorted(
+              p for p in pathlib.Path(".").rglob("*.y*ml")
+              if p.suffix in {".yml", ".yaml"} and not (set(p.parts) & excluded_roots)
+          )
+          if not yaml_files:
+              print("ERROR: No YAML files discovered for validation.", file=sys.stderr)
+              sys.exit(1)
+
+          for path in yaml_files:
+              with path.open("r", encoding="utf-8") as fp:
+                  yaml.safe_load(fp)
+              print(f"Valid YAML: {path.as_posix()}")
+          print(f"Validated {len(yaml_files)} YAML files.")
+          EOF
+
+      - name: Validate Python syntax and byte-compilation
+        id: compileall_check
+        run: |
+          python -m compileall -q src/ api/ scripts/ tests/
+
+      - name: Run Flake8 static analysis
+        id: flake8_check
+        run: |
+          flake8 src api tests scripts --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 src api tests scripts --count --exit-zero --max-complexity=15 --max-line-length=127 --statistics
+
+      - name: Validate Docker Compose configurations (no container startup)
+        id: compose_check
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.test.yml config --quiet
+          docker compose -f docker-compose.local.yml config --quiet
+          API_BLUE_IMAGE=cyclone-assistant-api:sha-health-check \
+          API_GREEN_IMAGE=cyclone-assistant-api:sha-health-check \
+          FRONTEND_IMAGE=cyclone-assistant-frontend:sha-health-check \
+          docker compose -f docker-compose.blue-green.yml config --quiet
+
+      - name: Report Repository & Configuration Validation Summary
+        if: always()
+        run: |
+          {
+            echo "### 1 · Repository & Configuration Validation"
+            echo ""
+            echo "| Check | Outcome |"
+            echo "| --- | --- |"
+            echo "| YAML syntax validation | \`${{ steps.yaml_check.outcome }}\` |"
+            echo "| Python \`compileall\` | \`${{ steps.compileall_check.outcome }}\` |"
+            echo "| Flake8 lint checks | \`${{ steps.flake8_check.outcome }}\` |"
+            echo "| Docker Compose config validation | \`${{ steps.compose_check.outcome }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
+  # JOB 2: Backend Test Suite (CI-Selected Suites)
+  # ============================================================================
+  backend-tests:
+    name: "2 · Backend Test Suite"
+    needs: repo-and-config-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Seed offline W&B artifact cache
+        run: |
+          CACHE_DEST=".wandb_artifacts_cache/bhavanishreddy69-na_cyclone-preparedness-assistant_village-preparedness-classifier_v0"
+          mkdir -p "$CACHE_DEST"
+          cp -r models/render_artifact/. "$CACHE_DEST"/
+
+      - name: Run Data, GIS, Clustering, Model Quality & Monitoring Tests
+        id: data_and_model_tests
+        run: |
+          pytest \
+            tests/test_census.py \
+            tests/test_coastal.py \
+            tests/test_healthcare.py \
+            tests/test_inventory.py \
+            tests/test_features.py \
+            tests/test_geo.py \
+            tests/test_prioritization.py \
+            tests/test_dictionary.py \
+            tests/test_clustering.py \
+            tests/test_cluster_map.py \
+            tests/test_data_consistency_phase4_4_1.py \
+            tests/test_unified_model_outputs.py \
+            tests/test_model_quality.py \
+            tests/test_model_quality_monitoring.py \
+            tests/test_baseline_reference.py \
+            tests/test_wandb_tracking.py \
+            tests/test_wandb_model_registry.py \
+            tests/test_kmeans_wandb_evaluation.py -v
+
+      - name: Run Governance, Registry, Fairness, Privacy, Drift & Release Tests
+        id: governance_and_drift_tests
+        run: |
+          pytest \
+            tests/test_dataset_provenance.py \
+            tests/test_local_model_registry.py \
+            tests/test_model_integrity_and_safeguards.py \
+            tests/test_fairness_evaluation.py \
+            tests/test_fairness_quality_gates.py \
+            tests/test_geographic_coverage_remediation.py \
+            tests/test_privacy_controls.py \
+            tests/test_monitoring_b4_completion.py \
+            tests/test_explainability_responsible_ai.py \
+            tests/test_phase3_synthetic_drift.py \
+            tests/test_phase3_performance_degradation.py \
+            tests/test_phase3_retraining_and_challenger.py \
+            tests/test_b6_deployment_and_experimentation.py \
+            tests/test_b7_end_to_end_mlops_closure.py \
+            tests/test_ci_cd_workflow.py \
+            tests/test_deploy_production.py \
+            tests/test_render_deployment.py \
+            tests/test_phase3_1_ui_revamp.py -v
+
+      - name: Run Core Decision Engine & Assistant Tests
+        id: decision_and_assistant_tests
+        run: |
+          pytest \
+            tests/test_decision_engine.py \
+            tests/test_decision_support.py \
+            tests/test_assistant_tools.py \
+            tests/test_assistant_orchestrator.py \
+            tests/test_assistant_telemetry.py \
+            tests/test_assistant_ui.py \
+            tests/test_assistant_streamlit.py \
+            tests/test_assistant_acceptance.py \
+            tests/test_conversation_history.py -v
+
+      - name: Run Model Reproduction, Inference, Integration & Quality Gate Tests
+        id: inference_and_gates_tests
+        run: |
+          pytest \
+            tests/test_model_reproduction.py \
+            tests/test_model_inference_suite.py \
+            tests/test_integration_integrity.py \
+            tests/test_e2e_regression.py \
+            tests/test_model_quality_gates.py -v
+
+      - name: Run API Integration, Swagger & Observability Tests
+        id: api_tests
+        run: |
+          pytest \
+            tests/test_api.py \
+            tests/test_api_client.py \
+            tests/test_swagger_api.py \
+            tests/test_new_api.py \
+            tests/test_api_model_inference.py \
+            tests/test_api_v2_inference_and_lifecycle.py \
+            tests/test_route_inventory.py \
+            tests/test_prometheus_observability.py \
+            tests/test_structured_logging.py \
+            tests/test_mlops_dashboard_api.py -v
+
+      - name: Report Backend Test Results & Excluded Suites
+        if: always()
+        run: |
+          {
+            echo "### 2 · Backend Test Suite (60 CI-Selected Files)"
+            echo ""
+            echo "| Component Suite | Outcome |"
+            echo "| --- | --- |"
+            echo "| Data, GIS, Clustering & Model Quality (18 files) | \`${{ steps.data_and_model_tests.outcome }}\` |"
+            echo "| Governance, Registry, Fairness, Privacy & Drift (18 files) | \`${{ steps.governance_and_drift_tests.outcome }}\` |"
+            echo "| Decision Engine & Assistant (9 files) | \`${{ steps.decision_and_assistant_tests.outcome }}\` |"
+            echo "| Model Reproduction, Inference, E2E & Quality Gates (5 files) | \`${{ steps.inference_and_gates_tests.outcome }}\` |"
+            echo "| API Integration, Swagger & Observability (10 files) | \`${{ steps.api_tests.outcome }}\` |"
+            echo ""
+            echo "**Intentionally Excluded Suites (matching \`ci-cd.yml\` and \`pyproject.toml\`):**"
+            echo "- \`tests/cyclonelm/**\` (10 files): excluded via \`pyproject.toml\` \`--ignore=tests/cyclonelm\`."
+            echo "- SLM / Ollama tests (8 files: \`test_ollama_integration.py\`, \`test_qwen_orchestration.py\`, \`test_slm_evaluation_and_wandb.py\`, \`test_slm_mlops_api.py\`, \`test_slm_sprint1_guardrails_and_eval.py\`, \`test_slm_sprint2_routing.py\`, \`test_slm_sprint3_latency_and_synthesis.py\`, \`test_slm_telemetry.py\`): excluded because \`CYCLONE_SLM_ENABLED=false\` and no Ollama daemon runs on GitHub-hosted runners."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
+  # JOB 3: Frontend Tests (Vitest) & TypeScript Type Checking
+  # ============================================================================
+  frontend-tests-and-typecheck:
+    name: "3 · Frontend Tests & TypeScript"
+    needs: repo-and-config-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies from lockfile
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run Frontend Vitest Suite
+        id: vitest_check
+        working-directory: frontend
+        run: npm test
+
+      - name: Run TypeScript Type Checking
+        id: tsc_check
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit
+          npx tsc -b
+
+      - name: Report Frontend & TypeScript Summary
+        if: always()
+        run: |
+          {
+            echo "### 3 · Frontend Tests & TypeScript"
+            echo ""
+            echo "| Check | Outcome |"
+            echo "| --- | --- |"
+            echo "| Vitest unit & integration tests (\`npm test\`) | \`${{ steps.vitest_check.outcome }}\` |"
+            echo "| TypeScript type checking (\`tsc --noEmit && tsc -b\`) | \`${{ steps.tsc_check.outcome }}\` |"
+            echo ""
+            echo "**Intentionally Excluded Frontend Tests:** \`src/__tests__/slm_mlops.test.tsx\` (excluded by \`frontend/package.json\` \`test\` script while SLM/Ollama is disabled)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
+  # JOB 4: Dataset Manifest, Model Registry, Smoke Test & Synthetic Drift Checks
+  # ============================================================================
+  data-model-and-drift-integrity:
+    name: "4 · Dataset, Model & Synthetic Drift Integrity"
+    needs: repo-and-config-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Seed offline W&B artifact cache
+        run: |
+          CACHE_DEST=".wandb_artifacts_cache/bhavanishreddy69-na_cyclone-preparedness-assistant_village-preparedness-classifier_v0"
+          mkdir -p "$CACHE_DEST"
+          cp -r models/render_artifact/. "$CACHE_DEST"/
+
+      - name: Verify Dataset Manifest & Checksums
+        id: dataset_manifest
+        run: |
+          python scripts/reproduce_processed_datasets.py --verify-manifest
+
+      - name: Validate Registered Model Artifact Checksums (Read-Only)
+        id: model_checksums
+        run: |
+          set -euo pipefail
+          for model_id in \
+            village-preparedness-classifier \
+            coastal-vulnerability-kmeans \
+            cyclonelm-intent-classifier; do
+            python scripts/model_registry_cli.py validate "$model_id"
+          done
+
+      - name: Execute Model Loading & Inference Smoke Tests
+        id: model_smoke
+        run: |
+          python scripts/model_smoke_test.py
+
+      - name: Run Synthetic Drift Regression Checks (Synthetic Data Only)
+        id: synthetic_drift
+        run: |
+          pytest tests/test_phase3_synthetic_drift.py -v
+
+      - name: Verify Registry & Dataset Tree Unmodified (Read-Only Safety Guard)
+        id: readonly_guard
+        run: |
+          git diff --exit-code -- models/ data/
+
+      - name: Report Dataset, Model & Synthetic Drift Summary
+        if: always()
+        run: |
+          {
+            echo "### 4 · Dataset, Model & Synthetic Drift Integrity"
+            echo ""
+            echo "| Check | Outcome | Notes |"
+            echo "| --- | --- | --- |"
+            echo "| Dataset manifest & checksum verification | \`${{ steps.dataset_manifest.outcome }}\` | \`reproduce_processed_datasets.py --verify-manifest\` |"
+            echo "| Model registry SHA-256 checksum validation | \`${{ steps.model_checksums.outcome }}\` | Read-only \`model_registry_cli.py validate\` for file-backed models (\`qwen-orchestration-llm\` excluded offline) |"
+            echo "| Model loading & inference smoke test | \`${{ steps.model_smoke.outcome }}\` | \`scripts/model_smoke_test.py\` |"
+            echo "| Synthetic drift regression tests | \`${{ steps.synthetic_drift.outcome }}\` | Covers baseline, sudden, gradual, cyclone-impact & data-quality degradation (**synthetic experiments only, not real-world live drift**) |"
+            echo "| Read-only safety guard (\`models/\`, \`data/\` clean) | \`${{ steps.readonly_guard.outcome }}\` | Confirms no registry metadata, \`active_version\`, or datasets were modified |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
+  # JOB 5: Overall Weekly Health Check Status Summary
+  # ============================================================================
+  weekly-health-summary:
+    name: "5 · Overall Weekly Health Check Status"
+    needs:
+      - repo-and-config-validation
+      - backend-tests
+      - frontend-tests-and-typecheck
+      - data-model-and-drift-integrity
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish Overall Health Check Status
+        env:
+          RES_CONFIG: ${{ needs.repo-and-config-validation.result }}
+          RES_BACKEND: ${{ needs.backend-tests.result }}
+          RES_FRONTEND: ${{ needs.frontend-tests-and-typecheck.result }}
+          RES_INTEGRITY: ${{ needs.data-model-and-drift-integrity.result }}
+        run: |
+          set -euo pipefail
+          OVERALL="PASS"
+          FAILED_COMPONENTS=()
+
+          for pair in \
+            "repo-and-config-validation:$RES_CONFIG" \
+            "backend-tests:$RES_BACKEND" \
+            "frontend-tests-and-typecheck:$RES_FRONTEND" \
+            "data-model-and-drift-integrity:$RES_INTEGRITY"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            if [ "$result" != "success" ]; then
+              OVERALL="FAIL"
+              FAILED_COMPONENTS+=("$name ($result)")
+            fi
+          done
+
+          {
+            echo "## Cyclone Intel — Weekly Health Check: **$OVERALL**"
+            echo ""
+            echo "| Component Job | Result |"
+            echo "| --- | --- |"
+            echo "| 1 · Repository & Configuration Validation | \`$RES_CONFIG\` |"
+            echo "| 2 · Backend Test Suite | \`$RES_BACKEND\` |"
+            echo "| 3 · Frontend Tests & TypeScript | \`$RES_FRONTEND\` |"
+            echo "| 4 · Dataset, Model & Synthetic Drift Integrity | \`$RES_INTEGRITY\` |"
+            echo ""
+            if [ "$OVERALL" = "FAIL" ]; then
+              echo "**Failed component(s):** ${FAILED_COMPONENTS[*]}"
+            else
+              echo "All scheduled health checks passed in read-only validation mode without modifying production services, datasets, or model registry state."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$OVERALL" != "PASS" ]; then
+            echo "Weekly Health Check FAILED. Failed component(s): ${FAILED_COMPONENTS[*]}" >&2
+            exit 1
+          fi

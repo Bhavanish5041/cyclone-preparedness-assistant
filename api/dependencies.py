@@ -38,7 +38,7 @@ def get_model_singleton() -> Any:
     """Return or initialize RegisteredModelContainer singleton."""
     global _model_container
     if _model_container is None:
-        artifact_address = os.environ.get("WANDB_MODEL_ARTIFACT", "village-preparedness-classifier:v0")
+        artifact_address = os.environ.get("WANDB_MODEL_ARTIFACT", "village-preparedness-classifier:local-production")
         try:
             _model_container = load_registered_model(artifact_address=artifact_address)
         except Exception as e:

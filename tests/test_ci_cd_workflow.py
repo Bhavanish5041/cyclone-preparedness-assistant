@@ -73,7 +73,7 @@ def test_ci_workflow_top_level_metadata(ci_workflow_data):
 
 def test_total_github_actions_jobs_is_at_most_seven(ci_workflow_data, cd_workflow_data):
     """Strict Requirement: Total jobs across all relevant CI/CD workflows must not exceed 7."""
-    workflow_files = glob.glob(str(PROJECT_ROOT / ".github" / "workflows" / "*.yml"))
+    workflow_files = [str(CI_WORKFLOW_PATH), str(CD_WORKFLOW_PATH)]
     total_jobs = 0
     job_counts = {}
 

@@ -13,6 +13,7 @@ Tracks:
 - Promotion and rollback audit history
 """
 
+import copy
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -20,6 +21,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
@@ -83,6 +85,34 @@ def normalize_repo_path(artifact_path: str | Path, project_root: Path = PROJECT_
     return str(resolved)
 
 
+def _atomic_write_json(target_path: Path, payload: Dict[str, Any]) -> None:
+    """Persist JSON payload atomically via same-directory temp file + fsync + os.replace."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(payload, indent=2)
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=target_path.parent,
+            prefix=f".{target_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+            tmp_file.write(serialized)
+            tmp_file.flush()
+            os.fsync(tmp_file.fileno())
+        os.replace(tmp_path, target_path)
+    except Exception:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
+
+
 class LocalModelRegistry:
     """Manages the local JSON-backed model registry manifest."""
 
@@ -110,12 +140,34 @@ class LocalModelRegistry:
             )
         self.data = loaded
 
-    def save(self) -> None:
-        """Save manifest back to disk."""
-        self.data["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
-        with open(self.registry_path, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, indent=2)
-        logger.info(f"Model registry manifest saved to {self.registry_path}")
+    def save(self, data: Optional[Dict[str, Any]] = None) -> None:
+        """Atomically save manifest to disk without corrupting existing state on failure."""
+        target_data = self.data if data is None else data
+        staged = copy.deepcopy(target_data)
+        staged["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
+        _atomic_write_json(self.registry_path, staged)
+        self.data = staged
+        logger.info(f"Model registry manifest saved atomically to {self.registry_path}")
+
+    def resolve_version_artifact_paths(
+        self,
+        model_id: str,
+        version: Optional[str] = None,
+    ) -> Dict[str, Path]:
+        """Resolve each declared file artifact for a version to its absolute disk Path."""
+        details = self.get_model(model_id=model_id, version=version)
+        artifact_files = details.get("artifact_files")
+        if not isinstance(artifact_files, list) or not artifact_files:
+            resolved_v = version or self.data["models"][model_id].get("active_version")
+            raise ValueError(f"Model '{model_id}:{resolved_v}' has no declared 'artifact_files'.")
+
+        resolved: Dict[str, Path] = {}
+        for af in artifact_files:
+            if not isinstance(af, dict) or "path" not in af:
+                continue
+            full_path = resolve_artifact_path(af["path"])
+            resolved[full_path.name] = full_path
+        return resolved
 
     def list_models(self) -> List[Dict[str, Any]]:
         """Return a summary of all registered models."""
@@ -548,11 +600,12 @@ class LocalModelRegistry:
         Ensures that newly registered models receive 'candidate' status and that
         the active production version and champion aliases are preserved.
         """
-        models = self.data.setdefault("models", {})
-        if model_id not in models:
+        staged_data = copy.deepcopy(self.data)
+        staged_models = staged_data.setdefault("models", {})
+        if model_id not in staged_models:
             raise KeyError(f"Model '{model_id}' not found in registry.")
 
-        m = models[model_id]
+        m = staged_models[model_id]
         versions = m.setdefault("versions", {})
         if version in versions and versions[version].get("status") == "production":
             raise ValueError(f"Cannot overwrite active production version '{version}' with candidate registration.")
@@ -616,12 +669,33 @@ class LocalModelRegistry:
             }
         ]
         versions[version] = candidate_entry
-        self.save()
+        self.save(staged_data)
         logger.info(
             f"Registered candidate version '{version}' for model '{model_id}'. "
             f"Active version remains '{m.get('active_version')} [production]'."
         )
-        return candidate_entry
+        return copy.deepcopy(self.data["models"][model_id]["versions"][version])
+
+    def _validate_target_artifacts_if_present(
+        self,
+        *,
+        model_id: str,
+        version: str,
+        v_data: Dict[str, Any],
+        require_artifacts: bool,
+    ) -> None:
+        """Validate version artifacts prior to production promotion or rollback."""
+        has_artifacts_field = "artifact_files" in v_data
+        if not has_artifacts_field and not require_artifacts:
+            return
+        checks = self.validate_artifacts(model_id=model_id, version=version)
+        if not checks:
+            raise ValueError(f"Cannot activate '{model_id}:{version}': no artifact files declared.")
+        failed = [c for c in checks if c.get("status") != STATUS_VALID]
+        if failed:
+            raise ValueError(
+                f"Cannot activate '{model_id}:{version}': artifact verification failed ({failed})."
+            )
 
     def promote_model(
         self,
@@ -630,12 +704,15 @@ class LocalModelRegistry:
         target_status: str = "production",
         author: str = "system",
         note: str = "",
+        require_artifacts: bool = False,
+        action: str = "promoted",
     ) -> Dict[str, Any]:
-        """Promote a model version to a new status (e.g., candidate -> production)."""
+        """Atomically promote a model version to a new status after verifying artifacts."""
         if target_status not in VALID_STATUSES:
             raise ValueError(f"Invalid status '{target_status}'. Must be one of {VALID_STATUSES}")
 
-        models = self.data.get("models", {})
+        staged_data = copy.deepcopy(self.data)
+        models = staged_data.get("models", {})
         if model_id not in models:
             raise KeyError(f"Model '{model_id}' not registered.")
 
@@ -645,28 +722,41 @@ class LocalModelRegistry:
 
         v_data = m["versions"][version]
         old_status = v_data.get("status")
+        prev_active = m.get("active_version")
 
-        # If promoting to production, update active_version and demote any existing production versions
         if target_status == "production":
+            if old_status == "retired":
+                raise ValueError(f"Cannot promote retired version '{model_id}:{version}' to production.")
+            self._validate_target_artifacts_if_present(
+                model_id=model_id,
+                version=version,
+                v_data=v_data,
+                require_artifacts=require_artifacts,
+            )
             for v_key, v_val in m["versions"].items():
                 if v_val.get("status") == "production" and v_key != version:
                     v_val["status"] = "validated"
             m["active_version"] = version
 
         v_data["status"] = target_status
-        history_entry = {
+        history_entry: Dict[str, Any] = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "action": "promoted",
+            "action": action,
             "from_status": old_status,
             "status": target_status,
             "author": author,
             "note": note,
         }
+        if action == "rollback" and prev_active is not None:
+            history_entry["from_version"] = prev_active
+            history_entry["to_version"] = version
         v_data.setdefault("history", []).append(history_entry)
 
-        self.save()
-        logger.info(f"Model '{model_id}' version '{version}' promoted from '{old_status}' to '{target_status}'.")
-        return history_entry
+        self.save(staged_data)
+        logger.info(
+            f"Model '{model_id}' version '{version}' transitioned from '{old_status}' to '{target_status}' ({action})."
+        )
+        return copy.deepcopy(history_entry)
 
     def rollback_model(
         self,
@@ -674,12 +764,34 @@ class LocalModelRegistry:
         target_version: str,
         author: str = "system",
         note: str = "",
+        require_artifacts: bool = False,
     ) -> Dict[str, Any]:
-        """Roll back active production version to a previous validated version."""
+        """Atomically roll back active production version to a previous validated version."""
+        models = self.data.get("models", {})
+        if model_id not in models:
+            raise KeyError(f"Model '{model_id}' not registered.")
+        m = models[model_id]
+        versions = m.get("versions", {})
+        if target_version not in versions:
+            raise KeyError(f"Version '{target_version}' not found for model '{model_id}'.")
+
+        current_active = m.get("active_version")
+        if target_version == current_active:
+            raise ValueError(f"Version '{target_version}' is already the active production version.")
+
+        target_status = versions[target_version].get("status")
+        if target_status not in {"validated", "production"}:
+            raise ValueError(
+                f"Cannot roll back to '{model_id}:{target_version}' with status '{target_status}'; "
+                "target must be 'validated' or 'production'."
+            )
+
         return self.promote_model(
             model_id=model_id,
             version=target_version,
             target_status="production",
             author=author,
             note=f"Rollback to {target_version}. {note}".strip(),
+            require_artifacts=require_artifacts,
+            action="rollback",
         )

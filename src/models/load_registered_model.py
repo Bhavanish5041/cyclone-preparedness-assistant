@@ -29,6 +29,7 @@ from src.models.registry.local_registry import (
     DEFAULT_REGISTRY_PATH,
     LocalModelRegistry,
     compute_file_sha256,
+    resolve_artifact_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -411,19 +412,50 @@ def _compute_sanitized_metadata_sha256(source_meta_path: Path) -> Optional[str]:
     return hashlib.sha256(payload).hexdigest()
 
 
-def verify_directory_against_registry(
-    artifact_dir: Path,
+_REQUIRED_CLASSIFIER_FILES = (
+    "logistic_regression_tier.joblib",
+    "label_encoder.joblib",
+    "logistic_regression_metadata.json",
+)
+_DYNAMIC_ACTIVE_ALIASES = {"local-production", "active"}
+_WANDB_ALIASES = {"v0", "candidate", "local-production", "active"}
+
+
+def _resolve_registry_version_name(
+    m_info: Dict[str, Any],
+    model_id: str,
+    version_label: str,
+    registry_path: Path,
+) -> str:
+    """Resolve explicit version name or supported alias against a registry model entry."""
+    versions = m_info.get("versions", {})
+    active_v = m_info.get("active_version")
+
+    if version_label in _DYNAMIC_ACTIVE_ALIASES:
+        if isinstance(active_v, str) and active_v in versions:
+            return active_v
+        raise ValueError(
+            f"Active version '{active_v}' for '{model_id}' is missing from {registry_path}; "
+            "refusing unverified load."
+        )
+    if version_label in versions:
+        return version_label
+    if version_label in _WANDB_ALIASES and isinstance(active_v, str) and active_v in versions:
+        return active_v
+    raise ValueError(
+        f"Artifact version '{version_label}' for '{model_id}' is not registered in {registry_path}; "
+        "refusing to verify against unverified fallback."
+    )
+
+
+def verify_files_against_registry(
+    file_map: Dict[str, Path],
     model_id: str,
     version_label: str,
     registry_path: Optional[Path] = None,
     allow_sanitized_metadata: bool = True,
 ) -> str:
-    """Verify required model files in ``artifact_dir`` against SHA256 & size in LocalModelRegistry.
-
-    Enforces verification across both local baseline directories and W&B cache directories,
-    and resolves both explicit version tags (e.g. ``v1.0.0``, ``v1.1.0-candidate``) and W&B
-    aliases (``v0``, ``candidate``, ``local-production``).
-    """
+    """Verify explicit model file paths against SHA256 & size in LocalModelRegistry."""
     eff_reg_path = registry_path or DEFAULT_REGISTRY_PATH
     try:
         reg = LocalModelRegistry(registry_path=eff_reg_path)
@@ -436,18 +468,7 @@ def verify_directory_against_registry(
 
     m_info = models_map[model_id]
     versions = m_info.get("versions", {})
-    active_v = m_info.get("active_version")
-    wandb_aliases = {"v0", "candidate", "local-production"}
-
-    if version_label in versions:
-        resolved_version = version_label
-    elif version_label in wandb_aliases and active_v in versions:
-        resolved_version = str(active_v)
-    else:
-        raise ValueError(
-            f"Artifact version '{version_label}' for '{model_id}' is not registered in {eff_reg_path}; "
-            "refusing to verify against unverified fallback."
-        )
+    resolved_version = _resolve_registry_version_name(m_info, model_id, version_label, eff_reg_path)
 
     v_info = versions[resolved_version]
     artifact_files = v_info.get("artifact_files")
@@ -459,19 +480,22 @@ def verify_directory_against_registry(
         if isinstance(af, dict) and isinstance(af.get("path"), str) and af["path"].strip():
             expected_by_name[Path(af["path"]).name] = af
 
-    required_names = [
-        "logistic_regression_tier.joblib",
-        "label_encoder.joblib",
-        "logistic_regression_metadata.json",
-    ]
     sanitized_meta_sha: Optional[str] = None
-    if allow_sanitized_metadata and resolved_version == active_v:
-        sanitized_meta_sha = _compute_sanitized_metadata_sha256(DEFAULT_MODEL_DIR / "logistic_regression_metadata.json")
+    if allow_sanitized_metadata:
+        meta_entry = expected_by_name.get("logistic_regression_metadata.json")
+        source_meta_path = (
+            resolve_artifact_path(meta_entry["path"])
+            if meta_entry and isinstance(meta_entry.get("path"), str)
+            else (DEFAULT_MODEL_DIR / "logistic_regression_metadata.json")
+        )
+        sanitized_meta_sha = _compute_sanitized_metadata_sha256(source_meta_path)
 
-    for fname in required_names:
-        file_path = artifact_dir / fname
-        if not file_path.exists() or not file_path.is_file():
-            raise ValueError(f"Corrupted or incomplete artifact: missing required model file '{fname}' in {artifact_dir}")
+    for fname in _REQUIRED_CLASSIFIER_FILES:
+        file_path = file_map.get(fname)
+        if file_path is None or not file_path.exists() or not file_path.is_file():
+            raise ValueError(
+                f"Corrupted or incomplete artifact: missing required model file '{fname}' for '{model_id}:{resolved_version}'"
+            )
 
         af_entry = expected_by_name.get(fname)
         if not af_entry or not isinstance(af_entry.get("sha256"), str) or not af_entry["sha256"].strip():
@@ -503,6 +527,52 @@ def verify_directory_against_registry(
                 )
 
     return resolved_version
+
+
+def verify_directory_against_registry(
+    artifact_dir: Path,
+    model_id: str,
+    version_label: str,
+    registry_path: Optional[Path] = None,
+    allow_sanitized_metadata: bool = True,
+) -> str:
+    """Verify required model files in ``artifact_dir`` against SHA256 & size in LocalModelRegistry.
+
+    Enforces verification across both local baseline directories and W&B cache directories,
+    and resolves both explicit version tags (e.g. ``v1.0.0``, ``v1.1.0-candidate``) and W&B
+    aliases (``v0``, ``candidate``, ``local-production``, ``active``).
+    """
+    file_map = {fname: artifact_dir / fname for fname in _REQUIRED_CLASSIFIER_FILES}
+    return verify_files_against_registry(
+        file_map=file_map,
+        model_id=model_id,
+        version_label=version_label,
+        registry_path=registry_path,
+        allow_sanitized_metadata=allow_sanitized_metadata,
+    )
+
+
+def _resolve_local_registry_file_map(
+    *,
+    model_id: str,
+    version_label: str,
+    registry_path: Path,
+) -> Tuple[str, Dict[str, Path]]:
+    """Resolve version-specific artifact file paths from LocalModelRegistry."""
+    reg = LocalModelRegistry(registry_path=registry_path)
+    models_map = reg.data.get("models", {})
+    if model_id not in models_map or not isinstance(models_map[model_id], dict):
+        raise ValueError(f"Model '{model_id}' is not registered in {registry_path}; refusing unverified load.")
+
+    resolved_version = _resolve_registry_version_name(
+        models_map[model_id], model_id, version_label, registry_path
+    )
+    resolved_paths = reg.resolve_version_artifact_paths(model_id=model_id, version=resolved_version)
+    file_map: Dict[str, Path] = {}
+    for fname in _REQUIRED_CLASSIFIER_FILES:
+        if fname in resolved_paths:
+            file_map[fname] = resolved_paths[fname]
+    return resolved_version, file_map
 
 
 def load_registered_model(
@@ -554,6 +624,10 @@ def load_registered_model(
     if not full_path.startswith("wandb-registry-") and "/" not in full_path:
         full_path = f"{eff_entity}/{eff_project}/{full_path}"
 
+    requested_tag = full_path.split(":")[-1].strip()
+    model_id = full_path.split("/")[-1].split(":")[0]
+    eff_registry_path = registry_path or (DEFAULT_MODEL_DIR / "model_registry.json")
+
     base_cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR
     target_cache_dir = base_cache / full_path.replace("/", "_").replace(":", "_")
 
@@ -562,28 +636,70 @@ def load_registered_model(
     cached_encoder = target_cache_dir / "label_encoder.joblib"
     cached_meta = target_cache_dir / "logistic_regression_metadata.json"
 
-    # Local baseline models directory for offline operation
+    # Local baseline models directory fallback for offline operation without a registry manifest
     local_pipeline = DEFAULT_MODEL_DIR / "logistic_regression_tier.joblib"
     local_encoder = DEFAULT_MODEL_DIR / "label_encoder.joblib"
     local_meta = DEFAULT_MODEL_DIR / "logistic_regression_metadata.json"
 
-    download_dir = None
-    version_label = None
+    download_dir: Optional[Path] = None
+    file_map: Optional[Dict[str, Path]] = None
+    version_label: Optional[str] = None
 
-    if cached_pipeline.exists() and cached_encoder.exists() and cached_meta.exists():
+    def _try_resolve_from_local_registry(tag_to_resolve: str) -> bool:
+        nonlocal download_dir, file_map, version_label
+        if not eff_registry_path.is_file():
+            return False
+        reg_probe = LocalModelRegistry(registry_path=eff_registry_path)
+        model_entry = reg_probe.data.get("models", {}).get(model_id)
+        if not isinstance(model_entry, dict):
+            return False
+        versions_map = model_entry.get("versions", {})
+        if tag_to_resolve not in _DYNAMIC_ACTIVE_ALIASES and tag_to_resolve not in versions_map:
+            return False
+        resolved_ver, resolved_map = _resolve_local_registry_file_map(
+            model_id=model_id,
+            version_label=tag_to_resolve,
+            registry_path=eff_registry_path,
+        )
+        file_map = resolved_map
+        if "logistic_regression_tier.joblib" in resolved_map:
+            download_dir = resolved_map["logistic_regression_tier.joblib"].parent
+        else:
+            download_dir = DEFAULT_MODEL_DIR
+        version_label = resolved_ver
+        return True
+
+    # 1. Dynamic active aliases (:local-production / :active) always follow active_version in LocalModelRegistry
+    if api is None and requested_tag in _DYNAMIC_ACTIVE_ALIASES:
+        if not eff_registry_path.is_file() or not _try_resolve_from_local_registry(requested_tag):
+            raise ValueError(
+                f"Model '{model_id}' with active alias ':{requested_tag}' is not registered in {eff_registry_path}; "
+                "refusing unverified load."
+            )
+    # 2. Pre-seeded W&B artifact cache
+    elif cached_pipeline.exists() and cached_encoder.exists() and cached_meta.exists():
         logger.info(f"Using locally cached artifact from {target_cache_dir}")
         download_dir = target_cache_dir
-        version_label = artifact_address.split(":")[-1]
+        file_map = {fname: target_cache_dir / fname for fname in _REQUIRED_CLASSIFIER_FILES}
+        version_label = requested_tag
+    # 3. Explicit registered version in LocalModelRegistry (when running offline/directly against local registry)
+    elif api is None and (cache_dir is None or registry_path is not None) and _try_resolve_from_local_registry(requested_tag):
+        logger.info(f"Resolved registered local artifact '{model_id}:{version_label}' from {eff_registry_path}")
     else:
         # Initialize W&B API only if we need to retrieve from remote
         if wandb_api is None:
             try:
                 wandb_api = wandb.Api()
             except Exception as e:
-                if local_pipeline.exists() and local_encoder.exists() and local_meta.exists() and cache_dir is None:
+                if cache_dir is None and _try_resolve_from_local_registry("local-production"):
+                    logger.info(
+                        f"W&B API unavailable ({e}). Resolved active local model '{model_id}:{version_label}' from {eff_registry_path}"
+                    )
+                elif local_pipeline.exists() and local_encoder.exists() and local_meta.exists() and cache_dir is None:
                     logger.info(f"W&B API unavailable ({e}). Using local verified model artifact from {DEFAULT_MODEL_DIR}")
                     download_dir = DEFAULT_MODEL_DIR
-                    version_label = artifact_address.split(":")[-1] if ":" in artifact_address else "local-production"
+                    file_map = {fname: DEFAULT_MODEL_DIR / fname for fname in _REQUIRED_CLASSIFIER_FILES}
+                    version_label = requested_tag or "local-production"
                 else:
                     raise WandbRetrievalError(
                         f"Failed to initialize W&B API client and artifact was not found in cache. "
@@ -597,27 +713,40 @@ def load_registered_model(
                 target_cache_dir.mkdir(parents=True, exist_ok=True)
                 artifact.download(root=str(target_cache_dir))
                 download_dir = target_cache_dir
-                version_label = getattr(artifact, "version", artifact_address.split(":")[-1])
+                file_map = {fname: target_cache_dir / fname for fname in _REQUIRED_CLASSIFIER_FILES}
+                version_label = getattr(artifact, "version", requested_tag)
             except Exception as e:
-                if local_pipeline.exists() and local_encoder.exists() and local_meta.exists() and cache_dir is None and api is None:
+                if cache_dir is None and api is None and _try_resolve_from_local_registry("local-production"):
+                    logger.info(
+                        f"W&B download failed ({e}). Resolved active local model '{model_id}:{version_label}' from {eff_registry_path}"
+                    )
+                elif local_pipeline.exists() and local_encoder.exists() and local_meta.exists() and cache_dir is None and api is None:
                     logger.info(f"W&B download failed ({e}). Using local verified model artifact from {DEFAULT_MODEL_DIR}")
                     download_dir = DEFAULT_MODEL_DIR
-                    version_label = artifact_address.split(":")[-1] if ":" in artifact_address else "local-production"
+                    file_map = {fname: DEFAULT_MODEL_DIR / fname for fname in _REQUIRED_CLASSIFIER_FILES}
+                    version_label = requested_tag or "local-production"
                 else:
                     raise WandbRetrievalError(
                         f"Failed to retrieve registered model artifact '{full_path}' from W&B: {e}"
                     )
 
+    if file_map is None:
+        file_map = {fname: download_dir / fname for fname in _REQUIRED_CLASSIFIER_FILES}
+
     # Verify required files exist
-    pipeline_file = download_dir / "logistic_regression_tier.joblib"
-    encoder_file = download_dir / "label_encoder.joblib"
-    meta_file = download_dir / "logistic_regression_metadata.json"
+    pipeline_file = file_map.get("logistic_regression_tier.joblib", download_dir / "logistic_regression_tier.joblib")
+    encoder_file = file_map.get("label_encoder.joblib", download_dir / "label_encoder.joblib")
+    meta_file = file_map.get("logistic_regression_metadata.json", download_dir / "logistic_regression_metadata.json")
     schema_file = download_dir / "feature_schema.json"
 
-    for req_file in [pipeline_file, encoder_file, meta_file]:
+    for req_name, req_file in (
+        ("logistic_regression_tier.joblib", pipeline_file),
+        ("label_encoder.joblib", encoder_file),
+        ("logistic_regression_metadata.json", meta_file),
+    ):
         if not req_file.exists():
             raise ValueError(
-                f"Corrupted or incomplete artifact: missing required model file '{req_file.name}' in {download_dir}"
+                f"Corrupted or incomplete artifact: missing required model file '{req_name}' in {download_dir}"
             )
 
     # Load and parse metadata JSON safely before registry validation or unpickling
@@ -629,16 +758,18 @@ def load_registered_model(
 
     # Enforce cryptographic SHA256 + size verification across ALL local & W&B cache paths
     # prior to any joblib unpickling
-    model_id = full_path.split("/")[-1].split(":")[0]
-    eff_registry_path = registry_path or (DEFAULT_MODEL_DIR / "model_registry.json")
-    resolved_version = verify_directory_against_registry(
-        artifact_dir=download_dir,
+    resolved_version = verify_files_against_registry(
+        file_map={
+            "logistic_regression_tier.joblib": pipeline_file,
+            "label_encoder.joblib": encoder_file,
+            "logistic_regression_metadata.json": meta_file,
+        },
         model_id=model_id,
         version_label=str(version_label or ""),
         registry_path=eff_registry_path,
         allow_sanitized_metadata=True,
     )
-    if version_label == "local-production" and resolved_version:
+    if version_label in _DYNAMIC_ACTIVE_ALIASES and resolved_version:
         version_label = resolved_version
 
     feature_schema = None
@@ -678,4 +809,15 @@ def load_registered_model(
         artifact_source=full_path,
         artifact_dir=download_dir,
         feature_schema=feature_schema,
+    )
+
+
+def load_active_registered_model(
+    model_id: str = DEFAULT_ARTIFACT_NAME,
+    registry_path: Optional[Path] = None,
+) -> RegisteredModelContainer:
+    """Load the active production version declared in LocalModelRegistry after SHA256 verification."""
+    return load_registered_model(
+        artifact_address=f"{model_id}:local-production",
+        registry_path=registry_path,
     )

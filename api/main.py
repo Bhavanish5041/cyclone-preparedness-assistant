@@ -81,8 +81,8 @@ async def lifespan(app: FastAPI):
     app.state.orchestrator = orchestrator
     logger.info("Initialized ToolCallingOrchestrator with 7 deterministic tools.")
 
-    # Load verified model artifact
-    artifact_address = os.environ.get("WANDB_MODEL_ARTIFACT", "village-preparedness-classifier:v1.0.0")
+    # Load verified active model artifact (defaults to registry active_version via :local-production)
+    artifact_address = os.environ.get("WANDB_MODEL_ARTIFACT", "village-preparedness-classifier:local-production")
     try:
         model = load_registered_model(artifact_address=artifact_address)
         app.state.model_container = model

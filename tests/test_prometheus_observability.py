@@ -12,7 +12,11 @@ Verifies:
 - Prometheus configuration and Docker Compose integration validity.
 """
 
+import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 import time
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
@@ -35,6 +39,7 @@ from src.monitoring.prometheus_metrics import (
     MODEL_INFO,
     MODEL_LOADED,
     MODEL_PREDICTIONS_TIER_TOTAL,
+    get_metrics_response,
     get_normalized_endpoint,
     record_http_request,
     record_inference_error,
@@ -336,3 +341,67 @@ def test_primary_models_predict_records_error_metrics(client: TestClient):
 
     metrics_text = client.get("/metrics").text
     assert "NonExistentVillage999999" not in metrics_text
+
+
+def test_inference_error_counters_initialized_to_zero_and_observable_on_first_error():
+    """Verify all supported inference error counters start at 0.0 so a single error yields increase > 0."""
+    # Check in-process exposition includes every supported error_type label series
+    in_process_text = get_metrics_response().body.decode("utf-8")
+    for err_type in ALLOWED_ERROR_TYPES:
+        assert f'cyclone_model_inference_errors_total{{error_type="{err_type}"}}' in in_process_text
+
+    # Verify fresh module initialization -> pre-error sample 0.0 -> single error -> sample 1.0 -> delta 1.0 > 0
+    script = """
+import json
+from prometheus_client.parser import text_string_to_metric_families
+from src.monitoring.prometheus_metrics import (
+    ALLOWED_ERROR_TYPES,
+    get_metrics_response,
+    record_inference_error,
+)
+
+def parse_error_samples(payload: str) -> dict:
+    samples = {}
+    for family in text_string_to_metric_families(payload):
+        if family.name == "cyclone_model_inference_errors":
+            for s in family.samples:
+                if s.name == "cyclone_model_inference_errors_total":
+                    samples[s.labels["error_type"]] = float(s.value)
+    return samples
+
+sample_1 = parse_error_samples(get_metrics_response().body.decode("utf-8"))
+record_inference_error("not_found")
+sample_2 = parse_error_samples(get_metrics_response().body.decode("utf-8"))
+
+print(json.dumps({
+    "allowed": sorted(ALLOWED_ERROR_TYPES),
+    "sample_1": sample_1,
+    "sample_2": sample_2,
+}))
+"""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(PROJECT_ROOT)
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(PROJECT_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    result = json.loads(proc.stdout.strip())
+    sample_1 = result["sample_1"]
+    sample_2 = result["sample_2"]
+
+    for err_type in result["allowed"]:
+        assert err_type in sample_1, f"Missing pre-initialized error_type={err_type}"
+        assert sample_1[err_type] == 0.0
+        assert err_type in sample_2
+
+    assert sample_2["not_found"] == 1.0
+    # Prometheus increase([5m]) across two scrapes observes 0.0 -> 1.0 (delta = 1.0 > 0)
+    assert (sample_2["not_found"] - sample_1["not_found"]) == 1.0
+    assert (sample_2["not_found"] - sample_1["not_found"]) > 0.0
+    for err_type in result["allowed"]:
+        if err_type != "not_found":
+            assert sample_2[err_type] == 0.0

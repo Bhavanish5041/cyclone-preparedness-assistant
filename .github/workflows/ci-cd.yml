@@ -9,6 +9,7 @@ on:
     branches:
       - master
       - main
+      - feat/eda-and-inference-playground
   workflow_dispatch:
 
 permissions:

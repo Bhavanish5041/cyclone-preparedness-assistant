@@ -19,8 +19,11 @@ import pandas as pd
 
 from src.evaluation.fairness_gates import evaluate_container_fairness_shadow_gates
 from src.features.inference_features import engineer_inference_features
-from src.models.load_registered_model import RegisteredModelContainer, verify_directory_against_registry
-from src.models.registry.local_registry import DEFAULT_REGISTRY_PATH, LocalModelRegistry, resolve_artifact_path
+from src.models.load_registered_model import (
+    RegisteredModelContainer,
+    verify_files_against_registry,
+)
+from src.models.registry.local_registry import DEFAULT_REGISTRY_PATH, LocalModelRegistry
 
 logger = logging.getLogger("model_lifecycle")
 
@@ -79,16 +82,14 @@ def _load_verified_version_container(
             f"Refusing to load '{model_id}:{version}': artifact verification failed ({failed})."
         )
 
-    v_data = registry.get_model(model_id=model_id, version=version)
-    artifact_files = v_data.get("artifact_files", [])
-    pipeline_entry = next((af for af in artifact_files if "logistic_regression_tier.joblib" in str(af.get("path", ""))), None)
-    if pipeline_entry is None:
-        raise ExperimentGateError(f"Model '{model_id}:{version}' missing classifier pipeline artifact entry.")
+    file_map = registry.resolve_version_artifact_paths(model_id=model_id, version=version)
+    for req_name in ("logistic_regression_tier.joblib", "label_encoder.joblib", "logistic_regression_metadata.json"):
+        if req_name not in file_map:
+            raise ExperimentGateError(f"Model '{model_id}:{version}' missing required artifact '{req_name}'.")
 
-    artifact_dir = resolve_artifact_path(pipeline_entry["path"]).parent
-    # Verify directory checksums prior to any joblib.load
-    verify_directory_against_registry(
-        artifact_dir=artifact_dir,
+    # Verify per-file checksums & sizes against the registry manifest prior to any joblib.load
+    verify_files_against_registry(
+        file_map=file_map,
         model_id=model_id,
         version_label=version,
         registry_path=registry.registry_path,
@@ -97,16 +98,19 @@ def _load_verified_version_container(
 
     import joblib
 
-    pipe = joblib.load(artifact_dir / "logistic_regression_tier.joblib")
-    le = joblib.load(artifact_dir / "label_encoder.joblib")
-    meta = json.loads((artifact_dir / "logistic_regression_metadata.json").read_text(encoding="utf-8"))
+    pipeline_path = file_map["logistic_regression_tier.joblib"]
+    pipe = joblib.load(pipeline_path)
+    le = joblib.load(file_map["label_encoder.joblib"])
+    meta = json.loads(file_map["logistic_regression_metadata.json"].read_text(encoding="utf-8"))
+    if not hasattr(pipe, "named_steps") or "scaler" not in pipe.named_steps or "model" not in pipe.named_steps:
+        raise ExperimentGateError(f"Model '{model_id}:{version}' has invalid pipeline structure.")
     return RegisteredModelContainer(
         pipeline=pipe,
         label_encoder=le,
         metadata=meta,
         artifact_version=version,
-        artifact_source=str(artifact_dir),
-        artifact_dir=artifact_dir,
+        artifact_source=str(pipeline_path.parent),
+        artifact_dir=pipeline_path.parent,
     )
 
 
@@ -295,12 +299,31 @@ def promote_verified_candidate(
 
     reg = LocalModelRegistry(registry_path=registry_path)
     prev_champion = reg.data["models"][model_id]["active_version"]
+    v_data = reg.get_model(model_id=model_id, version=candidate_version)
+    if v_data.get("status") == "retired":
+        raise PromotionBlockedError(f"Promotion blocked: '{model_id}:{candidate_version}' is retired.")
+
+    # Verify the candidate model loads cleanly before mutating active_version
+    artifact_files = v_data.get("artifact_files", [])
+    has_classifier_pipeline = any(
+        isinstance(af, dict) and "logistic_regression_tier.joblib" in str(af.get("path", ""))
+        for af in artifact_files
+    )
+    if has_classifier_pipeline and candidate_container is None:
+        try:
+            _load_verified_version_container(registry=reg, model_id=model_id, version=candidate_version)
+        except Exception as exc:
+            raise PromotionBlockedError(
+                f"Promotion blocked: failed verified model load for '{model_id}:{candidate_version}': {exc}"
+            ) from exc
+
     history_entry = reg.promote_model(
         model_id=model_id,
         version=candidate_version,
         target_status="production",
         author=approved_by.strip(),
         note=note or f"Promoted {candidate_version} after passing B6 quality/integrity gates and shadow review.",
+        require_artifacts=True,
     )
     return {
         "outcome": "PROMOTED",
@@ -318,10 +341,20 @@ def rollback_to_verified_champion(
     reason: str,
     target_version: Optional[str] = None,
     author: str = "operator",
+    explicit_human_approval: bool = True,
     registry_path: Path = DEFAULT_REGISTRY_PATH,
     verify_health_fn: Optional[Callable[[RegisteredModelContainer], Tuple[bool, str]]] = None,
 ) -> Dict[str, Any]:
     """Safely roll back active champion to a checksum-verified, health-checked previous version."""
+    if not explicit_human_approval:
+        raise ModelRollbackError(
+            "Rollback blocked: explicit human sign-off (explicit_human_approval=True) is required."
+        )
+    if not isinstance(author, str) or not author.strip():
+        raise ModelRollbackError("Rollback blocked: non-empty human approver/author is required.")
+    if not isinstance(reason, str) or not reason.strip():
+        raise ModelRollbackError("Rollback blocked: explicit non-empty rollback reason is required.")
+
     reg = LocalModelRegistry(registry_path=registry_path)
     model_entry = reg.data.get("models", {}).get(model_id)
     if not model_entry:
@@ -346,6 +379,15 @@ def rollback_to_verified_champion(
 
     if resolved_target not in versions:
         raise ModelRollbackError(f"Rollback target '{resolved_target}' not found in registry.")
+    if resolved_target == current_active:
+        raise ModelRollbackError(f"Rollback target '{resolved_target}' is already the active production version.")
+
+    target_status = versions[resolved_target].get("status")
+    if target_status not in {"validated", "production"}:
+        raise ModelRollbackError(
+            f"OUTCOME_FAILED_INVALID_TARGET_STATUS: Rollback target '{model_id}:{resolved_target}' "
+            f"has status '{target_status}' (expected 'validated' or 'production')."
+        )
 
     # Validate checksums & sizes BEFORE activating target version
     checks = reg.validate_artifacts(model_id=model_id, version=resolved_target)
@@ -356,13 +398,22 @@ def rollback_to_verified_champion(
             f"due to checksum/artifact errors: {failed}"
         )
 
-    # Optionally load and health-probe target container before modifying registry state
-    if verify_health_fn is not None:
+    target_files = versions[resolved_target].get("artifact_files", [])
+    has_classifier_pipeline = any(
+        isinstance(af, dict) and "logistic_regression_tier.joblib" in str(af.get("path", ""))
+        for af in target_files
+    )
+
+    # Always verify classifier loading before modifying registry state; run verify_health_fn if supplied
+    if verify_health_fn is not None or has_classifier_pipeline:
         try:
             container = _load_verified_version_container(
                 registry=reg, model_id=model_id, version=resolved_target
             )
-            healthy, health_detail = verify_health_fn(container)
+            if verify_health_fn is not None:
+                healthy, health_detail = verify_health_fn(container)
+            else:
+                healthy, health_detail = True, "Verified container load succeeded"
         except Exception as exc:
             raise ModelRollbackError(
                 f"ROLLBACK_FAILED_UNHEALTHY_TARGET: Target '{resolved_target}' failed load/health probe: {exc}"
@@ -375,16 +426,17 @@ def rollback_to_verified_champion(
     history_entry = reg.rollback_model(
         model_id=model_id,
         target_version=resolved_target,
-        author=author,
-        note=f"Reason: {reason}",
+        author=author.strip(),
+        note=f"Reason: {reason.strip()}",
+        require_artifacts=True,
     )
     return {
         "outcome": "ROLLBACK_SUCCEEDED",
         "model_id": model_id,
         "from_version": current_active,
         "to_version": resolved_target,
-        "reason": reason,
-        "author": author,
+        "reason": reason.strip(),
+        "author": author.strip(),
         "artifact_checks": checks,
         "registry_event": history_entry,
     }

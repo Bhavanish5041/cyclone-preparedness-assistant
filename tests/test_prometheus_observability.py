@@ -41,21 +41,31 @@ from src.monitoring.prometheus_metrics import (
     MODEL_INFO,
     MODEL_LOADED,
     MODEL_PREDICTIONS_TIER_TOTAL,
+    SYNTHETIC_DATA_QUALITY_DEGRADED,
     SYNTHETIC_DATASET_DRIFT_DETECTED,
+    SYNTHETIC_DRIFT_DETECTED,
+    SYNTHETIC_DRIFT_EXPERIMENT_FAILURES_TOTAL,
+    SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL,
     SYNTHETIC_DRIFT_PROVENANCE,
     SYNTHETIC_DRIFT_REPORT_LOADED,
     SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL,
     SYNTHETIC_DRIFT_SHARE_RATIO,
+    SYNTHETIC_DRIFTED_FEATURES,
+    SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
     get_normalized_endpoint,
     get_prometheus_snapshot,
     record_http_request,
     record_inference_error,
     record_inference_success,
+    record_synthetic_drift_experiment_failure,
+    record_synthetic_drift_experiment_success,
     refresh_synthetic_drift_gauges_from_reports,
     sanitize_agreement_status,
     sanitize_drift_refresh_error_reason,
     sanitize_drift_scenario,
     sanitize_error_type,
+    sanitize_experiment_evaluation_status,
+    sanitize_experiment_failure_reason,
     sanitize_method,
     sanitize_tier,
     set_model_status,
@@ -386,6 +396,61 @@ def test_import_does_not_load_synthetic_drift_reports():
     assert state["live_registered"] is False
 
 
+def test_synthetic_failure_and_run_counters_preinitialized_for_promql_increase():
+    """Verify bounded scenario x reason/status series start at 0.0 so mixed 3-failure alerts count accurately."""
+    code = (
+        "import json\n"
+        "from prometheus_client import REGISTRY\n"
+        "import src.monitoring.prometheus_metrics as pm\n"
+        "def _collect_counter_samples(metric_prefix):\n"
+        "    out = []\n"
+        "    for f in REGISTRY.collect():\n"
+        "        for s in f.samples:\n"
+        "            if s.name == f'{metric_prefix}_total':\n"
+        "                out.append((dict(s.labels), float(s.value)))\n"
+        "    return out\n"
+        "fail_before = _collect_counter_samples('cyclone_synthetic_drift_experiment_failures')\n"
+        "run_before = _collect_counter_samples('cyclone_synthetic_drift_experiment_runs')\n"
+        "before_sum = sum(v for _, v in fail_before)\n"
+        "pm.record_synthetic_drift_experiment_failure('baseline_no_drift', reason='dependency_unavailable')\n"
+        "pm.record_synthetic_drift_experiment_failure('sudden_covariate_drift', reason='storage_error')\n"
+        "pm.record_synthetic_drift_experiment_failure('gradual_covariate_drift', reason='unexpected_error')\n"
+        "fail_after = _collect_counter_samples('cyclone_synthetic_drift_experiment_failures')\n"
+        "after_sum = sum(v for _, v in fail_after)\n"
+        "print(json.dumps({\n"
+        "    'fail_series_count': len(fail_before),\n"
+        "    'run_series_count': len(run_before),\n"
+        "    'fail_all_zero_on_import': all(v == 0.0 for _, v in fail_before),\n"
+        "    'run_all_zero_on_import': all(v == 0.0 for _, v in run_before),\n"
+        "    'fail_provenances': sorted(set(l['provenance'] for l, _ in fail_before)),\n"
+        "    'before_sum': before_sum,\n"
+        "    'after_sum': after_sum,\n"
+        "    'exact_three_series_delta': after_sum - before_sum,\n"
+        "    'gauge_samples': [\n"
+        "        s.name for f in REGISTRY.collect() for s in f.samples\n"
+        "        if s.name in ('cyclone_synthetic_drift_detected', 'cyclone_synthetic_drifted_features', 'cyclone_synthetic_data_quality_degraded')\n"
+        "    ],\n"
+        "}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    state = json.loads(proc.stdout.strip())
+    assert state["fail_series_count"] == 6 * 5
+    assert state["run_series_count"] == 6 * 3
+    assert state["fail_all_zero_on_import"] is True
+    assert state["run_all_zero_on_import"] is True
+    assert state["fail_provenances"] == ["synthetic_induced"]
+    assert state["before_sum"] == 0.0
+    assert state["after_sum"] == 3.0
+    assert state["exact_three_series_delta"] == 3.0
+    assert state["gauge_samples"] == []
+
+
 def test_synthetic_drift_metric_registration_and_no_duplicates():
     """Synthetic drift collectors are registered cleanly without duplicates or fake live drift metrics."""
     collectors = REGISTRY._names_to_collectors
@@ -394,6 +459,11 @@ def test_synthetic_drift_metric_registration_and_no_duplicates():
         "cyclone_synthetic_dataset_drift_detected",
         "cyclone_synthetic_drift_report_loaded",
         "cyclone_synthetic_drift_report_refresh_errors_total",
+        "cyclone_synthetic_drift_experiment_runs_total",
+        "cyclone_synthetic_drift_experiment_failures_total",
+        "cyclone_synthetic_drift_detected",
+        "cyclone_synthetic_drifted_features",
+        "cyclone_synthetic_data_quality_degraded",
     }
     for name in expected:
         assert name in collectors
@@ -407,14 +477,165 @@ def test_synthetic_drift_metric_registration_and_no_duplicates():
 
 
 def test_synthetic_drift_scenario_and_error_sanitization():
-    """Scenario and refresh error labels remain bounded to prevent cardinality explosion."""
+    """Scenario, status, and failure reason labels remain strictly bounded against cardinality explosion."""
     assert sanitize_drift_scenario("sudden_covariate_drift") == "sudden_covariate_drift"
     assert sanitize_drift_scenario("BASELine_No_Drift") == "baseline_no_drift"
-    assert sanitize_drift_scenario("arbitrary_unbounded_id_12345") == "other"
+    assert sanitize_drift_scenario("exp_synth_0123456789abcdef") == "other"
+    assert sanitize_drift_scenario("Panjikal_village_name") == "other"
+    assert sanitize_drift_scenario("dist_coast_km") == "other"
     assert sanitize_drift_scenario(None) == "other"
 
     assert sanitize_drift_refresh_error_reason("file_not_found") == "file_not_found"
     assert sanitize_drift_refresh_error_reason("unknown_error_xyz") == "other"
+
+    assert sanitize_experiment_evaluation_status("evaluated") == "EVALUATED"
+    assert sanitize_experiment_evaluation_status("insufficient_samples") == "INSUFFICIENT_SAMPLES"
+    assert sanitize_experiment_evaluation_status("exp_synth_999") == "other"
+
+    assert sanitize_experiment_failure_reason("dependency_unavailable") == "dependency_unavailable"
+    assert sanitize_experiment_failure_reason("/home/secret/path") == "other"
+
+
+def test_synthetic_experiment_prometheus_lifecycle_and_failure_isolation():
+    """Controlled Stage B recording updates synthetic_induced gauges accurately and clears stale gauges on failure."""
+    before_no_drift = SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+        scenario="baseline_no_drift",
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+        evaluation_status="EVALUATED",
+    )._value.get()
+    before_drift = SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+        scenario="sudden_covariate_drift",
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+        evaluation_status="EVALUATED",
+    )._value.get()
+    before_missing = SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+        scenario="missingness_data_quality_degradation",
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+        evaluation_status="EVALUATED",
+    )._value.get()
+    before_fail = SYNTHETIC_DRIFT_EXPERIMENT_FAILURES_TOTAL.labels(
+        scenario="sudden_covariate_drift",
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+        reason="dependency_unavailable",
+    )._value.get()
+
+    record_synthetic_drift_experiment_success(
+        {
+            "scenario_name": "baseline_no_drift",
+            "evaluation_status": "EVALUATED",
+            "dataset_drift_detected": False,
+            "drift_share": 0.0,
+            "drifted_feature_count": 0,
+            "data_quality_degradation_detected": False,
+        }
+    )
+    assert (
+        SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+            scenario="baseline_no_drift",
+            provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+            evaluation_status="EVALUATED",
+        )._value.get()
+        == before_no_drift + 1
+    )
+    assert (
+        SYNTHETIC_DRIFT_DETECTED.labels(
+            scenario="baseline_no_drift", provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        )._value.get()
+        == 0.0
+    )
+    assert (
+        SYNTHETIC_DATA_QUALITY_DEGRADED.labels(
+            scenario="baseline_no_drift", provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        )._value.get()
+        == 0.0
+    )
+
+    record_synthetic_drift_experiment_success(
+        {
+            "scenario_name": "missingness_data_quality_degradation",
+            "evaluation_status": "EVALUATED",
+            "dataset_drift_detected": False,
+            "drift_share": 0.0385,
+            "drifted_feature_count": 1,
+            "data_quality_degradation_detected": True,
+        }
+    )
+    assert (
+        SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+            scenario="missingness_data_quality_degradation",
+            provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+            evaluation_status="EVALUATED",
+        )._value.get()
+        == before_missing + 1
+    )
+    assert (
+        SYNTHETIC_DRIFT_DETECTED.labels(
+            scenario="missingness_data_quality_degradation", provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        )._value.get()
+        == 0.0
+    )
+    assert (
+        SYNTHETIC_DATA_QUALITY_DEGRADED.labels(
+            scenario="missingness_data_quality_degradation", provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        )._value.get()
+        == 1.0
+    )
+
+    record_synthetic_drift_experiment_success(
+        {
+            "scenario_name": "sudden_covariate_drift",
+            "evaluation_status": "EVALUATED",
+            "dataset_drift_detected": True,
+            "drift_share": 0.4615,
+            "drifted_feature_count": 12,
+            "data_quality_degradation_detected": False,
+        }
+    )
+    assert (
+        SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+            scenario="sudden_covariate_drift",
+            provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+            evaluation_status="EVALUATED",
+        )._value.get()
+        == before_drift + 1
+    )
+    assert (
+        SYNTHETIC_DRIFT_DETECTED.labels(
+            scenario="sudden_covariate_drift", provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        )._value.get()
+        == 1.0
+    )
+    assert (
+        SYNTHETIC_DRIFTED_FEATURES.labels(
+            scenario="sudden_covariate_drift", provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        )._value.get()
+        == 12.0
+    )
+
+    # Now simulate failure for sudden_covariate_drift: stale gauges must be removed so no fake drift remains
+    record_synthetic_drift_experiment_failure("sudden_covariate_drift", reason="dependency_unavailable")
+    assert (
+        SYNTHETIC_DRIFT_EXPERIMENT_FAILURES_TOTAL.labels(
+            scenario="sudden_covariate_drift",
+            provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+            reason="dependency_unavailable",
+        )._value.get()
+        == before_fail + 1
+    )
+    stale_samples = [
+        (f.name, s.labels)
+        for f in REGISTRY.collect()
+        for s in f.samples
+        if f.name in (
+            "cyclone_synthetic_drift_detected",
+            "cyclone_synthetic_drift_share_ratio",
+            "cyclone_synthetic_drifted_features",
+            "cyclone_synthetic_data_quality_degraded",
+        )
+        and s.labels.get("provenance") == SYNTHETIC_INDUCED_DRIFT_PROVENANCE
+        and s.labels.get("scenario") == "sudden_covariate_drift"
+    ]
+    assert stale_samples == []
 
 
 def test_explicit_refresh_updates_synthetic_gauges_and_provenance(client: TestClient, tmp_path: Path):
@@ -527,16 +748,19 @@ def test_refresh_handles_missing_malformed_and_non_synthetic_reports(tmp_path: P
 
 
 def test_stage_a_alert_rules_compatible_and_ignore_synthetic_drift():
-    """All active Stage A alert rules map to live collectors and cannot fire from synthetic drift gauges."""
+    """Production alert group ignores synthetic metrics, and synthetic alert group is strictly isolated."""
     assert PROMETHEUS_ALERTS_PATH.is_file()
     with open(PROMETHEUS_ALERTS_PATH, "r", encoding="utf-8") as f:
         alerts_doc = yaml.safe_load(f)
 
     collectors = set(REGISTRY._names_to_collectors.keys())
-    rules = [rule for grp in alerts_doc["groups"] for rule in grp["rules"]]
-    assert len(rules) == 5
+    groups_by_name = {grp["name"]: grp["rules"] for grp in alerts_doc["groups"]}
+    assert "cyclone_mlops_alerts" in groups_by_name
+    assert "cyclone_synthetic_drift_experiment_alerts" in groups_by_name
 
-    for rule in rules:
+    prod_rules = groups_by_name["cyclone_mlops_alerts"]
+    assert len(prod_rules) == 5
+    for rule in prod_rules:
         expr = rule["expr"]
         metric_names = set(re.findall(r"cyclone_[a-z0-9_]+", expr))
         assert metric_names, f"No cyclone_* metric found in rule {rule['alert']}"
@@ -547,6 +771,23 @@ def test_stage_a_alert_rules_compatible_and_ignore_synthetic_drift():
                 f"Active alert rule {rule['alert']} must not trigger on synthetic metric {m}"
             )
             assert m != "cyclone_dataset_drift_detected"
+
+    synth_rules = groups_by_name["cyclone_synthetic_drift_experiment_alerts"]
+    assert len(synth_rules) == 3
+    for rule in synth_rules:
+        assert rule["labels"].get("category") == "synthetic_experiment"
+        assert rule["labels"].get("provenance") == "synthetic_induced"
+        assert rule["labels"].get("severity") != "critical"
+        assert "SYNTHETIC EXPERIMENT" in rule["annotations"]["summary"].upper()
+        assert rule.get("for")
+        expr = rule["expr"]
+        assert 'provenance="synthetic_induced"' in expr
+        assert "== 1" in expr or ">= 3" in expr
+        metric_names = set(re.findall(r"cyclone_[a-z0-9_]+", expr))
+        assert metric_names
+        for m in metric_names:
+            assert m.startswith("cyclone_synthetic_")
+            assert m in collectors
 
 
 def test_grafana_provisioning_hardened_and_consistent():
@@ -614,21 +855,35 @@ def test_grafana_dashboard_queries_backed_and_provenance_safe():
         "cyclone_synthetic_drift_report_loaded": set(),
         "cyclone_synthetic_drift_share_ratio": {"scenario", "provenance"},
         "cyclone_synthetic_dataset_drift_detected": {"scenario", "provenance"},
+        "cyclone_synthetic_drift_experiment_runs_total": {"scenario", "provenance", "evaluation_status"},
+        "cyclone_synthetic_drift_experiment_failures_total": {"scenario", "provenance", "reason"},
+        "cyclone_synthetic_drift_detected": {"scenario", "provenance"},
+        "cyclone_synthetic_drifted_features": {"scenario", "provenance"},
+        "cyclone_synthetic_data_quality_degraded": {"scenario", "provenance"},
         "cyclone_geo_coverage_percentage": set(),
         "cyclone_geo_coverage_units_by_status": {"district", "assignment_status"},
         "cyclone_decision_fallback_assessments_total": {"reason"},
         "cyclone_decision_incomplete_data_assessments_total": {"stage"},
     }
 
-    target_panels = [p for p in dash.get("panels", []) if p.get("type") != "row" and p.get("targets")]
-    assert len(target_panels) == 18
+    all_panels = dash.get("panels", [])
+    panel_ids = [p["id"] for p in all_panels]
+    assert len(panel_ids) == len(set(panel_ids)), "Dashboard panel IDs must be unique"
+    row_titles = {p["id"]: p["title"] for p in all_panels if p.get("type") == "row"}
+    assert "SYNTHETIC EXPERIMENTS" in row_titles.get(106, "")
 
-    synthetic_panel_ids = {13, 14, 15}
+    target_panels = [p for p in all_panels if p.get("type") != "row" and p.get("targets")]
+    assert len(target_panels) == 25
+
+    offline_synthetic_panel_ids = {13, 14, 15}
+    stage_c_synthetic_panel_ids = {20, 21, 22, 23, 24, 25, 26}
+    synthetic_panel_ids = offline_synthetic_panel_ids | stage_c_synthetic_panel_ids
     for panel in target_panels:
         title = panel["title"]
         is_synthetic_panel = panel["id"] in synthetic_panel_ids
         if is_synthetic_panel:
             assert "SYNTHETIC" in title.upper() or "OFFLINE" in title.upper()
+            assert "NOT live" in panel.get("description", "") or "NOT live" in title or "OFFLINE" in title
 
         for target in panel["targets"]:
             ds_uid = target["datasource"]["uid"]
@@ -644,10 +899,13 @@ def test_grafana_dashboard_queries_backed_and_provenance_safe():
                 assert m not in ("cyclone_dataset_drift_detected", "cyclone_drift_share_ratio"), (
                     f"Panel '{title}' must not query legacy/live drift metric {m}"
                 )
-                if is_synthetic_panel:
+                if panel["id"] in offline_synthetic_panel_ids:
                     assert m.startswith("cyclone_synthetic_"), f"Synthetic panel '{title}' mixed live metric {m}"
                     if m != "cyclone_synthetic_drift_report_loaded":
                         assert 'provenance="synthetic_experiment"' in expr
+                elif panel["id"] in stage_c_synthetic_panel_ids:
+                    assert m.startswith("cyclone_synthetic_"), f"Stage C panel '{title}' mixed live metric {m}"
+                    assert 'provenance="synthetic_induced"' in expr
                 else:
                     assert not m.startswith("cyclone_synthetic_"), f"Live panel '{title}' mixed synthetic metric {m}"
 
@@ -658,11 +916,25 @@ def test_grafana_dashboard_queries_backed_and_provenance_safe():
                         f"Panel '{title}' uses invalid label(s) {used_keys} for metric {m}"
                     )
 
-    # Confirm explicit unavailable live-drift notice panel exists
+    # Confirm explicit unavailable live-drift notice panel and accurate row references
     text_panels = [p for p in dash.get("panels", []) if p.get("type") == "text"]
     assert len(text_panels) == 1
     notice_md = text_panels[0]["options"]["content"]
     assert "UNAVAILABLE" in notice_md and "Not Yet Implemented" in notice_md
+    assert "Row `103`" in notice_md and "Row `106`" in notice_md
+
+    # Confirm Panel 26 cleanly separates drift share ratio (right percentunit axis) from feature/run counts (left short axis)
+    panel_26 = next(p for p in all_panels if p["id"] == 26)
+    p26_fc = panel_26["fieldConfig"]
+    assert p26_fc["defaults"]["unit"] == "short"
+    assert p26_fc["defaults"]["custom"]["axisPlacement"] == "left"
+    overrides = p26_fc.get("overrides", [])
+    assert len(overrides) == 1
+    assert overrides[0]["matcher"] == {"id": "byFrameRefID", "options": "A"}
+    override_props = {prop["id"]: prop["value"] for prop in overrides[0]["properties"]}
+    assert override_props["unit"] == "percentunit"
+    assert override_props["custom.axisPlacement"] == "right"
+    assert override_props["min"] == 0 and override_props["max"] == 1
 
 
 def test_docker_compose_prometheus_and_grafana_hardened():

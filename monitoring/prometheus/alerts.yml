@@ -101,3 +101,52 @@ groups:
       #      which would trigger false production drift alerts on boot.
       # Re-enable only after live production drift telemetry is implemented with
       # an explicit live-origin discriminator (e.g. `origin="live"`).
+
+  - name: cyclone_synthetic_drift_experiment_alerts
+    rules:
+      - alert: SyntheticDriftExperimentDriftDetected
+        expr: cyclone_synthetic_drift_detected{provenance="synthetic_induced"} == 1
+        for: 1m
+        labels:
+          severity: info
+          category: synthetic_experiment
+          provenance: synthetic_induced
+        annotations:
+          summary: "SYNTHETIC EXPERIMENT ONLY: Drift detected in scenario {{ $labels.scenario }}"
+          description: >
+            Controlled synthetic drift experiment '{{ $labels.scenario }}' (provenance=synthetic_induced)
+            crossed the dataset drift share threshold. This is NOT live production drift and does NOT
+            indicate a production model incident.
+
+      - alert: SyntheticDriftExperimentDataQualityDegraded
+        expr: cyclone_synthetic_data_quality_degraded{provenance="synthetic_induced"} == 1
+        for: 1m
+        labels:
+          severity: info
+          category: synthetic_experiment
+          provenance: synthetic_induced
+        annotations:
+          summary: "SYNTHETIC EXPERIMENT ONLY: Schema/data-quality degradation in scenario {{ $labels.scenario }}"
+          description: >
+            Controlled synthetic drift experiment '{{ $labels.scenario }}' (provenance=synthetic_induced)
+            failed strict schema or missing-value quality gates. Distinct from statistical covariate drift
+            and does NOT represent live production traffic.
+
+      - alert: SyntheticDriftExperimentRepeatedFailures
+        expr: >
+          sum(
+            increase(
+              cyclone_synthetic_drift_experiment_failures_total{provenance="synthetic_induced"}[15m]
+            )
+          ) >= 3
+        for: 1m
+        labels:
+          severity: warning
+          category: synthetic_experiment
+          provenance: synthetic_induced
+        annotations:
+          summary: "SYNTHETIC EXPERIMENT: Repeated controlled drift experiment failures"
+          description: >
+            Three or more Stage B controlled synthetic drift experiment executions failed in the
+            last 15 minutes (for example baseline artifact unavailable or invalid). Isolated from
+            live /api/models/predict inference error alerts.

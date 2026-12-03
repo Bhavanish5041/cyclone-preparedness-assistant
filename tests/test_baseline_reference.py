@@ -23,7 +23,9 @@ from src.monitoring.baseline_reference import (
     build_kmeans_baseline,
     compute_categorical_summary,
     compute_numeric_summary,
+    compute_psi_from_histogram_spec,
     compute_psi_histogram_spec,
+    evaluate_dataframe_against_baseline,
     save_baseline_artifact,
     validate_classifier_baseline_artifact,
     validate_kmeans_baseline_artifact,
@@ -478,3 +480,85 @@ def test_kmeans_validator_completeness_and_mismatch_rejection(tmp_path: Path):
     r_cl_extra = validate_kmeans_baseline_artifact(f_cl_extra)
     assert r_cl_extra.is_valid is False
     assert any("kmeans_cluster_proportions contains unexpected key" in e and "4" in e for e in r_cl_extra.errors)
+
+
+def test_psi_from_persisted_baseline_histogram_and_dataframe_eval(classifier_baseline: ClassifierBaselineArtifact):
+    """PSI and drift checks execute directly against persisted Stage 1 baseline JSON specs."""
+    df_mod = pd.read_parquet(MODELLING_PATH)
+    meta = load_model_metadata(METADATA_PATH)
+    train_df = df_mod.iloc[meta["split_indices"]["train"]][MODEL_FEATURES]
+    test_df = df_mod.iloc[meta["split_indices"]["test"]][MODEL_FEATURES]
+
+    # 1. Exact parity on in-range train split and low PSI on held-out test split
+    dist_hist = classifier_baseline.numerical_feature_statistics["dist_coast_km"].psi_histogram
+    assert compute_psi_from_histogram_spec(dist_hist, train_df["dist_coast_km"]) == pytest.approx(0.0, abs=1e-12)
+    assert compute_psi_from_histogram_spec(dist_hist, test_df["dist_coast_km"]) < 0.15
+
+    # NaN / Inf filtered cleanly; out-of-range tail shift detected; constant spec guarded
+    shifted_vals = np.concatenate([test_df["dist_coast_km"].to_numpy() + 120.0, [np.nan, np.inf]])
+    assert compute_psi_from_histogram_spec(dist_hist, shifted_vals) > 0.25
+
+    const_spec = compute_psi_histogram_spec(np.full(50, 5.0))
+    assert compute_psi_from_histogram_spec(const_spec, np.full(30, 5.0)) == 0.0
+    assert compute_psi_from_histogram_spec(const_spec, np.full(30, 12.0)) > 0.25
+
+    # 2. Full baseline-vs-batch DataDriftReport (23 numerical PSI + 3 categorical Chi-square/PSI)
+    rep_nominal = evaluate_dataframe_against_baseline(classifier_baseline, test_df)
+    assert rep_nominal.status == "EVALUATED"
+    assert rep_nominal.numerical_features_evaluated == 23
+    assert rep_nominal.categorical_features_evaluated == 3
+    assert rep_nominal.total_features_evaluated == 26
+    assert rep_nominal.dataset_drift_detected is False
+
+    # 3. Shifted DataFrame triggers baseline-backed drift without needing raw training data
+    shifted_df = test_df.copy()
+    for col in [
+        "dist_coast_km",
+        "elevation_mean",
+        "coastal_risk_score",
+        "cvi_physical",
+        "cvi_social",
+        "vulnerable_pop_share",
+        "log1p_population",
+        "log1p_dist_nearest_shelter_km",
+        "log1p_dist_nearest_hospital_km",
+        "infra_composite",
+    ]:
+        shifted_df[col] = shifted_df[col] + 5.0
+    shifted_df["bus_connectivity"] = 0
+    rep_shifted = evaluate_dataframe_against_baseline(classifier_baseline, shifted_df)
+    assert rep_shifted.dataset_drift_detected is True
+    assert rep_shifted.per_feature_drift["bus_connectivity"].feature_type == "categorical"
+    assert rep_shifted.per_feature_drift["bus_connectivity"].drift_detected is True
+
+    # 4. Small sample guard and missing column validation against persisted baseline
+    rep_tiny = evaluate_dataframe_against_baseline(classifier_baseline, test_df.iloc[:10])
+    assert rep_tiny.status == "INSUFFICIENT_SAMPLES"
+    assert rep_tiny.dataset_drift_detected is False
+
+    with pytest.raises(ValueError, match="missing required baseline features"):
+        evaluate_dataframe_against_baseline(classifier_baseline, test_df.drop(columns=["dist_coast_km"]))
+
+    # 5. Boolean binary column normalization against persisted {"0", "1"} baseline categories
+    bool_test_df = test_df.copy()
+    bool_test_df["bus_connectivity"] = bool_test_df["bus_connectivity"].astype(bool)
+    rep_bool = evaluate_dataframe_against_baseline(classifier_baseline, bool_test_df)
+    bus_res = rep_bool.per_feature_drift["bus_connectivity"]
+    assert bus_res.status == "EVALUATED"
+    assert bus_res.drift_detected is False
+    assert bus_res.psi < 0.05
+    assert bus_res.p_value > 0.05
+
+    # 6. Feature coverage guard on persisted baseline evaluation (partial missingness < 50% coverage)
+    sparse_cov_df = test_df.iloc[:30].copy()
+    for col in MODEL_FEATURES[:18]:
+        sparse_cov_df.loc[sparse_cov_df.index[:15], col] = np.nan
+    for col in MODEL_FEATURES[18:]:
+        if col not in CATEGORICAL_FEATURES:
+            sparse_cov_df[col] = sparse_cov_df[col] + 50.0
+    rep_low_cov = evaluate_dataframe_against_baseline(classifier_baseline, sparse_cov_df, min_evaluated_ratio=0.5)
+    assert rep_low_cov.status == "INSUFFICIENT_SAMPLES"
+    assert rep_low_cov.dataset_drift_detected is False
+    assert rep_low_cov.requested_features_count == 26
+    assert rep_low_cov.total_features_evaluated == 8
+    assert rep_low_cov.insufficient_features_count == 18

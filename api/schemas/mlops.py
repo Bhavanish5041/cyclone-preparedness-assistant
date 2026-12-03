@@ -1,7 +1,13 @@
 """Pydantic schemas for read-only Phase 3 MLOps dashboard endpoints."""
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from src.monitoring.synthetic_drift import (
+    DEFAULT_SCENARIO_ORDER,
+    MAX_SYNTHETIC_EXPERIMENT_SAMPLE_SIZE,
+    SCENARIO_SPECS,
+)
 
 
 class ReportEnvelope(BaseModel):
@@ -142,3 +148,129 @@ class MlopsSummaryResponse(BaseModel):
     baseline_reference: BaselineReferenceSummary
     unavailable_capabilities: Dict[str, Any]
     prometheus: Dict[str, Any]
+
+
+class SyntheticDriftExperimentRequest(BaseModel):
+    """Request payload to execute a controlled Stage B synthetic data drift experiment."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_name: str = Field(
+        ...,
+        description="Named synthetic drift scenario from SCENARIO_SPECS.",
+    )
+    sample_size: int = Field(
+        default=500,
+        ge=1,
+        le=MAX_SYNTHETIC_EXPERIMENT_SAMPLE_SIZE,
+        description="Synthetic batch size to sample from the Stage 1 reference pool (1..5000).",
+    )
+    random_seed: int = Field(
+        default=42,
+        ge=0,
+        le=2147483647,
+        description="Deterministic random seed controlling sampling and synthetic perturbations.",
+    )
+
+    @field_validator("scenario_name")
+    @classmethod
+    def _validate_scenario_name(cls, value: str) -> str:
+        if value not in SCENARIO_SPECS:
+            supported = ", ".join(DEFAULT_SCENARIO_ORDER)
+            raise ValueError(f"Unsupported synthetic drift scenario '{value}'. Must be one of: {supported}")
+        return value
+
+    @field_validator("sample_size", "random_seed", mode="before")
+    @classmethod
+    def _reject_boolean_ints(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("Boolean values are not valid for integer parameters")
+        return value
+
+
+class SyntheticExperimentFeatureResult(BaseModel):
+    """Per-feature statistical drift result returned by a Stage B synthetic experiment."""
+
+    feature: str
+    feature_type: str
+    test_method: str
+    status: str
+    psi: float
+    statistic: float
+    p_value: Optional[float] = None
+    adjusted_p_value: Optional[float] = None
+    correction_method: Optional[str] = None
+    drift_detected: bool
+    reference_sample_count: int
+    current_sample_count: int
+    notes: str = ""
+
+
+class SyntheticDriftExperimentReport(BaseModel):
+    """Structured Stage B synthetic drift experiment report with explicit SYNTHETIC_INDUCED provenance."""
+
+    experiment_id: str
+    scenario_name: str
+    random_seed: int
+    sample_size: int
+    baseline_identifier: str
+    baseline_version: str
+    baseline_artifact_checksum: str
+    timestamp_utc: str
+    provenance: str
+    is_synthetic: bool
+    disclaimer: str
+    evaluation_status: str
+    dataset_drift_detected: bool
+    drift_share: float
+    drift_threshold: float
+    min_samples_required: int
+    min_evaluated_ratio: float
+    correction_method: Optional[str] = None
+    requested_features_count: int
+    evaluated_feature_count: int
+    numerical_features_evaluated: int
+    categorical_features_evaluated: int
+    insufficient_feature_count: int
+    drifted_feature_count: int
+    drifted_features: List[str]
+    feature_results: List[SyntheticExperimentFeatureResult]
+    skipped_features: List[str]
+    schema_validation: Dict[str, Any]
+    schema_valid: bool
+    data_quality_status: str
+    data_quality_degradation_detected: bool
+    scenario_metadata: Dict[str, Any]
+    limitations: List[str]
+
+
+class SyntheticDriftExperimentSummaryItem(BaseModel):
+    """Compact summary entry for a stored Stage B synthetic drift experiment."""
+
+    experiment_id: str
+    scenario_name: str
+    random_seed: int
+    sample_size: int
+    timestamp_utc: str
+    provenance: str
+    is_synthetic: bool
+    evaluation_status: str
+    dataset_drift_detected: bool
+    schema_valid: bool
+    data_quality_status: str
+    data_quality_degradation_detected: bool
+    drift_share: float
+    drifted_feature_count: int
+    evaluated_feature_count: int
+    baseline_identifier: str
+
+
+class SyntheticDriftExperimentListResponse(BaseModel):
+    """Response payload listing bounded stored Stage B synthetic drift experiments."""
+
+    provenance: str
+    is_synthetic: bool
+    disclaimer: str
+    supported_scenarios: List[str]
+    total_stored: int
+    experiments: List[SyntheticDriftExperimentSummaryItem]

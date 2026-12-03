@@ -61,7 +61,20 @@ ALLOWED_SYNTHETIC_DRIFT_SCENARIOS: Set[str] = {
     "synthetic_cyclone_impact_shift",
     "other",
 }
-ALLOWED_DRIFT_PROVENANCES: Set[str] = {"synthetic_experiment"}
+ALLOWED_DRIFT_PROVENANCES: Set[str] = {"synthetic_experiment", "synthetic_induced"}
+ALLOWED_EXPERIMENT_EVALUATION_STATUSES: Set[str] = {
+    "EVALUATED",
+    "INSUFFICIENT_SAMPLES",
+    "other",
+}
+ALLOWED_EXPERIMENT_FAILURE_REASONS: Set[str] = {
+    "dependency_unavailable",
+    "validation_error",
+    "storage_error",
+    "unexpected_error",
+    "other",
+}
+SYNTHETIC_INDUCED_DRIFT_PROVENANCE = "synthetic_induced"
 ALLOWED_DRIFT_REFRESH_ERROR_REASONS: Set[str] = {
     "file_not_found",
     "json_decode_error",
@@ -204,6 +217,51 @@ SYNTHETIC_DRIFT_REPORT_REFRESH_ERRORS_TOTAL = Counter(
     ["reason"],
 )
 
+SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL = Counter(
+    "cyclone_synthetic_drift_experiment_runs_total",
+    (
+        "Total completed controlled synthetic drift experiments by bounded scenario, provenance, "
+        "and statistical evaluation status; NOT live production traffic"
+    ),
+    ["scenario", "provenance", "evaluation_status"],
+)
+
+SYNTHETIC_DRIFT_EXPERIMENT_FAILURES_TOTAL = Counter(
+    "cyclone_synthetic_drift_experiment_failures_total",
+    (
+        "Total failed controlled synthetic drift experiment executions by bounded scenario, "
+        "provenance, and sanitized failure reason; distinct from detected drift"
+    ),
+    ["scenario", "provenance", "reason"],
+)
+
+SYNTHETIC_DRIFT_DETECTED = Gauge(
+    "cyclone_synthetic_drift_detected",
+    (
+        "Latest controlled synthetic drift experiment statistical drift flag "
+        "(1.0 = drift detected, 0.0 = no dataset drift); NOT live production drift"
+    ),
+    ["scenario", "provenance"],
+)
+
+SYNTHETIC_DRIFTED_FEATURES = Gauge(
+    "cyclone_synthetic_drifted_features",
+    (
+        "Drifted feature count in latest controlled synthetic drift experiment; "
+        "NOT live production telemetry"
+    ),
+    ["scenario", "provenance"],
+)
+
+SYNTHETIC_DATA_QUALITY_DEGRADED = Gauge(
+    "cyclone_synthetic_data_quality_degraded",
+    (
+        "Latest controlled synthetic drift experiment schema/data-quality degradation flag "
+        "(1.0 = schema validation failed, 0.0 = schema passed); independent of statistical drift"
+    ),
+    ["scenario", "provenance"],
+)
+
 GEO_COVERAGE_TOTAL_UNITS = Gauge(
     "cyclone_geo_coverage_total_units",
     "Total geographic administrative units loaded in the decision support dataset",
@@ -256,6 +314,19 @@ for _err_type in ("runtime_error", "model_unavailable", "other", "validation_err
 DECISION_FALLBACK_ASSESSMENTS_TOTAL.labels(reason="out_of_study_area").inc(0)
 DECISION_INCOMPLETE_DATA_ASSESSMENTS_TOTAL.labels(stage="advisory_evaluation").inc(0)
 DECISION_INCOMPLETE_DATA_ASSESSMENTS_TOTAL.labels(stage="priority_band_ranking").inc(0)
+for _synth_scenario in sorted(ALLOWED_SYNTHETIC_DRIFT_SCENARIOS):
+    for _synth_eval_status in sorted(ALLOWED_EXPERIMENT_EVALUATION_STATUSES):
+        SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+            scenario=_synth_scenario,
+            provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+            evaluation_status=_synth_eval_status,
+        ).inc(0)
+    for _synth_reason in sorted(ALLOWED_EXPERIMENT_FAILURE_REASONS):
+        SYNTHETIC_DRIFT_EXPERIMENT_FAILURES_TOTAL.labels(
+            scenario=_synth_scenario,
+            provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+            reason=_synth_reason,
+        ).inc(0)
 
 
 # ------------------------------------------------------------------------------
@@ -328,6 +399,22 @@ def sanitize_drift_refresh_error_reason(reason: Optional[str]) -> str:
         return "other"
     r = str(reason).strip().lower()
     return r if r in ALLOWED_DRIFT_REFRESH_ERROR_REASONS else "other"
+
+
+def sanitize_experiment_evaluation_status(evaluation_status: Optional[str]) -> str:
+    """Ensure synthetic drift experiment evaluation status stays bounded."""
+    if not evaluation_status:
+        return "other"
+    s = str(evaluation_status).strip().upper()
+    return s if s in ALLOWED_EXPERIMENT_EVALUATION_STATUSES else "other"
+
+
+def sanitize_experiment_failure_reason(reason: Optional[str]) -> str:
+    """Ensure synthetic drift experiment execution failure reason stays bounded."""
+    if not reason:
+        return "other"
+    r = str(reason).strip().lower()
+    return r if r in ALLOWED_EXPERIMENT_FAILURE_REASONS else "other"
 
 
 def sanitize_district(district: Optional[str]) -> str:
@@ -589,6 +676,71 @@ def _parse_synthetic_drift_scenarios(payload: Any) -> Tuple[Optional[List[Tuple[
     return parsed, None
 
 
+def _clear_synthetic_induced_scenario_gauges(scenario_label: str) -> None:
+    """Remove stale synthetic_induced scenario gauges so failed runs never leave misleading values."""
+    for gauge in (
+        SYNTHETIC_DRIFT_DETECTED,
+        SYNTHETIC_DRIFT_SHARE_RATIO,
+        SYNTHETIC_DRIFTED_FEATURES,
+        SYNTHETIC_DATA_QUALITY_DEGRADED,
+    ):
+        try:
+            gauge.remove(scenario_label, SYNTHETIC_INDUCED_DRIFT_PROVENANCE)
+        except KeyError:
+            pass
+
+
+def record_synthetic_drift_experiment_success(report: Dict[str, Any]) -> None:
+    """Update controlled synthetic drift experiment metrics from a completed Stage B report."""
+    scenario_label = sanitize_drift_scenario(report.get("scenario_name"))
+    eval_status = sanitize_experiment_evaluation_status(report.get("evaluation_status"))
+
+    drift_detected = 1.0 if bool(report.get("dataset_drift_detected")) else 0.0
+    raw_share = float(report.get("drift_share", 0.0))
+    share_val = min(1.0, max(0.0, raw_share)) if math.isfinite(raw_share) else 0.0
+    raw_drifted_count = int(report.get("drifted_feature_count", 0))
+    drifted_count = float(max(0, raw_drifted_count))
+    dq_degraded = 1.0 if bool(report.get("data_quality_degradation_detected")) else 0.0
+
+    SYNTHETIC_DRIFT_EXPERIMENT_RUNS_TOTAL.labels(
+        scenario=scenario_label,
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+        evaluation_status=eval_status,
+    ).inc()
+    SYNTHETIC_DRIFT_DETECTED.labels(
+        scenario=scenario_label,
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+    ).set(drift_detected)
+    SYNTHETIC_DRIFT_SHARE_RATIO.labels(
+        scenario=scenario_label,
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+    ).set(share_val)
+    SYNTHETIC_DRIFTED_FEATURES.labels(
+        scenario=scenario_label,
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+    ).set(drifted_count)
+    SYNTHETIC_DATA_QUALITY_DEGRADED.labels(
+        scenario=scenario_label,
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+    ).set(dq_degraded)
+
+
+def record_synthetic_drift_experiment_failure(
+    scenario: Optional[str],
+    reason: str = "unexpected_error",
+) -> None:
+    """Record controlled experiment execution failure and clear stale gauges for that scenario."""
+    scenario_label = sanitize_drift_scenario(scenario)
+    reason_label = sanitize_experiment_failure_reason(reason)
+
+    _clear_synthetic_induced_scenario_gauges(scenario_label)
+    SYNTHETIC_DRIFT_EXPERIMENT_FAILURES_TOTAL.labels(
+        scenario=scenario_label,
+        provenance=SYNTHETIC_INDUCED_DRIFT_PROVENANCE,
+        reason=reason_label,
+    ).inc()
+
+
 def refresh_synthetic_drift_gauges_from_reports(
     summary_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
@@ -671,6 +823,8 @@ def _collect_synthetic_drift_snapshot() -> Dict[str, Any]:
                 "cyclone_synthetic_drift_share_ratio",
                 "cyclone_synthetic_dataset_drift_detected",
             ):
+                if labels.get("provenance", SYNTHETIC_DRIFT_PROVENANCE) != SYNTHETIC_DRIFT_PROVENANCE:
+                    continue
                 sc_name = labels.get("scenario", "other")
                 entry = synthetic_scenarios.setdefault(
                     sc_name,

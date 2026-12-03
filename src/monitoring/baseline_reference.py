@@ -35,11 +35,22 @@ from src.models.registry.local_registry import DEFAULT_REGISTRY_PATH, compute_fi
 from src.models.train_and_serialize_logistic_model import MODEL_FEATURES, make_70_15_15_splits
 from src.monitoring.model_quality import (
     CATEGORICAL_FEATURES,
+    DEFAULT_CORRECTION_METHOD,
     DEFAULT_ENCODER_PATH,
     DEFAULT_METADATA_PATH,
+    DEFAULT_MIN_DRIFT_SAMPLES,
+    DEFAULT_MIN_EVALUATED_RATIO,
     DEFAULT_PIPELINE_PATH,
+    DEFAULT_PSI_ALERT_THRESHOLD,
     TARGET_CLASSES,
+    DataDriftReport,
+    FeatureDriftResult,
     FeatureSchemaValidator,
+    _clean_numeric_1d,
+    _finalize_data_drift_report,
+    _psi_from_counts,
+    _validate_drift_controls,
+    compute_categorical_drift,
     load_model_metadata,
 )
 
@@ -737,6 +748,171 @@ def save_baseline_artifact(
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(artifact.model_dump_json(indent=2) + "\n")
     return output_path
+
+
+def compute_psi_from_histogram_spec(
+    histogram_spec: Union[PsiHistogramSpec, Dict[str, Any]],
+    current_values: Any,
+) -> float:
+    """Calculate PSI directly against a persisted Stage 1 PsiHistogramSpec without raw reference rows."""
+    spec = (
+        histogram_spec
+        if isinstance(histogram_spec, PsiHistogramSpec)
+        else PsiHistogramSpec.model_validate(histogram_spec)
+    )
+    if len(spec.counts) == 0 or len(spec.bin_edges) != len(spec.counts) + 1:
+        raise ValueError("Invalid PsiHistogramSpec: bin_edges length must equal counts length + 1.")
+    edges = np.asarray(spec.bin_edges, dtype=float)
+    if not np.all(np.isfinite(edges)) or np.any(np.diff(edges) <= 0.0):
+        raise ValueError("Invalid PsiHistogramSpec: bin_edges must be finite and strictly increasing.")
+
+    cur = _clean_numeric_1d(current_values, field_name="current_values")
+    if len(cur) == 0 or sum(spec.counts) <= 0:
+        return 0.0
+
+    eps = float(spec.epsilon_smoothing)
+    if len(spec.counts) == 1:
+        # Constant baseline feature stored as a single centered interval [edges[0], edges[1]].
+        lo, hi = float(edges[0]), float(edges[1])
+        in_band = int(np.sum((cur >= lo) & (cur <= hi)))
+        out_band = int(len(cur) - in_band)
+        if out_band == 0:
+            return 0.0
+        return _psi_from_counts([spec.counts[0], 0], [in_band, out_band], eps=eps)
+
+    open_edges = edges.copy()
+    open_edges[0] = -np.inf
+    open_edges[-1] = np.inf
+    cur_counts, _ = np.histogram(cur, bins=open_edges)
+    return _psi_from_counts(spec.counts, cur_counts, eps=eps)
+
+
+def evaluate_dataframe_against_baseline(
+    baseline: Union[ClassifierBaselineArtifact, KMeansBaselineArtifact, Dict[str, Any]],
+    current_df: pd.DataFrame,
+    *,
+    alpha: float = 0.05,
+    psi_threshold: float = DEFAULT_PSI_ALERT_THRESHOLD,
+    drift_share_threshold: float = 0.33,
+    min_samples: int = DEFAULT_MIN_DRIFT_SAMPLES,
+    min_evaluated_ratio: float = DEFAULT_MIN_EVALUATED_RATIO,
+    correction: Optional[str] = DEFAULT_CORRECTION_METHOD,
+) -> DataDriftReport:
+    """Evaluate a current DataFrame directly against a persisted Stage 1 baseline JSON artifact."""
+    if not isinstance(current_df, pd.DataFrame):
+        raise TypeError("current_df must be a pandas DataFrame.")
+    if len(current_df) == 0:
+        raise ValueError("current_df cannot be empty.")
+    if psi_threshold <= 0.0:
+        raise ValueError(f"psi_threshold must be > 0, got {psi_threshold}")
+    corr_method = _validate_drift_controls(
+        alpha=alpha,
+        drift_share_threshold=drift_share_threshold,
+        min_samples=min_samples,
+        min_evaluated_ratio=min_evaluated_ratio,
+        correction=correction,
+    )
+
+    if isinstance(baseline, dict):
+        if "categorical_feature_frequencies" in baseline:
+            artifact: Union[ClassifierBaselineArtifact, KMeansBaselineArtifact] = ClassifierBaselineArtifact.model_validate(baseline)
+        else:
+            artifact = KMeansBaselineArtifact.model_validate(baseline)
+    else:
+        artifact = baseline
+
+    features: List[str] = list(artifact.feature_schema.get("features") or [])
+    if not features:
+        raise ValueError("Baseline artifact does not declare 'feature_schema.features'.")
+    missing_cols = [f for f in features if f not in current_df.columns]
+    if missing_cols:
+        raise ValueError(f"current_df missing required baseline features: {missing_cols}")
+
+    ref_total = int(artifact.dataset_provenance.get("reference_sample_count") or 0)
+    per_feature: Dict[str, FeatureDriftResult] = {}
+    skipped: Dict[str, str] = {}
+
+    cat_map = artifact.categorical_feature_frequencies if isinstance(artifact, ClassifierBaselineArtifact) else {}
+
+    for feat in features:
+        if feat in cat_map:
+            ref_counts = {k: v.count for k, v in cat_map[feat].categories.items()}
+            is_binary_baseline = bool(ref_counts) and set(ref_counts.keys()).issubset({"0", "1"})
+            fres = compute_categorical_drift(
+                ref_counts,
+                current_df[feat],
+                feature_name=feat,
+                alpha=alpha,
+                min_samples=min_samples,
+                eps=DEFAULT_PSI_EPSILON,
+                normalize_bool_to_binary=is_binary_baseline,
+            )
+            if fres.status == "SKIPPED_INVALID":
+                skipped[feat] = fres.notes or "No valid categorical observations."
+                continue
+            per_feature[feat] = fres
+            continue
+
+        num_stats = artifact.numerical_feature_statistics.get(feat)
+        if num_stats is None:
+            skipped[feat] = "Missing baseline statistics entry."
+            continue
+
+        clean_cur = _clean_numeric_1d(current_df[feat], field_name=f"current_df['{feat}']")
+        if len(clean_cur) == 0:
+            skipped[feat] = "No valid finite numeric samples in current_df."
+            continue
+
+        ref_n = int(num_stats.count)
+        if ref_n < min_samples or len(clean_cur) < min_samples:
+            per_feature[feat] = FeatureDriftResult(
+                feature_name=feat,
+                feature_type="numerical",
+                test_method="baseline_histogram_psi",
+                statistic=0.0,
+                p_value=1.0,
+                wasserstein_distance=0.0,
+                psi=0.0,
+                drift_detected=False,
+                significance_level=alpha,
+                status="INSUFFICIENT_SAMPLES",
+                reference_sample_count=ref_n,
+                current_sample_count=len(clean_cur),
+                notes=f"Minimum sample safeguard ({min_samples}) not met: ref={ref_n}, cur={len(clean_cur)}.",
+            )
+            continue
+
+        psi_val = compute_psi_from_histogram_spec(num_stats.psi_histogram, clean_cur)
+        is_drift = bool(psi_val >= psi_threshold)
+
+        per_feature[feat] = FeatureDriftResult(
+            feature_name=feat,
+            feature_type="numerical",
+            test_method="baseline_histogram_psi",
+            statistic=psi_val,
+            p_value=1.0,
+            wasserstein_distance=0.0,
+            psi=psi_val,
+            drift_detected=is_drift,
+            significance_level=alpha,
+            status="EVALUATED",
+            reference_sample_count=ref_n,
+            current_sample_count=len(clean_cur),
+            notes=f"Evaluated against persisted Stage 1 PSI histogram (threshold={psi_threshold}).",
+        )
+
+    return _finalize_data_drift_report(
+        per_feature=per_feature,
+        skipped_features=skipped,
+        requested_count=len(features),
+        ref_row_count=ref_total,
+        cur_row_count=len(current_df),
+        alpha=alpha,
+        drift_share_threshold=drift_share_threshold,
+        min_samples=min_samples,
+        min_evaluated_ratio=min_evaluated_ratio,
+        correction=corr_method,
+    )
 
 
 def _validate_schema_version_and_identity(

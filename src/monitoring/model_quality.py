@@ -18,15 +18,16 @@ It does NOT modify any AHP formulas, K-Means archetypes, or priority-band rules.
 from datetime import datetime, timezone
 import json
 import logging
+import math
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import uuid
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
-from scipy.stats import ks_2samp, wasserstein_distance
+from scipy.stats import chi2_contingency, false_discovery_control, fisher_exact, ks_2samp, wasserstein_distance
 from sklearn.metrics import (
     accuracy_score,
     brier_score_loss,
@@ -51,6 +52,10 @@ DEFAULT_REPORTS_DIR = Path(os.environ.get("MONITORING_REPORTS_DIR", PROJECT_ROOT
 # Canonical feature groups and target definition
 CATEGORICAL_FEATURES = ["has_pucca_road", "has_major_district_road", "bus_connectivity"]
 TARGET_CLASSES = ["High", "Low", "Medium"]
+DEFAULT_MIN_DRIFT_SAMPLES = 20
+DEFAULT_PSI_ALERT_THRESHOLD = 0.25
+DEFAULT_MIN_EVALUATED_RATIO = 0.5
+DEFAULT_CORRECTION_METHOD = "benjamini_hochberg"
 AHP_TARGET_MEANING = (
     "AHP-derived village preparedness tiers (High, Medium, Low) reflecting composite physical, "
     "social, and infrastructural readiness. Deterministic AHP assessments serve as the baseline ground truth. "
@@ -148,12 +153,24 @@ class FeatureDriftResult(BaseModel):
     """Distribution drift result for a single candidate feature."""
 
     feature_name: str
+    feature_type: str = Field("numerical", description="Feature statistical type: 'numerical' or 'categorical'")
     test_method: str = Field("two_sample_kolmogorov_smirnov", description="Statistical test used")
-    statistic: float = Field(..., description="KS test statistic D")
-    p_value: float = Field(..., description="Two-tailed asymptotic p-value")
-    wasserstein_distance: float = Field(..., description="First Wasserstein / Earth Mover's Distance")
-    drift_detected: bool = Field(..., description="Whether p-value is below significance threshold")
+    statistic: float = Field(..., description="Primary test statistic (KS D, Chi-square, or Fisher odds ratio)")
+    p_value: float = Field(..., description="Raw statistical p-value")
+    adjusted_p_value: Optional[float] = Field(
+        None, description="Multiple-testing adjusted p-value / FDR q-value when correction is enabled"
+    )
+    correction_method: Optional[str] = Field(
+        None, description="Multiple-testing correction applied (e.g. 'benjamini_hochberg')"
+    )
+    wasserstein_distance: float = Field(0.0, description="First Wasserstein distance (0.0 for categorical features)")
+    psi: float = Field(0.0, description="Population Stability Index (quantile continuous or discrete categorical)")
+    drift_detected: bool = Field(..., description="Whether statistical drift threshold was crossed")
     significance_level: float = Field(0.05, description="Significance threshold alpha")
+    status: str = Field("EVALUATED", description="'EVALUATED', 'INSUFFICIENT_SAMPLES', or 'SKIPPED_INVALID'")
+    reference_sample_count: int = Field(0, description="Valid non-null finite samples in reference")
+    current_sample_count: int = Field(0, description="Valid non-null finite samples in current")
+    notes: Optional[str] = Field(None, description="Diagnostic note for constant/small-sample/missing edge cases")
 
 
 class DataDriftReport(BaseModel):
@@ -164,6 +181,23 @@ class DataDriftReport(BaseModel):
     drift_share: float = Field(..., description="Proportion of features displaying significant drift")
     dataset_drift_detected: bool = Field(..., description="True if drift_share exceeds drift_threshold")
     drift_threshold: float = Field(0.33, description="Dataset-level drift alert threshold (default: 33%)")
+    correction_method: Optional[str] = Field(
+        None, description="Multiple-testing correction applied across hypothesis tests"
+    )
+    status: str = Field("EVALUATED", description="'EVALUATED' or 'INSUFFICIENT_SAMPLES'")
+    min_samples_required: int = Field(DEFAULT_MIN_DRIFT_SAMPLES, description="Minimum valid samples required before raising drift alerts")
+    min_evaluated_ratio: float = Field(
+        DEFAULT_MIN_EVALUATED_RATIO, description="Minimum fraction of requested features required to declare dataset drift"
+    )
+    requested_features_count: int = Field(0, description="Total number of requested features")
+    insufficient_features_count: int = Field(
+        0, description="Number of requested features skipped or marked INSUFFICIENT_SAMPLES"
+    )
+    reference_sample_count: int = Field(0, description="Row count of reference dataset")
+    current_sample_count: int = Field(0, description="Row count of current dataset")
+    numerical_features_evaluated: int = Field(0, description="Number of numerical features evaluated")
+    categorical_features_evaluated: int = Field(0, description="Number of categorical features evaluated")
+    skipped_features: Dict[str, str] = Field(default_factory=dict, description="Features skipped and reasons")
     per_feature_drift: Dict[str, FeatureDriftResult]
 
 
@@ -545,41 +579,473 @@ def evaluate_model_quality(
     return evaluator.evaluate(y_true=y_true, y_pred=y_pred, y_probs=y_probs)
 
 
-def compute_psi(reference: np.ndarray, current: np.ndarray, num_bins: int = 10) -> float:
+def _clean_numeric_1d(values: Any, field_name: str = "values") -> np.ndarray:
+    """Validate 1D numeric input, reject non-numeric strings/booleans, and strip NaN/Inf."""
+    if values is None:
+        raise ValueError(f"{field_name} cannot be None.")
+    if isinstance(values, pd.Series):
+        if pd.api.types.is_bool_dtype(values.dtype):
+            raise ValueError(f"{field_name} cannot be boolean for numerical PSI/KS.")
+        arr_raw = values.to_numpy()
+    else:
+        arr_raw = np.asarray(values)
+
+    if arr_raw.ndim != 1:
+        raise ValueError(f"{field_name} must be 1D numeric data, got shape {arr_raw.shape}.")
+    if len(arr_raw) == 0:
+        return np.array([], dtype=float)
+    if arr_raw.dtype == bool or np.issubdtype(arr_raw.dtype, np.bool_):
+        raise ValueError(f"{field_name} cannot be boolean for numerical PSI/KS.")
+
+    try:
+        numeric = pd.to_numeric(pd.Series(arr_raw), errors="raise").to_numpy(dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field_name} contains non-numeric values: {exc}") from exc
+
+    return numeric[np.isfinite(numeric)]
+
+
+def _psi_from_counts(
+    ref_counts: Sequence[Union[int, float]],
+    cur_counts: Sequence[Union[int, float]],
+    eps: float = 1e-4,
+) -> float:
+    """Compute smoothed Population Stability Index from aligned bin/category counts."""
+    if eps <= 0:
+        raise ValueError(f"eps must be positive, got {eps}")
+    ref_arr = np.asarray(ref_counts, dtype=float)
+    cur_arr = np.asarray(cur_counts, dtype=float)
+    if ref_arr.ndim != 1 or cur_arr.ndim != 1 or len(ref_arr) != len(cur_arr):
+        raise ValueError("Reference and current counts must be 1D sequences of identical length.")
+    if len(ref_arr) == 0:
+        return 0.0
+    if np.any(ref_arr < 0) or np.any(cur_arr < 0):
+        raise ValueError("Histogram counts cannot be negative.")
+
+    ref_total = float(np.sum(ref_arr))
+    cur_total = float(np.sum(cur_arr))
+    if ref_total <= 0.0 or cur_total <= 0.0:
+        return 0.0
+
+    k = float(len(ref_arr))
+    ref_pct = (ref_arr + eps) / (ref_total + eps * k)
+    cur_pct = (cur_arr + eps) / (cur_total + eps * k)
+    psi_val = float(np.sum((cur_pct - ref_pct) * np.log(cur_pct / ref_pct)))
+    return float(max(0.0, psi_val)) if np.isfinite(psi_val) else 0.0
+
+
+def compute_psi(
+    reference: Any,
+    current: Any,
+    num_bins: int = 10,
+    eps: float = 1e-4,
+) -> float:
     """Compute Population Stability Index (PSI) between reference and current continuous distributions.
+
+    Hardened against NaN, +/-Inf, empty inputs, and constant features.
 
     PSI Interpretation:
     - PSI < 0.10: No significant distribution change.
     - 0.10 <= PSI < 0.25: Moderate shift; warrants monitoring.
     - PSI >= 0.25: Significant distribution shift; action required.
     """
-    ref = np.asarray(reference, dtype=float)
-    cur = np.asarray(current, dtype=float)
+    if num_bins < 1:
+        raise ValueError(f"num_bins must be >= 1, got {num_bins}")
+
+    ref = _clean_numeric_1d(reference, field_name="reference")
+    cur = _clean_numeric_1d(current, field_name="current")
 
     if len(ref) == 0 or len(cur) == 0:
         return 0.0
 
-    # Determine quantile bins based on reference data
+    ref_min, ref_max = float(ref.min()), float(ref.max())
+
+    if ref_min == ref_max:
+        in_band_mask = np.isclose(cur, ref_min, rtol=1e-9, atol=1e-12)
+        if bool(np.all(in_band_mask)):
+            return 0.0
+        in_band = int(np.sum(in_band_mask))
+        out_band = int(len(cur) - in_band)
+        return _psi_from_counts([len(ref), 0], [in_band, out_band], eps=eps)
+
+    ref_span = ref_max - ref_min
+    pad = max(ref_span * 1e-6, 1e-9)
     quantiles = np.linspace(0, 100, num_bins + 1)
     bin_edges = np.percentile(ref, quantiles)
-    # Ensure strictly increasing edges to avoid empty zero-width bins
-    bin_edges[0] -= 1e-5
-    bin_edges[-1] += 1e-5
-    unique_edges = np.unique(bin_edges)
-    if len(unique_edges) < 3:
-        # Fallback to linear binning if quantiles collapse
-        unique_edges = np.linspace(min(ref.min(), cur.min()) - 1e-5, max(ref.max(), cur.max()) + 1e-5, num_bins + 1)
+    if len(np.unique(bin_edges)) < 3:
+        # Fallback boundaries fixed solely on reference span so current outliers do not compress bins.
+        unique_edges = np.linspace(ref_min - pad, ref_max + pad, num_bins + 1)
+    else:
+        bin_edges[0] -= pad
+        bin_edges[-1] += pad
+        unique_edges = np.unique(bin_edges)
 
-    ref_counts, _ = np.histogram(ref, bins=unique_edges)
-    cur_counts, _ = np.histogram(cur, bins=unique_edges)
+    # Extend outer boundaries so out-of-range shifted samples fall cleanly into edge bins.
+    eval_edges = unique_edges.copy()
+    eval_edges[0] = -np.inf
+    eval_edges[-1] = np.inf
 
-    # Convert to fractions with Laplace epsilon smoothing to avoid div-by-zero
-    eps = 1e-4
-    ref_pct = (ref_counts + eps) / (len(ref) + eps * len(ref_counts))
-    cur_pct = (cur_counts + eps) / (len(cur) + eps * len(cur_counts))
+    ref_counts, _ = np.histogram(ref, bins=eval_edges)
+    cur_counts, _ = np.histogram(cur, bins=eval_edges)
+    return _psi_from_counts(ref_counts, cur_counts, eps=eps)
 
-    psi_val = np.sum((cur_pct - ref_pct) * np.log(cur_pct / ref_pct))
-    return float(max(0.0, psi_val))
+
+def _format_cat_token(val: Any, normalize_bool_to_binary: bool = False) -> str:
+    if isinstance(val, bool) or isinstance(val, np.bool_):
+        if normalize_bool_to_binary:
+            return "1" if bool(val) else "0"
+        return str(bool(val))
+    if isinstance(val, (int, np.integer)):
+        return str(int(val))
+    if isinstance(val, (float, np.floating)) and float(val).is_integer():
+        return str(int(val))
+    return str(val)
+
+
+def _extract_category_counts(
+    values: Any,
+    normalize_bool_to_binary: bool = False,
+) -> Tuple[Dict[str, int], int]:
+    """Extract normalized category frequency counts while filtering None/NaN/Inf."""
+    if isinstance(values, dict):
+        counts: Dict[str, int] = {}
+        total = 0
+        for raw_k, raw_v in values.items():
+            cnt = int(raw_v)
+            if cnt < 0:
+                raise ValueError(f"Category count for '{raw_k}' cannot be negative: {cnt}")
+            if cnt == 0:
+                continue
+            key = _format_cat_token(raw_k, normalize_bool_to_binary=normalize_bool_to_binary)
+            counts[key] = counts.get(key, 0) + cnt
+            total += cnt
+        return counts, total
+
+    series = values if isinstance(values, pd.Series) else pd.Series(list(values))
+    tokens: List[str] = []
+    for item in series.tolist():
+        if item is None or pd.isna(item):
+            continue
+        if isinstance(item, (float, np.floating)) and not np.isfinite(float(item)):
+            continue
+        tokens.append(_format_cat_token(item, normalize_bool_to_binary=normalize_bool_to_binary))
+
+    counts = {}
+    for tok in tokens:
+        counts[tok] = counts.get(tok, 0) + 1
+    return counts, len(tokens)
+
+
+def compute_categorical_psi(
+    reference: Union[Any, Dict[str, int]],
+    current: Union[Any, Dict[str, int]],
+    eps: float = 1e-4,
+    normalize_bool_to_binary: Optional[bool] = None,
+) -> float:
+    """Compute smoothed Population Stability Index over aligned categorical frequencies."""
+    ref_counts, ref_total = _extract_category_counts(reference)
+    use_bool_bin = (
+        bool(normalize_bool_to_binary)
+        if normalize_bool_to_binary is not None
+        else bool(ref_counts) and set(ref_counts.keys()).issubset({"0", "1"})
+    )
+    cur_counts, cur_total = _extract_category_counts(current, normalize_bool_to_binary=use_bool_bin)
+    if ref_total == 0 or cur_total == 0:
+        return 0.0
+
+    categories = sorted(set(ref_counts.keys()) | set(cur_counts.keys()))
+    if len(categories) < 2 and set(ref_counts.keys()) == set(cur_counts.keys()):
+        return 0.0
+
+    ref_vec = [ref_counts.get(cat, 0) for cat in categories]
+    cur_vec = [cur_counts.get(cat, 0) for cat in categories]
+    return _psi_from_counts(ref_vec, cur_vec, eps=eps)
+
+
+def compute_categorical_drift(
+    reference_values: Union[Any, Dict[str, int]],
+    current_values: Union[Any, Dict[str, int]],
+    feature_name: str,
+    alpha: float = 0.05,
+    min_samples: int = DEFAULT_MIN_DRIFT_SAMPLES,
+    eps: float = 1e-4,
+    normalize_bool_to_binary: Optional[bool] = None,
+) -> FeatureDriftResult:
+    """Evaluate drift on a discrete/categorical feature using Fisher exact (sparse 2x2) or Chi-square + PSI."""
+    ref_counts, ref_total = _extract_category_counts(reference_values)
+    use_bool_bin = (
+        bool(normalize_bool_to_binary)
+        if normalize_bool_to_binary is not None
+        else bool(ref_counts) and set(ref_counts.keys()).issubset({"0", "1"})
+    )
+    cur_counts, cur_total = _extract_category_counts(
+        current_values, normalize_bool_to_binary=use_bool_bin
+    )
+
+    if ref_total == 0 or cur_total == 0:
+        return FeatureDriftResult(
+            feature_name=feature_name,
+            feature_type="categorical",
+            test_method="chi_square_contingency",
+            statistic=0.0,
+            p_value=1.0,
+            wasserstein_distance=0.0,
+            psi=0.0,
+            drift_detected=False,
+            significance_level=alpha,
+            status="SKIPPED_INVALID",
+            reference_sample_count=ref_total,
+            current_sample_count=cur_total,
+            notes="No valid non-missing categorical observations.",
+        )
+
+    if ref_total < min_samples or cur_total < min_samples:
+        return FeatureDriftResult(
+            feature_name=feature_name,
+            feature_type="categorical",
+            test_method="chi_square_contingency",
+            statistic=0.0,
+            p_value=1.0,
+            wasserstein_distance=0.0,
+            psi=0.0,
+            drift_detected=False,
+            significance_level=alpha,
+            status="INSUFFICIENT_SAMPLES",
+            reference_sample_count=ref_total,
+            current_sample_count=cur_total,
+            notes=f"Minimum sample safeguard ({min_samples}) not met: ref={ref_total}, cur={cur_total}.",
+        )
+
+    categories = sorted(set(ref_counts.keys()) | set(cur_counts.keys()))
+    if len(categories) < 2:
+        return FeatureDriftResult(
+            feature_name=feature_name,
+            feature_type="categorical",
+            test_method="chi_square_contingency",
+            statistic=0.0,
+            p_value=1.0,
+            wasserstein_distance=0.0,
+            psi=0.0,
+            drift_detected=False,
+            significance_level=alpha,
+            status="EVALUATED",
+            reference_sample_count=ref_total,
+            current_sample_count=cur_total,
+            notes="Constant single-category feature across reference and current.",
+        )
+
+    ref_vec = [ref_counts.get(cat, 0) for cat in categories]
+    cur_vec = [cur_counts.get(cat, 0) for cat in categories]
+    contingency = np.asarray([ref_vec, cur_vec], dtype=float)
+    chi2_stat, chi2_p, _, expected = chi2_contingency(contingency)
+    psi_val = _psi_from_counts(ref_vec, cur_vec, eps=eps)
+
+    min_expected = float(expected.min())
+    low_expected = int(np.sum(expected < 5.0))
+    if contingency.shape == (2, 2) and min_expected < 5.0:
+        odds_ratio, fisher_p = fisher_exact(contingency.astype(int))
+        p_val = float(min(1.0, max(0.0, float(fisher_p))))
+        stat_val = float(odds_ratio) if math.isfinite(float(odds_ratio)) else float(chi2_stat)
+        selected_method = "fisher_exact"
+        note = (
+            f"Sparse 2x2 contingency table (min_expected={min_expected:.2f} < 5.0); "
+            "Fisher's exact test applied."
+        )
+    else:
+        p_val = float(min(1.0, max(0.0, float(chi2_p))))
+        stat_val = float(chi2_stat)
+        selected_method = "chi_square_contingency"
+        note = (
+            f"Sparse contingency cells with expected count < 5 ({low_expected}/{expected.size})."
+            if low_expected > 0
+            else None
+        )
+
+    return FeatureDriftResult(
+        feature_name=feature_name,
+        feature_type="categorical",
+        test_method=selected_method,
+        statistic=stat_val,
+        p_value=p_val,
+        wasserstein_distance=0.0,
+        psi=psi_val,
+        drift_detected=bool(p_val < alpha),
+        significance_level=alpha,
+        status="EVALUATED",
+        reference_sample_count=ref_total,
+        current_sample_count=cur_total,
+        notes=note,
+    )
+
+
+def _normalize_correction_method(correction: Optional[str]) -> Optional[str]:
+    """Validate and canonicalize multiple-testing correction option."""
+    if correction is None:
+        return None
+    if isinstance(correction, str):
+        norm = correction.strip().lower()
+        if norm in ("benjamini_hochberg", "bh"):
+            return DEFAULT_CORRECTION_METHOD
+        if norm in ("none", ""):
+            return None
+    raise ValueError(
+        f"Unsupported multiple-testing correction '{correction}'. "
+        "Expected 'benjamini_hochberg', 'bh', or None."
+    )
+
+
+def _validate_drift_controls(
+    *,
+    alpha: float,
+    drift_share_threshold: float,
+    min_samples: int,
+    min_evaluated_ratio: float,
+    correction: Optional[str],
+) -> Optional[str]:
+    """Validate statistical drift configuration parameters uniformly."""
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must lie in (0, 1), got {alpha}")
+    if not (0.0 <= drift_share_threshold <= 1.0):
+        raise ValueError(f"drift_share_threshold must lie in [0, 1], got {drift_share_threshold}")
+    if min_samples < 1:
+        raise ValueError(f"min_samples must be >= 1, got {min_samples}")
+    if not math.isfinite(min_evaluated_ratio) or not (0.0 < min_evaluated_ratio <= 1.0):
+        raise ValueError(f"min_evaluated_ratio must lie in (0, 1], got {min_evaluated_ratio}")
+    return _normalize_correction_method(correction)
+
+
+def _apply_multiple_testing_correction(
+    per_feature: Dict[str, FeatureDriftResult],
+    *,
+    alpha: float,
+    correction: Optional[str],
+) -> None:
+    """Apply Benjamini-Hochberg FDR control across evaluated hypothesis tests cleanly."""
+    hyp_methods = {"two_sample_kolmogorov_smirnov", "chi_square_contingency", "fisher_exact"}
+    valid_keys: List[str] = []
+    raw_pvals: List[float] = []
+
+    for feat, fres in per_feature.items():
+        if fres.status != "EVALUATED" or fres.test_method not in hyp_methods:
+            continue
+        pval = float(fres.p_value)
+        if not math.isfinite(pval) or pval < -1e-12 or pval > 1.0 + 1e-12:
+            fres.status = "SKIPPED_INVALID"
+            fres.drift_detected = False
+            fres.adjusted_p_value = None
+            fres.correction_method = None
+            fres.notes = f"Invalid p-value ({fres.p_value}) excluded from drift detection."
+            continue
+        clamped = min(1.0, max(0.0, pval))
+        fres.p_value = clamped
+        if correction is None:
+            fres.adjusted_p_value = None
+            fres.correction_method = None
+            fres.drift_detected = bool(clamped < alpha)
+        else:
+            valid_keys.append(feat)
+            raw_pvals.append(clamped)
+
+    if correction == DEFAULT_CORRECTION_METHOD and valid_keys:
+        q_vals = false_discovery_control(np.asarray(raw_pvals, dtype=float), method="bh")
+        for feat, q_val in zip(valid_keys, q_vals):
+            q_clamped = float(min(1.0, max(0.0, float(q_val))))
+            fres = per_feature[feat]
+            fres.adjusted_p_value = q_clamped
+            fres.correction_method = DEFAULT_CORRECTION_METHOD
+            fres.drift_detected = bool(q_clamped < alpha)
+
+
+def _finalize_data_drift_report(
+    *,
+    per_feature: Dict[str, FeatureDriftResult],
+    skipped_features: Dict[str, str],
+    requested_count: int,
+    ref_row_count: int,
+    cur_row_count: int,
+    alpha: float,
+    drift_share_threshold: float,
+    min_samples: int,
+    min_evaluated_ratio: float,
+    correction: Optional[str],
+) -> DataDriftReport:
+    """Apply FDR control, feature coverage guard, and assemble a DataDriftReport."""
+    _apply_multiple_testing_correction(per_feature, alpha=alpha, correction=correction)
+
+    eval_results = [r for r in per_feature.values() if r.status == "EVALUATED"]
+    evaluated_count = len(eval_results)
+    num_evaluated = sum(1 for r in eval_results if r.feature_type == "numerical")
+    cat_evaluated = sum(1 for r in eval_results if r.feature_type == "categorical")
+    drifted_count = sum(1 for r in eval_results if r.drift_detected)
+    insufficient_count = max(0, requested_count - evaluated_count)
+
+    min_required = math.ceil(requested_count * min_evaluated_ratio) if requested_count > 0 else 0
+    coverage_insufficient = (
+        ref_row_count < min_samples
+        or cur_row_count < min_samples
+        or evaluated_count == 0
+        or evaluated_count < min_required
+    )
+
+    drift_share = float(drifted_count / evaluated_count) if evaluated_count > 0 else 0.0
+    if coverage_insufficient:
+        return DataDriftReport(
+            total_features_evaluated=evaluated_count,
+            drifted_features_count=drifted_count,
+            drift_share=drift_share,
+            dataset_drift_detected=False,
+            drift_threshold=drift_share_threshold,
+            correction_method=correction,
+            status="INSUFFICIENT_SAMPLES",
+            min_samples_required=min_samples,
+            min_evaluated_ratio=min_evaluated_ratio,
+            requested_features_count=requested_count,
+            insufficient_features_count=insufficient_count,
+            reference_sample_count=ref_row_count,
+            current_sample_count=cur_row_count,
+            numerical_features_evaluated=num_evaluated,
+            categorical_features_evaluated=cat_evaluated,
+            skipped_features=skipped_features,
+            per_feature_drift=per_feature,
+        )
+
+    return DataDriftReport(
+        total_features_evaluated=evaluated_count,
+        drifted_features_count=drifted_count,
+        drift_share=drift_share,
+        dataset_drift_detected=bool(drift_share >= drift_share_threshold),
+        drift_threshold=drift_share_threshold,
+        correction_method=correction,
+        status="EVALUATED",
+        min_samples_required=min_samples,
+        min_evaluated_ratio=min_evaluated_ratio,
+        requested_features_count=requested_count,
+        insufficient_features_count=insufficient_count,
+        reference_sample_count=ref_row_count,
+        current_sample_count=cur_row_count,
+        numerical_features_evaluated=num_evaluated,
+        categorical_features_evaluated=cat_evaluated,
+        skipped_features=skipped_features,
+        per_feature_drift=per_feature,
+    )
+
+
+def _is_categorical_feature(
+    ref_series: pd.Series,
+    cur_series: pd.Series,
+    feature_name: str,
+    categorical_features: Optional[Sequence[str]],
+) -> bool:
+    if categorical_features is not None and feature_name in categorical_features:
+        return True
+    if categorical_features is None and feature_name in CATEGORICAL_FEATURES:
+        return True
+    for s in (ref_series, cur_series):
+        if isinstance(s.dtype, pd.CategoricalDtype) or pd.api.types.is_bool_dtype(s.dtype):
+            return True
+    if not pd.api.types.is_numeric_dtype(ref_series.dtype):
+        return True
+    return False
 
 
 def compute_data_drift(
@@ -588,63 +1054,139 @@ def compute_data_drift(
     features: Optional[List[str]] = None,
     alpha: float = 0.05,
     drift_share_threshold: float = 0.33,
+    categorical_features: Optional[Sequence[str]] = None,
+    min_samples: int = DEFAULT_MIN_DRIFT_SAMPLES,
+    correction: Optional[str] = DEFAULT_CORRECTION_METHOD,
+    min_evaluated_ratio: float = DEFAULT_MIN_EVALUATED_RATIO,
 ) -> DataDriftReport:
-    """Compute feature-level and dataset-level distribution drift using Kolmogorov-Smirnov and Wasserstein distance.
+    """Compute feature-level and dataset-level drift with proper numerical/categorical dispatch.
 
-    Args:
-        reference_df: Reference baseline dataset (e.g. 70% training split).
-        current_df: Current comparison dataset (e.g. held-out test split, regional subset, or inference batch).
-        features: Optional list of numeric features to audit. Defaults to all common numeric columns.
-        alpha: Statistical significance threshold (default: 0.05).
-        drift_share_threshold: Fraction of drifting features to trigger dataset-level alert (default: 0.33).
-
-    Returns:
-        DataDriftReport with per-feature statistics.
+    - Numerical features: two-sample Kolmogorov-Smirnov test, Wasserstein distance, and PSI.
+    - Categorical/binary features: Fisher's exact (sparse 2x2) or Chi-square test and categorical PSI.
+    - Applies Benjamini-Hochberg FDR control by default (pass correction=None for unadjusted p-values).
+    - Enforces minimum sample and feature-coverage safeguards to avoid misleading dataset drift alerts.
     """
+    if not isinstance(reference_df, pd.DataFrame) or not isinstance(current_df, pd.DataFrame):
+        raise TypeError("reference_df and current_df must be pandas DataFrames.")
+    if len(reference_df) == 0 or len(current_df) == 0:
+        raise ValueError("reference_df and current_df must be non-empty DataFrames.")
+    corr_method = _validate_drift_controls(
+        alpha=alpha,
+        drift_share_threshold=drift_share_threshold,
+        min_samples=min_samples,
+        min_evaluated_ratio=min_evaluated_ratio,
+        correction=correction,
+    )
+
     if features is None:
-        common_cols = [c for c in reference_df.columns if c in current_df.columns]
-        features = [c for c in common_cols if pd.api.types.is_numeric_dtype(reference_df[c])]
+        features = [c for c in reference_df.columns if c in current_df.columns]
+        if not features:
+            raise ValueError("reference_df and current_df share no common columns to evaluate.")
+    else:
+        if len(features) == 0:
+            raise ValueError("features list cannot be empty.")
+        missing_ref = [f for f in features if f not in reference_df.columns]
+        missing_cur = [f for f in features if f not in current_df.columns]
+        if missing_ref or missing_cur:
+            raise ValueError(
+                f"Missing required features (ref_missing={missing_ref}, cur_missing={missing_cur})."
+            )
 
     per_feature: Dict[str, FeatureDriftResult] = {}
-    drifted_count = 0
+    skipped_features: Dict[str, str] = {}
 
     for feat in features:
-        ref_vals = reference_df[feat].dropna().to_numpy(dtype=float)
-        cur_vals = current_df[feat].dropna().to_numpy(dtype=float)
+        ref_col = reference_df[feat]
+        cur_col = current_df[feat]
+        is_cat = _is_categorical_feature(ref_col, cur_col, feat, categorical_features)
 
-        if len(ref_vals) == 0 or len(cur_vals) == 0:
+        if is_cat:
+            fres = compute_categorical_drift(
+                ref_col,
+                cur_col,
+                feature_name=feat,
+                alpha=alpha,
+                min_samples=min_samples,
+            )
+            if fres.status == "SKIPPED_INVALID":
+                skipped_features[feat] = fres.notes or "No valid categorical observations."
+                continue
+            per_feature[feat] = fres
             continue
 
-        ks_res = ks_2samp(ref_vals, cur_vals)
-        w_dist = float(wasserstein_distance(ref_vals, cur_vals))
-        p_val = float(ks_res.pvalue)
-        stat = float(ks_res.statistic)
+        # Numerical feature path (KS + Wasserstein + PSI)
+        ref_vals = _clean_numeric_1d(ref_col, field_name=f"reference_df['{feat}']")
+        cur_vals = _clean_numeric_1d(cur_col, field_name=f"current_df['{feat}']")
 
-        is_drift = bool(p_val < alpha)
-        if is_drift:
-            drifted_count += 1
+        if len(ref_vals) == 0 or len(cur_vals) == 0:
+            skipped_features[feat] = (
+                f"No valid finite numeric samples (ref_valid={len(ref_vals)}, cur_valid={len(cur_vals)})."
+            )
+            continue
+
+        if len(ref_vals) < min_samples or len(cur_vals) < min_samples:
+            per_feature[feat] = FeatureDriftResult(
+                feature_name=feat,
+                feature_type="numerical",
+                test_method="two_sample_kolmogorov_smirnov",
+                statistic=0.0,
+                p_value=1.0,
+                wasserstein_distance=0.0,
+                psi=0.0,
+                drift_detected=False,
+                significance_level=alpha,
+                status="INSUFFICIENT_SAMPLES",
+                reference_sample_count=len(ref_vals),
+                current_sample_count=len(cur_vals),
+                notes=(
+                    f"Minimum sample safeguard ({min_samples}) not met: "
+                    f"ref={len(ref_vals)}, cur={len(cur_vals)}."
+                ),
+            )
+            continue
+
+        if float(ref_vals.min()) == float(ref_vals.max()) and bool(
+            np.all(np.isclose(cur_vals, float(ref_vals[0]), rtol=1e-9, atol=1e-12))
+        ):
+            stat, p_val, w_dist, psi_val = 0.0, 1.0, 0.0, 0.0
+            is_drift = False
+            note = "Constant identical numeric feature across reference and current."
+        else:
+            ks_res = ks_2samp(ref_vals, cur_vals)
+            w_dist = float(wasserstein_distance(ref_vals, cur_vals))
+            p_val = float(ks_res.pvalue)
+            stat = float(ks_res.statistic)
+            psi_val = compute_psi(ref_vals, cur_vals)
+            is_drift = bool(p_val < alpha)
+            note = None
 
         per_feature[feat] = FeatureDriftResult(
             feature_name=feat,
+            feature_type="numerical",
             test_method="two_sample_kolmogorov_smirnov",
             statistic=stat,
             p_value=p_val,
             wasserstein_distance=w_dist,
+            psi=psi_val,
             drift_detected=is_drift,
             significance_level=alpha,
+            status="EVALUATED",
+            reference_sample_count=len(ref_vals),
+            current_sample_count=len(cur_vals),
+            notes=note,
         )
 
-    total_eval = len(per_feature)
-    drift_share = float(drifted_count / total_eval) if total_eval > 0 else 0.0
-    dataset_drift = drift_share >= drift_share_threshold
-
-    return DataDriftReport(
-        total_features_evaluated=total_eval,
-        drifted_features_count=drifted_count,
-        drift_share=drift_share,
-        dataset_drift_detected=dataset_drift,
-        drift_threshold=drift_share_threshold,
-        per_feature_drift=per_feature,
+    return _finalize_data_drift_report(
+        per_feature=per_feature,
+        skipped_features=skipped_features,
+        requested_count=len(features),
+        ref_row_count=len(reference_df),
+        cur_row_count=len(current_df),
+        alpha=alpha,
+        drift_share_threshold=drift_share_threshold,
+        min_samples=min_samples,
+        min_evaluated_ratio=min_evaluated_ratio,
+        correction=corr_method,
     )
 
 

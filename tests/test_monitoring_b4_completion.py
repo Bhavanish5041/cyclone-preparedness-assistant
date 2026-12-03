@@ -68,9 +68,9 @@ def test_grafana_dashboard_panel_layout_and_b2b3r_coverage_panels():
 
     rows = [p for p in panels if p.get("type") == "row"]
     non_rows = [p for p in panels if p.get("type") != "row"]
-    assert len(rows) == 6
-    assert len(non_rows) == 19
-    assert len(panels) == 25
+    assert len(rows) == 7
+    assert len(non_rows) == 26
+    assert len(panels) == 33
 
     ids = [p["id"] for p in panels]
     assert len(ids) == len(set(ids)), "Duplicate panel IDs found in cyclone_mlops.json"
@@ -93,7 +93,7 @@ def test_grafana_dashboard_panel_layout_and_b2b3r_coverage_panels():
 
 
 def test_prometheus_alert_rules_and_unit_test_contract():
-    """Verify all 5 Prometheus alerts and their isolated firing/recovery unit test fixtures."""
+    """Verify all Prometheus alerts (live + isolated synthetic) and their unit test fixtures."""
     alerts_doc = yaml.safe_load(ALERTS_PATH.read_text(encoding="utf-8"))
     rules = [r for grp in alerts_doc["groups"] for r in grp["rules"]]
     alert_names = {r["alert"] for r in rules}
@@ -103,6 +103,9 @@ def test_prometheus_alert_rules_and_unit_test_contract():
         "HighInferenceLatencyP95",
         "SurrogateModelUnloaded",
         "SLMHighFallbackRate",
+        "SyntheticDriftExperimentDriftDetected",
+        "SyntheticDriftExperimentDataQualityDegraded",
+        "SyntheticDriftExperimentRepeatedFailures",
     }
 
     unit_doc = yaml.safe_load(ALERTS_TEST_PATH.read_text(encoding="utf-8"))

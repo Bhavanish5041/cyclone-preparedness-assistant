@@ -125,3 +125,86 @@ tests:
       - eval_time: 11m0s
         alertname: SLMHighFallbackRate
         exp_alerts: []
+
+  # 6. SyntheticDriftExperimentDriftDetected: fires only when synthetic_induced drift=1 for 1m; recovers on 0; never triggers production alerts.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_synthetic_drift_detected{scenario="sudden_covariate_drift",provenance="synthetic_induced"}'
+        values: '0x4 1x8 0x8'
+      - series: 'cyclone_synthetic_dataset_drift_detected{scenario="sudden_covariate_drift",provenance="synthetic_experiment"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: SyntheticDriftExperimentDriftDetected
+        exp_alerts: []
+      - eval_time: 2m15s
+        alertname: SyntheticDriftExperimentDriftDetected
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              category: synthetic_experiment
+              provenance: synthetic_induced
+              scenario: sudden_covariate_drift
+            exp_annotations:
+              summary: "SYNTHETIC EXPERIMENT ONLY: Drift detected in scenario sudden_covariate_drift"
+              description: >
+                Controlled synthetic drift experiment 'sudden_covariate_drift' (provenance=synthetic_induced)
+                crossed the dataset drift share threshold. This is NOT live production drift and does NOT
+                indicate a production model incident.
+      - eval_time: 4m30s
+        alertname: SyntheticDriftExperimentDriftDetected
+        exp_alerts: []
+
+  # 7. SyntheticDriftExperimentDataQualityDegraded: fires only on synthetic_induced data quality degradation for 1m; recovers on 0.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_synthetic_data_quality_degraded{scenario="missingness_data_quality_degradation",provenance="synthetic_induced"}'
+        values: '1x8 0x8'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: SyntheticDriftExperimentDataQualityDegraded
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              category: synthetic_experiment
+              provenance: synthetic_induced
+              scenario: missingness_data_quality_degradation
+            exp_annotations:
+              summary: "SYNTHETIC EXPERIMENT ONLY: Schema/data-quality degradation in scenario missingness_data_quality_degradation"
+              description: >
+                Controlled synthetic drift experiment 'missingness_data_quality_degradation' (provenance=synthetic_induced)
+                failed strict schema or missing-value quality gates. Distinct from statistical covariate drift
+                and does NOT represent live production traffic.
+      - eval_time: 3m30s
+        alertname: SyntheticDriftExperimentDataQualityDegraded
+        exp_alerts: []
+
+  # 8. SyntheticDriftExperimentRepeatedFailures: fires when >=3 failures occur in 15m (including mixed scenarios/reasons from 0 baseline) and recovers cleanly.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_synthetic_drift_experiment_failures_total{scenario="baseline_no_drift",provenance="synthetic_induced",reason="dependency_unavailable"}'
+        values: '0x2 1x82'
+      - series: 'cyclone_synthetic_drift_experiment_failures_total{scenario="sudden_covariate_drift",provenance="synthetic_induced",reason="storage_error"}'
+        values: '0x2 1x82'
+      - series: 'cyclone_synthetic_drift_experiment_failures_total{scenario="gradual_covariate_drift",provenance="synthetic_induced",reason="unexpected_error"}'
+        values: '0x2 1x82'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: SyntheticDriftExperimentRepeatedFailures
+        exp_alerts: []
+      - eval_time: 2m0s
+        alertname: SyntheticDriftExperimentRepeatedFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: synthetic_experiment
+              provenance: synthetic_induced
+            exp_annotations:
+              summary: "SYNTHETIC EXPERIMENT: Repeated controlled drift experiment failures"
+              description: >
+                Three or more Stage B controlled synthetic drift experiment executions failed in the
+                last 15 minutes (for example baseline artifact unavailable or invalid). Isolated from
+                live /api/models/predict inference error alerts.
+      - eval_time: 17m30s
+        alertname: SyntheticDriftExperimentRepeatedFailures
+        exp_alerts: []

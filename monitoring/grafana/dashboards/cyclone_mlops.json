@@ -754,11 +754,309 @@
       "id": 16,
       "options": {
         "code": { "language": "plaintext", "showLineNumbers": false, "showMiniMap": false },
-        "content": "### Monitoring Maturity & Provenance Boundaries\n\n| Capability | Status | Source / Provenance | Notes |\n| :--- | :--- | :--- | :--- |\n| **Live Production Feature Drift** | **UNAVAILABLE (Not Yet Implemented)** | `UNAVAILABLE_NOT_IMPLEMENTED` | Incoming `/api/models/predict` feature vectors are not yet aggregated into online drift windows. Alert `EvidentlyDatasetDriftDetected` remains disabled. |\n| **Live Production Prediction Drift** | **UNAVAILABLE (Not Yet Implemented)** | `UNAVAILABLE_NOT_IMPLEMENTED` | Windowed online comparison of predicted tiers/probabilities against training baselines is not yet implemented. |\n| **Offline Synthetic Drift Benchmarks** | **AVAILABLE (Offline Experiment)** | `cyclone_synthetic_*` (`provenance=\"synthetic_experiment\"`) | Reproducible Sprint 2 simulation batches (`reports/phase3_drift_simulation/`). Shown in the row above solely for experiment observability — **never** live drift. |\n| **Stage 1 Baseline Reference Artifacts** | **AVAILABLE (JSON Governance API)** | `GET /api/mlops/summary` → `baseline_reference` | Verified training split baseline (`N=1,315`, 26 features) and KMeans study-area baseline (`N=622`, 4 features) with SHA256 provenance. |",
+        "content": "### Monitoring Maturity & Provenance Boundaries\n\n| Capability | Status | Source / Provenance | Notes |\n| :--- | :--- | :--- | :--- |\n| **Live Production Feature Drift** | **UNAVAILABLE (Not Yet Implemented)** | `UNAVAILABLE_NOT_IMPLEMENTED` | Incoming `/api/models/predict` feature vectors are not yet aggregated into online drift windows. Alert `EvidentlyDatasetDriftDetected` remains disabled. |\n| **Live Production Prediction Drift** | **UNAVAILABLE (Not Yet Implemented)** | `UNAVAILABLE_NOT_IMPLEMENTED` | Windowed online comparison of predicted tiers/probabilities against training baselines is not yet implemented. |\n| **Offline Synthetic Drift Benchmarks (Sprint 2)** | **AVAILABLE (Offline Experiment)** | `cyclone_synthetic_*` (`provenance=\"synthetic_experiment\"`) | Reproducible Sprint 2 simulation batches (`reports/phase3_drift_simulation/`), shown in Row `103` (`OFFLINE / SYNTHETIC EXPERIMENTS`) above — **never** live drift. |\n| **Controlled Synthetic Drift Experiments (Stage B/C)** | **AVAILABLE (On-Demand Experiment API)** | `cyclone_synthetic_*` (`provenance=\"synthetic_induced\"`) | Authorized on-demand simulations via `POST /api/mlops/drift/experiments`, shown in Row `106` (`SYNTHETIC EXPERIMENTS`) directly below — **never** live drift. |\n| **Stage 1 Baseline Reference Artifacts** | **AVAILABLE (JSON Governance API)** | `GET /api/mlops/summary` → `baseline_reference` | Verified training split baseline (`N=1,315`, 26 features) and KMeans study-area baseline (`N=622`, 4 features) with SHA256 provenance. |",
         "mode": "markdown"
       },
       "title": "Live Drift Availability & Stage 1 Baseline Governance Notice",
       "type": "text"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 54 },
+      "id": 106,
+      "panels": [],
+      "title": "SYNTHETIC EXPERIMENTS — On-Demand Controlled Drift & Data-Quality Runs (NOT Live Drift)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Total completed controlled Stage B drift experiments triggered via /api/mlops/drift/experiments. NOT live inference traffic.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 0, "y": 55 },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(cyclone_synthetic_drift_experiment_runs_total{provenance=\"synthetic_induced\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Execution Count (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Total failed controlled synthetic drift experiment executions (dependency/storage/validation errors); distinct from detected drift and NOT live inference errors.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 6, "y": 55 },
+      "id": 21,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(cyclone_synthetic_drift_experiment_failures_total{provenance=\"synthetic_induced\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Failure Count (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Indicates whether the latest controlled run for each scenario detected dataset-level statistical drift (drift_share >= 0.33). NOT live production drift.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "blue", "text": "SYNTHETIC: NO DRIFT" },
+                "1": { "color": "orange", "text": "SYNTHETIC: DRIFT DETECTED" }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 12, "y": 55 },
+      "id": 22,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_detected{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Drift Detection Status (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Indicates schema/data-quality gate failures (for example NaN missingness degradation) independently of statistical distribution drift; NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "blue", "text": "SCHEMA PASS" },
+                "1": { "color": "orange", "text": "DATA QUALITY DEGRADED" }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 18, "y": 55 },
+      "id": 23,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_data_quality_degraded{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Data-Quality Degradation Status (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Share of evaluated features showing drift (0.0 to 1.0; alert threshold 0.33) in the latest controlled run per scenario; NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "max": 1,
+          "min": 0,
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 0.33 }
+            ]
+          },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 62 },
+      "id": 24,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_share_ratio{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Drift Share Ratio by Scenario (Not Live Drift)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Count of drifted features (0..26) in the latest controlled run per scenario. NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "max": 26,
+          "min": 0,
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 9 }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 62 },
+      "id": 25,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drifted_features{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Drifted Feature Count by Scenario (Not Live Drift)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Time-series comparison across controlled drift scenarios with separated y-axes: drift share ratio (0..100%, right axis) vs drifted feature count & 15m run count (left axis). NOT live production drift.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisLabel": "Count (Features / Runs)",
+            "axisPlacement": "left"
+          },
+          "decimals": 0,
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byFrameRefID", "options": "A" },
+            "properties": [
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "Drift Share Ratio" },
+              { "id": "unit", "value": "percentunit" },
+              { "id": "decimals", "value": 2 },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 70 },
+      "id": 26,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_share_ratio{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}} drift_share",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drifted_features{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}} drifted_features",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (scenario) (increase(cyclone_synthetic_drift_experiment_runs_total{provenance=\"synthetic_induced\"}[15m]))",
+          "legendFormat": "{{scenario}} runs_15m",
+          "refId": "C"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Scenario-Level Drift Comparison & Run Activity (Not Live Drift)",
+      "type": "timeseries"
     }
   ],
   "refresh": "15s",

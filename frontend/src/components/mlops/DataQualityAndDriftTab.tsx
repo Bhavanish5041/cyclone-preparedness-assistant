@@ -13,7 +13,10 @@ import {
 import { MlopsExperimentsData } from '../../types/mlops';
 import { ProvenanceBadge, StatusPill, UnavailableCard, fmtNum, fmtPct, mlopsChartTip } from './MlopsShared';
 
-export const DataQualityAndDriftTab: React.FC<{ experiments: MlopsExperimentsData }> = ({ experiments }) => {
+export const DataQualityAndDriftTab: React.FC<{
+  experiments: MlopsExperimentsData;
+  onOpenSyntheticLab?: () => void;
+}> = ({ experiments, onOpenSyntheticLab }) => {
   const s2Env = experiments.sprint2_drift;
   const s3Env = experiments.sprint3_degradation;
   const s2Scenarios: any[] = s2Env.data?.scenarios || [];
@@ -124,7 +127,14 @@ export const DataQualityAndDriftTab: React.FC<{ experiments: MlopsExperimentsDat
               Distributional shifts (KS α=0.05, Wasserstein, PSI) vs training split (N=1,315). Drift alone does NOT prove model degradation.
             </div>
           </div>
-          <ProvenanceBadge kind="SYNTHETIC" text="SYNTHETIC EXPERIMENT DATA ONLY" />
+          <div className="cx-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <ProvenanceBadge kind="SYNTHETIC" text="SYNTHETIC EXPERIMENT DATA ONLY" />
+            {onOpenSyntheticLab && (
+              <button type="button" className="cx-btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={onOpenSyntheticLab}>
+                Run Controlled Drift Experiments →
+              </button>
+            )}
+          </div>
         </div>
 
         {!s2Env.available ? (

@@ -20,17 +20,37 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
+import threading
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+import uuid
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
 
+from src.monitoring.baseline_reference import (
+    BASELINE_SCHEMA_VERSION,
+    DEFAULT_CLASSIFIER_BASELINE_PATH,
+    DEFAULT_MODELLING_PATH as BASELINE_DEFAULT_MODELLING_PATH,
+    ClassifierBaselineArtifact,
+    compute_file_sha256,
+    evaluate_dataframe_against_baseline,
+    validate_classifier_baseline_artifact,
+)
 from src.monitoring.model_quality import (
+    DEFAULT_CORRECTION_METHOD,
+    DEFAULT_ENCODER_PATH,
     DEFAULT_METADATA_PATH,
+    DEFAULT_MIN_DRIFT_SAMPLES,
+    DEFAULT_MIN_EVALUATED_RATIO,
+    DEFAULT_PIPELINE_PATH,
+    DEFAULT_PSI_ALERT_THRESHOLD,
+    DEFAULT_REPORTS_DIR,
     DataDriftReport,
     EvidentlyReportGenerator,
     EvidentlyReportResult,
+    FeatureSchemaValidator,
     ModelQualityMonitor,
     SchemaValidationResult,
     check_evidently_availability,
@@ -788,3 +808,536 @@ def run_drift_simulation(
 
     logger.info(f"Saved Phase 3 Sprint 2 drift simulation outputs to {out_dir}")
     return summary
+
+
+# ---------------------------------------------------------------------------
+# Stage B — Controlled Synthetic Data Drift Experiment API Runner & Store
+# ---------------------------------------------------------------------------
+
+SYNTHETIC_INDUCED_PROVENANCE = "SYNTHETIC_INDUCED"
+MAX_SYNTHETIC_EXPERIMENT_SAMPLE_SIZE = 5000
+MAX_STORED_SYNTHETIC_EXPERIMENTS = 50
+SAFE_EXPERIMENT_ID_RE = re.compile(r"^exp_synth_[0-9a-f]{12,32}$")
+EXPECTED_CLASSIFIER_MODEL_NAME = "village-preparedness-classifier"
+EXPECTED_CLASSIFIER_MODEL_VERSION = "v1.0.0"
+
+SYNTHETIC_EXPERIMENT_LIMITATIONS: List[str] = [
+    "Batches are generated synthetically by perturbing samples from the Stage 1 reference modelling pool and do NOT represent live production traffic.",
+    "Numerical baseline comparisons against the persisted Stage 1 artifact use binned histogram PSI without raw continuous observations, so parametric KS p-values are not fabricated (p_value is null for baseline_histogram_psi).",
+    "Binary and low-cardinality features use Fisher's exact or Chi-square contingency tests with Benjamini-Hochberg FDR control across evaluated hypothesis tests.",
+    "Controlled experiment results remain isolated under SYNTHETIC_INDUCED provenance and do not alter active models, model registry entries, or live Prometheus drift metrics.",
+]
+
+
+class SyntheticExperimentDependencyError(RuntimeError):
+    """Raised when a required Stage 1 baseline or reference artifact is missing or invalid."""
+
+
+class InvalidExperimentIdError(ValueError):
+    """Raised when a caller supplies a syntactically invalid or unsafe experiment ID."""
+
+
+class CorruptStoredExperimentError(RuntimeError):
+    """Raised when a stored synthetic drift experiment report is corrupted or fails integrity checks."""
+
+
+def get_synthetic_drift_experiments_dir(base_dir: Optional[Path] = None) -> Path:
+    """Resolve the gitignored directory for bounded Stage B synthetic drift experiment reports."""
+    if base_dir is not None:
+        return Path(base_dir)
+    reports_root = Path(os.environ.get("MONITORING_REPORTS_DIR", str(DEFAULT_REPORTS_DIR)))
+    return reports_root / "synthetic_drift_experiments"
+
+
+def validate_synthetic_experiment_id(experiment_id: str) -> str:
+    """Validate strict synthetic experiment ID format to block path traversal or unsafe names."""
+    if not isinstance(experiment_id, str) or not SAFE_EXPERIMENT_ID_RE.fullmatch(experiment_id):
+        raise InvalidExperimentIdError(
+            "Invalid experiment_id format. Expected 'exp_synth_<12-32 hex chars>'."
+        )
+    return experiment_id
+
+
+def _sanitize_validation_errors(errors: Sequence[str]) -> str:
+    """Collapse internal validation errors into safe high-level categories without host paths."""
+    tags: List[str] = []
+    joined = " | ".join(errors)
+    if "artifact_schema_version" in joined or "Unsupported" in joined:
+        tags.append("schema_version")
+    if "model_name" in joined or "Model version" in joined:
+        tags.append("model_identity")
+    if "SHA256" in joined and "model artifact" in joined:
+        tags.append("artifact_files_sha256")
+    if "Dataset SHA256" in joined or "Source dataset missing" in joined:
+        tags.append("dataset_sha256")
+    if "Feature schema list/order" in joined:
+        tags.append("feature_schema_order")
+    if "psi_histogram" in joined or "quartiles" in joined or "IQR" in joined:
+        tags.append("histogram_or_numeric_invariants")
+    if "Source model file missing" in joined:
+        tags.append("model_artifact_missing")
+    if not tags:
+        tags.append("baseline_provenance_integrity")
+    return ", ".join(tags)
+
+
+def load_and_verify_classifier_baseline(
+    baseline_path: Optional[Path] = None,
+    modelling_path: Optional[Path] = None,
+    metadata_path: Optional[Path] = None,
+    pipeline_path: Optional[Path] = None,
+    encoder_path: Optional[Path] = None,
+) -> Tuple[ClassifierBaselineArtifact, str]:
+    """Strictly load and verify the Stage 1 classifier baseline artifact via validate_classifier_baseline_artifact."""
+    target_path = Path(baseline_path) if baseline_path is not None else DEFAULT_CLASSIFIER_BASELINE_PATH
+    if not target_path.exists() or target_path.is_symlink() or not target_path.is_file():
+        raise FileNotFoundError(
+            f"Persisted Stage 1 baseline artifact not found ({target_path.name})."
+        )
+
+    try:
+        raw_payload = json.loads(target_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        logger.warning("Failed to parse Stage 1 baseline JSON (%s): %s", target_path.name, exc)
+        raise ValueError(f"Failed to parse Stage 1 baseline JSON ({target_path.name}).") from exc
+
+    if not isinstance(raw_payload, dict):
+        raise ValueError("Invalid Stage 1 baseline structure: expected JSON object.")
+
+    try:
+        artifact = ClassifierBaselineArtifact.model_validate(raw_payload)
+    except Exception as exc:
+        logger.warning("Stage 1 baseline Pydantic schema validation failed: %s", exc)
+        raise ValueError("Stage 1 baseline artifact failed Pydantic schema validation.") from exc
+
+    resolved_modelling = (
+        Path(modelling_path) if modelling_path is not None else BASELINE_DEFAULT_MODELLING_PATH
+    )
+    resolved_metadata = Path(metadata_path) if metadata_path is not None else DEFAULT_METADATA_PATH
+    resolved_pipeline = Path(pipeline_path) if pipeline_path is not None else DEFAULT_PIPELINE_PATH
+    resolved_encoder = Path(encoder_path) if encoder_path is not None else DEFAULT_ENCODER_PATH
+
+    validation_res = validate_classifier_baseline_artifact(
+        artifact_path=target_path,
+        modelling_path=resolved_modelling,
+        metadata_path=resolved_metadata,
+        pipeline_path=resolved_pipeline,
+        encoder_path=resolved_encoder,
+        expected_model_version=EXPECTED_CLASSIFIER_MODEL_VERSION,
+    )
+    if not validation_res.is_valid:
+        logger.error(
+            "Stage 1 baseline integrity checks failed (%s): %s",
+            target_path.name,
+            validation_res.errors,
+        )
+        categories = _sanitize_validation_errors(validation_res.errors)
+        raise ValueError(
+            f"Persisted Stage 1 baseline failed integrity validation ({categories})."
+        )
+
+    checksum = compute_file_sha256(target_path)
+    return artifact, checksum
+
+
+_REQUIRED_STORED_REPORT_KEYS = (
+    "experiment_id",
+    "scenario_name",
+    "random_seed",
+    "sample_size",
+    "baseline_identifier",
+    "baseline_version",
+    "baseline_artifact_checksum",
+    "timestamp_utc",
+    "provenance",
+    "is_synthetic",
+    "disclaimer",
+    "evaluation_status",
+    "dataset_drift_detected",
+    "drift_share",
+    "drift_threshold",
+    "min_samples_required",
+    "min_evaluated_ratio",
+    "requested_features_count",
+    "evaluated_feature_count",
+    "numerical_features_evaluated",
+    "categorical_features_evaluated",
+    "insufficient_feature_count",
+    "drifted_feature_count",
+    "drifted_features",
+    "feature_results",
+    "skipped_features",
+    "schema_validation",
+    "schema_valid",
+    "data_quality_status",
+    "data_quality_degradation_detected",
+    "scenario_metadata",
+    "limitations",
+)
+
+
+def _validate_stored_experiment_payload(data: Any, expected_id: Optional[str] = None) -> Dict[str, Any]:
+    """Validate structure and provenance invariants of a persisted Stage B report."""
+    if not isinstance(data, dict):
+        raise CorruptStoredExperimentError("Stored experiment payload is not a JSON object.")
+
+    missing = [k for k in _REQUIRED_STORED_REPORT_KEYS if k not in data]
+    if missing:
+        raise CorruptStoredExperimentError(
+            f"Stored experiment payload missing required fields: {missing}"
+        )
+
+    exp_id = str(data.get("experiment_id", ""))
+    if not SAFE_EXPERIMENT_ID_RE.fullmatch(exp_id):
+        raise CorruptStoredExperimentError("Stored experiment payload has invalid experiment_id.")
+    if expected_id is not None and exp_id != expected_id:
+        raise CorruptStoredExperimentError("Stored experiment payload ID mismatch.")
+
+    if data.get("provenance") != SYNTHETIC_INDUCED_PROVENANCE or data.get("is_synthetic") is not True:
+        raise CorruptStoredExperimentError("Stored experiment payload violates SYNTHETIC_INDUCED provenance.")
+
+    if (
+        not isinstance(data.get("schema_valid"), bool)
+        or not isinstance(data.get("data_quality_degradation_detected"), bool)
+        or data.get("data_quality_status") not in {"PASS", "DEGRADED"}
+        or not isinstance(data.get("dataset_drift_detected"), bool)
+        or not isinstance(data.get("feature_results"), list)
+        or not isinstance(data.get("schema_validation"), dict)
+    ):
+        raise CorruptStoredExperimentError("Stored experiment payload contains invalid field types.")
+
+    return data
+
+
+def _safe_mtime_ns(path: Path) -> Optional[int]:
+    """Safely read mtime_ns for non-symlink files, returning None if deleted concurrently."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+class SyntheticDriftExperimentStore:
+    """Bounded, per-process thread-safe JSON store for Stage B synthetic drift experiment reports.
+
+    Note: Synchronization uses an in-process `threading.Lock` and atomic temp-file replacement.
+    Cross-process file locking is not implemented; multi-worker deployments must share external locking
+    or accept eventual last-writer-wins eviction.
+    """
+
+    def __init__(
+        self,
+        experiments_dir: Optional[Path] = None,
+        max_experiments: int = MAX_STORED_SYNTHETIC_EXPERIMENTS,
+    ) -> None:
+        self.experiments_dir = get_synthetic_drift_experiments_dir(experiments_dir)
+        self.max_experiments = max(1, int(max_experiments))
+        self._lock = threading.Lock()
+
+    def _ensure_safe_store_root(self, *, create: bool) -> Path:
+        if create:
+            self.experiments_dir.mkdir(parents=True, exist_ok=True)
+        if self.experiments_dir.exists() and self.experiments_dir.is_symlink():
+            raise CorruptStoredExperimentError("Experiment store directory must not be a symlink.")
+        return self.experiments_dir.resolve()
+
+    def _resolve_report_path(self, experiment_id: str) -> Path:
+        safe_id = validate_synthetic_experiment_id(experiment_id)
+        base_resolved = self._ensure_safe_store_root(create=False)
+        candidate_raw = self.experiments_dir / f"{safe_id}.json"
+        if candidate_raw.is_symlink():
+            raise CorruptStoredExperimentError("Refusing to resolve symlinked experiment report file.")
+        candidate = (base_resolved / f"{safe_id}.json").resolve()
+        if candidate.parent != base_resolved:
+            raise InvalidExperimentIdError("Resolved experiment path escapes store directory.")
+        return candidate
+
+    def save(self, report: Dict[str, Any]) -> Path:
+        """Persist a validated experiment report atomically and enforce FIFO bounded retention."""
+        validated = _validate_stored_experiment_payload(report)
+        experiment_id = validated["experiment_id"]
+        with self._lock:
+            self._ensure_safe_store_root(create=True)
+            target_path = self._resolve_report_path(experiment_id)
+            temp_path = target_path.with_name(f".{target_path.name}.{uuid.uuid4().hex[:8]}.tmp")
+            temp_path.write_text(json.dumps(validated, indent=2), encoding="utf-8")
+            temp_path.replace(target_path)
+
+            file_entries: List[Tuple[int, str, Path]] = []
+            for p in self.experiments_dir.glob("exp_synth_*.json"):
+                mtime = _safe_mtime_ns(p)
+                if mtime is not None:
+                    file_entries.append((mtime, p.name, p))
+            file_entries.sort(key=lambda item: (item[0], item[1]))
+            excess = len(file_entries) - self.max_experiments
+            for _, _, stale_path in file_entries[: max(0, excess)]:
+                try:
+                    if not stale_path.is_symlink() and stale_path.resolve() != target_path.resolve():
+                        stale_path.unlink(missing_ok=True)
+                except OSError:
+                    continue
+            return target_path
+
+    def get(self, experiment_id: str) -> Optional[Dict[str, Any]]:
+        """Retrieve and validate a stored experiment report by ID, or return None if missing."""
+        safe_id = validate_synthetic_experiment_id(experiment_id)
+        with self._lock:
+            target_path = self._resolve_report_path(safe_id)
+            if not target_path.exists():
+                return None
+            if target_path.is_symlink() or not target_path.is_file():
+                raise CorruptStoredExperimentError("Stored experiment report path is invalid or a symlink.")
+            try:
+                raw_text = target_path.read_text(encoding="utf-8")
+                parsed = json.loads(raw_text)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                logger.warning("Corrupt stored synthetic drift report %s: %s", safe_id, exc)
+                raise CorruptStoredExperimentError(
+                    "Stored synthetic drift experiment report contains unreadable or malformed JSON."
+                ) from exc
+            return _validate_stored_experiment_payload(parsed, expected_id=safe_id)
+
+    def list_summaries(self, limit: int = 20) -> List[Dict[str, Any]]:
+        """List newest valid stored synthetic drift experiment summaries, skipping corrupt files."""
+        bounded_limit = max(1, min(int(limit), self.max_experiments))
+        with self._lock:
+            if not self.experiments_dir.exists():
+                return []
+            base_resolved = self._ensure_safe_store_root(create=False)
+            candidates: List[Tuple[int, str, Path]] = []
+            for p in self.experiments_dir.glob("exp_synth_*.json"):
+                mtime = _safe_mtime_ns(p)
+                if mtime is None:
+                    continue
+                try:
+                    resolved = p.resolve()
+                    if resolved.parent != base_resolved:
+                        continue
+                except OSError:
+                    continue
+                candidates.append((mtime, p.name, resolved))
+            candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+            summaries: List[Dict[str, Any]] = []
+            for _, fname, path in candidates:
+                try:
+                    raw_text = path.read_text(encoding="utf-8")
+                    data = _validate_stored_experiment_payload(json.loads(raw_text))
+                except (
+                    OSError,
+                    UnicodeDecodeError,
+                    json.JSONDecodeError,
+                    CorruptStoredExperimentError,
+                ) as exc:
+                    logger.warning("Skipping invalid/corrupt stored report %s: %s", fname, exc)
+                    continue
+                try:
+                    summaries.append(
+                        {
+                            "experiment_id": str(data["experiment_id"]),
+                            "scenario_name": str(data["scenario_name"]),
+                            "random_seed": int(data["random_seed"]),
+                            "sample_size": int(data["sample_size"]),
+                            "timestamp_utc": str(data["timestamp_utc"]),
+                            "provenance": str(data["provenance"]),
+                            "is_synthetic": bool(data["is_synthetic"]),
+                            "evaluation_status": str(data["evaluation_status"]),
+                            "dataset_drift_detected": bool(data["dataset_drift_detected"]),
+                            "schema_valid": bool(data["schema_valid"]),
+                            "data_quality_status": str(data["data_quality_status"]),
+                            "data_quality_degradation_detected": bool(
+                                data["data_quality_degradation_detected"]
+                            ),
+                            "drift_share": float(data["drift_share"]),
+                            "drifted_feature_count": int(data["drifted_feature_count"]),
+                            "evaluated_feature_count": int(data["evaluated_feature_count"]),
+                            "baseline_identifier": str(data["baseline_identifier"]),
+                        }
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    logger.warning("Skipping malformed summary projection in %s: %s", fname, exc)
+                    continue
+                if len(summaries) >= bounded_limit:
+                    break
+            return summaries
+
+
+_STORE_LOCK = threading.Lock()
+_DEFAULT_EXPERIMENT_STORE: Optional[SyntheticDriftExperimentStore] = None
+
+
+def get_synthetic_drift_experiment_store() -> SyntheticDriftExperimentStore:
+    """Return the process-wide bounded experiment store, refreshing if MONITORING_REPORTS_DIR changes."""
+    global _DEFAULT_EXPERIMENT_STORE
+    expected_dir = get_synthetic_drift_experiments_dir().resolve()
+    with _STORE_LOCK:
+        if (
+            _DEFAULT_EXPERIMENT_STORE is None
+            or _DEFAULT_EXPERIMENT_STORE.experiments_dir.resolve() != expected_dir
+        ):
+            _DEFAULT_EXPERIMENT_STORE = SyntheticDriftExperimentStore(experiments_dir=expected_dir)
+        return _DEFAULT_EXPERIMENT_STORE
+
+
+def _format_stage_b_feature_results(report: DataDriftReport) -> List[Dict[str, Any]]:
+    """Serialize Stage A feature drift results into explicit Stage B API feature entries."""
+    serialized: List[Dict[str, Any]] = []
+    for item in report.per_feature_drift.values():
+        raw_p_value: Optional[float] = (
+            None if item.test_method == "baseline_histogram_psi" else round(float(item.p_value), 6)
+        )
+        adjusted_p_value: Optional[float] = (
+            round(float(item.adjusted_p_value), 6) if item.adjusted_p_value is not None else None
+        )
+        serialized.append(
+            {
+                "feature": item.feature_name,
+                "feature_type": item.feature_type,
+                "test_method": item.test_method,
+                "status": item.status,
+                "psi": round(float(item.psi), 6),
+                "statistic": round(float(item.statistic), 6),
+                "p_value": raw_p_value,
+                "adjusted_p_value": adjusted_p_value,
+                "correction_method": item.correction_method,
+                "drift_detected": bool(item.drift_detected),
+                "reference_sample_count": int(item.reference_sample_count),
+                "current_sample_count": int(item.current_sample_count),
+                "notes": item.notes or "",
+            }
+        )
+    return serialized
+
+
+def run_controlled_synthetic_drift_experiment(
+    scenario_name: str,
+    sample_size: int = 500,
+    random_seed: int = 42,
+    baseline_path: Optional[Path] = None,
+    modelling_path: Optional[Path] = None,
+    metadata_path: Optional[Path] = None,
+    store: Optional[SyntheticDriftExperimentStore] = None,
+    alpha: float = 0.05,
+    psi_threshold: float = DEFAULT_PSI_ALERT_THRESHOLD,
+    drift_share_threshold: float = 0.33,
+    min_samples: int = DEFAULT_MIN_DRIFT_SAMPLES,
+    min_evaluated_ratio: float = DEFAULT_MIN_EVALUATED_RATIO,
+    correction: Optional[str] = DEFAULT_CORRECTION_METHOD,
+) -> Dict[str, Any]:
+    """Execute one controlled, reproducible synthetic drift experiment against the persisted Stage 1 baseline."""
+    if not isinstance(scenario_name, str) or scenario_name not in SCENARIO_SPECS:
+        raise ValueError(
+            f"Unsupported synthetic drift scenario '{scenario_name}'. Supported scenarios: {DEFAULT_SCENARIO_ORDER}"
+        )
+    if isinstance(sample_size, bool) or not isinstance(sample_size, int) or not (1 <= sample_size <= MAX_SYNTHETIC_EXPERIMENT_SAMPLE_SIZE):
+        raise ValueError(
+            f"sample_size must be an integer between 1 and {MAX_SYNTHETIC_EXPERIMENT_SAMPLE_SIZE}, got {sample_size!r}"
+        )
+    if isinstance(random_seed, bool) or not isinstance(random_seed, int) or not (0 <= random_seed <= 2147483647):
+        raise ValueError(f"random_seed must be an integer between 0 and 2147483647, got {random_seed!r}")
+
+    resolved_meta_path = Path(metadata_path) if metadata_path is not None else DEFAULT_METADATA_PATH
+    try:
+        baseline, baseline_checksum = load_and_verify_classifier_baseline(
+            baseline_path=baseline_path,
+            modelling_path=modelling_path,
+            metadata_path=resolved_meta_path,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise SyntheticExperimentDependencyError(f"Persisted baseline unavailable or invalid: {exc}") from exc
+
+    try:
+        ref_df, features, _ = load_reference_dataset(
+            modelling_path=modelling_path,
+            metadata_path=resolved_meta_path,
+        )
+    except (FileNotFoundError, KeyError, ValueError, OSError) as exc:
+        logger.warning("Reference dataset unavailable or invalid: %s", exc)
+        raise SyntheticExperimentDependencyError(
+            "Reference dataset unavailable or invalid for controlled experiment."
+        ) from exc
+
+    baseline_ordered_features = list(baseline.feature_schema.get("features") or [])
+    if baseline_ordered_features != list(features):
+        raise SyntheticExperimentDependencyError(
+            "Persisted Stage 1 baseline feature ordering does not match model metadata feature set."
+        )
+
+    schema_validator = FeatureSchemaValidator(resolved_meta_path)
+    generator = SyntheticDriftGenerator(reference_df=ref_df, features=features, seed=random_seed)
+    batch_df, batch_meta = generator.generate(scenario_id=scenario_name, n_samples=sample_size)
+    schema_res = schema_validator.validate(batch_df, strict_order=True)
+    schema_valid = bool(schema_res.is_valid)
+    data_quality_degradation_detected = not schema_valid
+    data_quality_status = "PASS" if schema_valid else "DEGRADED"
+
+    drift_report = evaluate_dataframe_against_baseline(
+        baseline=baseline,
+        current_df=batch_df,
+        alpha=alpha,
+        psi_threshold=psi_threshold,
+        drift_share_threshold=drift_share_threshold,
+        min_samples=min_samples,
+        min_evaluated_ratio=min_evaluated_ratio,
+        correction=correction,
+    )
+
+    spec = SCENARIO_SPECS[scenario_name]
+    experiment_id = f"exp_synth_{uuid.uuid4().hex[:16]}"
+    drifted_features = [
+        feat_name
+        for feat_name, feat_res in drift_report.per_feature_drift.items()
+        if feat_res.drift_detected
+    ]
+    result: Dict[str, Any] = {
+        "experiment_id": experiment_id,
+        "scenario_name": scenario_name,
+        "random_seed": random_seed,
+        "sample_size": sample_size,
+        "baseline_identifier": f"{baseline.model['model_name']}:{baseline.model['model_version']}",
+        "baseline_version": baseline.artifact_schema_version,
+        "baseline_artifact_checksum": baseline_checksum,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "provenance": SYNTHETIC_INDUCED_PROVENANCE,
+        "is_synthetic": True,
+        "disclaimer": SYNTHETIC_EXPERIMENT_DISCLAIMER,
+        "evaluation_status": drift_report.status,
+        "dataset_drift_detected": bool(drift_report.dataset_drift_detected),
+        "drift_share": round(float(drift_report.drift_share), 4),
+        "drift_threshold": float(drift_report.drift_threshold),
+        "min_samples_required": int(drift_report.min_samples_required),
+        "min_evaluated_ratio": float(drift_report.min_evaluated_ratio),
+        "correction_method": drift_report.correction_method,
+        "requested_features_count": int(drift_report.requested_features_count),
+        "evaluated_feature_count": int(drift_report.total_features_evaluated),
+        "numerical_features_evaluated": int(drift_report.numerical_features_evaluated),
+        "categorical_features_evaluated": int(drift_report.categorical_features_evaluated),
+        "insufficient_feature_count": int(drift_report.insufficient_features_count),
+        "drifted_feature_count": int(drift_report.drifted_features_count),
+        "drifted_features": drifted_features,
+        "feature_results": _format_stage_b_feature_results(drift_report),
+        "skipped_features": list(drift_report.skipped_features.keys()),
+        "schema_validation": schema_res.model_dump(),
+        "schema_valid": schema_valid,
+        "data_quality_status": data_quality_status,
+        "data_quality_degradation_detected": data_quality_degradation_detected,
+        "scenario_metadata": {
+            "title": spec.title,
+            "category": spec.category,
+            "description": spec.description,
+            "changed_features": list(spec.changed_features),
+            "change_mechanism": spec.change_mechanism,
+            "domain_rationale": spec.domain_rationale,
+            "expected_drift_signal": spec.expected_drift_signal,
+            "generation_notes": dict(batch_meta.generation_notes),
+        },
+        "limitations": list(SYNTHETIC_EXPERIMENT_LIMITATIONS),
+    }
+
+    if store is not None:
+        store.save(result)
+
+    return result
+

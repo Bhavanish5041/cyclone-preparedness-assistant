@@ -3,6 +3,8 @@ import {
   MlopsInfrastructureData,
   MlopsOverviewData,
   MlopsRegistryData,
+  ModelPredictionRequest,
+  ModelPredictionResponse,
   SlmEvaluationCompareData,
   SlmEvaluationEnvelope,
   SlmEvaluationHistoryData,
@@ -75,3 +77,10 @@ export const fetchSlmJobStatus = (jobId?: string | null) =>
   fetchJsonStrict<SlmEvaluationJobStatus>(
     jobId ? `/mlops/slm/evaluations/status/${encodeURIComponent(jobId)}` : '/mlops/slm/evaluations/status'
   );
+
+export const predictModelTier = (payload: ModelPredictionRequest) =>
+  fetchJsonStrict<ModelPredictionResponse>('/models/predict', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });

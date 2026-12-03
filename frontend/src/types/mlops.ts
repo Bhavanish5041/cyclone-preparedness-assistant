@@ -322,3 +322,25 @@ export interface SlmOverviewData {
   governance: Record<string, any>;
   runner_status: SlmEvaluationJobStatus;
 }
+
+export interface ModelPredictionRequest {
+  area_id?: string | null;
+  features?: Record<string, number | null> | null;
+}
+
+export interface ModelPredictionResponse {
+  model_name: string;
+  model_version: string;
+  area_id?: string | null;
+  village_name?: string | null;
+  district_name?: string | null;
+  predicted_tier: 'High' | 'Medium' | 'Low' | string;
+  probabilities: Record<string, number>;
+  confidence_score: number;
+  is_boundary_case: boolean;
+  boundary_reason?: string | null;
+  deterministic_ahp_tier?: string | null;
+  deterministic_ahp_score?: number | null;
+  ahp_agreement?: boolean | null;
+  operational_precedence_note: string;
+}

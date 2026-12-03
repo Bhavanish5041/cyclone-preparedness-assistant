@@ -13,6 +13,7 @@ import {
   MlopsRegistryData,
 } from '../../types/mlops';
 import { DataQualityAndDriftTab } from './DataQualityAndDriftTab';
+import { InferencePlaygroundTab } from './InferencePlaygroundTab';
 import { MlopsOverviewTab } from './MlopsOverviewTab';
 import { UnavailableCard } from './MlopsShared';
 import { PerformanceAndExperimentsTab } from './PerformanceAndExperimentsTab';
@@ -20,7 +21,14 @@ import { RegistryInfraGovernanceTab } from './RegistryInfraGovernanceTab';
 import { RetrainingAndChallengerTab } from './RetrainingAndChallengerTab';
 import { SlmMonitoringTab } from './SlmMonitoringTab';
 
-type MlopsTabKey = 'overview' | 'dq_drift' | 'perf_exp' | 'retrain_challenger' | 'registry_infra' | 'slm_mlops';
+type MlopsTabKey =
+  | 'overview'
+  | 'dq_drift'
+  | 'perf_exp'
+  | 'retrain_challenger'
+  | 'registry_infra'
+  | 'inference_playground'
+  | 'slm_mlops';
 
 const TABS: { key: MlopsTabKey; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -28,6 +36,7 @@ const TABS: { key: MlopsTabKey; label: string }[] = [
   { key: 'perf_exp', label: 'Performance & History' },
   { key: 'retrain_challenger', label: 'Retraining & Challenger' },
   { key: 'registry_infra', label: 'Registry, Infra & Governance' },
+  { key: 'inference_playground', label: 'Inference Playground' },
   { key: 'slm_mlops', label: 'SLM (Qwen 2.5 0.5B)' },
 ];
 
@@ -156,6 +165,10 @@ export const MlopsView: React.FC = () => {
               infra={infra}
               infraError={errors.infra || null}
             />
+          )}
+
+          {tab === 'inference_playground' && (
+            <InferencePlaygroundTab onRefreshTelemetry={loadAll} />
           )}
 
           {tab === 'slm_mlops' && <SlmMonitoringTab />}

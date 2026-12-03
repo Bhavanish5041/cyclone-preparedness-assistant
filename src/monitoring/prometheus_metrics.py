@@ -149,6 +149,8 @@ DATASET_DRIFT_DETECTED = Gauge(
 MODEL_LOADED.set(0.0)
 for _tier in ("High", "Medium", "Low"):
     MODEL_PREDICTIONS_TIER_TOTAL.labels(tier=_tier).inc(0)
+for _error_type in sorted(ALLOWED_ERROR_TYPES):
+    MODEL_INFERENCE_ERRORS_TOTAL.labels(error_type=_error_type).inc(0)
 
 
 def refresh_drift_gauges_from_reports() -> None:

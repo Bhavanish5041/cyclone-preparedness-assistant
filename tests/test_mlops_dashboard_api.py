@@ -1,10 +1,12 @@
 """Tests for read-only Phase 3 Sprint 5 MLOps dashboard API endpoints and data layer."""
 
+import json
 from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
 from api.main import app
+from src.models.registry.local_registry import compute_file_sha256
 from src.monitoring.mlops_dashboard import get_mlops_experiments_snapshot
 
 
@@ -50,8 +52,66 @@ def test_mlops_experiments_endpoint(client: TestClient):
     assert data["sprint4_candidate_gates"]["data"]["overall_status"] == "PASS"
 
 
-def test_mlops_registry_endpoint_read_only(client: TestClient):
-    """Registry endpoint exposes both v1.0.0 production and v1.1.0-candidate with SHA256 validation."""
+def test_mlops_registry_endpoint_read_only(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Registry endpoint exposes v1.0.0 production and v1.1.0-candidate with real SHA256 validation."""
+    def _write_synthetic_artifacts(version_dir: Path, payload_prefix: str) -> list[dict]:
+        version_dir.mkdir(parents=True, exist_ok=True)
+        specs = [
+            ("logistic_regression_tier.joblib", f"{payload_prefix}-model-bytes\n".encode("utf-8")),
+            ("label_encoder.joblib", f"{payload_prefix}-encoder-bytes\n".encode("utf-8")),
+            ("logistic_regression_metadata.json", json.dumps({"version": payload_prefix}).encode("utf-8")),
+        ]
+        entries = []
+        for filename, content in specs:
+            artifact_path = version_dir / filename
+            artifact_path.write_bytes(content)
+            entries.append(
+                {
+                    "path": str(artifact_path),
+                    "sha256": compute_file_sha256(artifact_path),
+                    "size_bytes": artifact_path.stat().st_size,
+                }
+            )
+        return entries
+
+    tmp_registry_path = tmp_path / "model_registry.json"
+    registry_manifest = {
+        "registry_version": "1.0.0",
+        "updated_at_utc": "2026-12-03T00:00:00+00:00",
+        "models": {
+            "village-preparedness-classifier": {
+                "model_identifier": "village-preparedness-classifier",
+                "model_family": "scikit-learn",
+                "purpose": "Synthetic test registry manifest for read-only MLOps registry API test.",
+                "active_version": "v1.0.0",
+                "versions": {
+                    "v1.0.0": {
+                        "version": "v1.0.0",
+                        "status": "production",
+                        "framework": "scikit-learn 1.5+",
+                        "quality_gate_status": "PASS",
+                        "artifact_files": _write_synthetic_artifacts(tmp_path / "prod", "v1.0.0"),
+                        "evaluation_metrics": {"test_accuracy": 0.9433},
+                    },
+                    "v1.1.0-candidate": {
+                        "version": "v1.1.0-candidate",
+                        "status": "candidate",
+                        "framework": "scikit-learn 1.5+",
+                        "quality_gate_status": "PASS",
+                        "artifact_files": _write_synthetic_artifacts(tmp_path / "cand", "v1.1.0-candidate"),
+                        "evaluation_metrics": {"test_accuracy": 0.9043},
+                    },
+                },
+            }
+        },
+    }
+    tmp_registry_path.write_text(json.dumps(registry_manifest, indent=2), encoding="utf-8")
+    monkeypatch.setattr("src.monitoring.mlops_dashboard.DEFAULT_REGISTRY_PATH", tmp_registry_path)
+
     resp = client.get("/api/mlops/registry")
     assert resp.status_code == 200
     data = resp.json()
@@ -67,6 +127,8 @@ def test_mlops_registry_endpoint_read_only(client: TestClient):
     assert "v1.1.0-candidate" in versions
     assert versions["v1.0.0"]["artifact_validation_status"] == "ALL_VALID"
     assert versions["v1.1.0-candidate"]["artifact_validation_status"] == "ALL_VALID"
+    assert len(versions["v1.1.0-candidate"]["artifact_checks"]) == 3
+    assert all(c["status"] == "VALID" for c in versions["v1.1.0-candidate"]["artifact_checks"])
     assert versions["v1.1.0-candidate"]["status"] == "candidate"
 
     # Confirm no mutation methods are exposed on /api/mlops/*

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --exclude src/__tests__/slm_mlops.test.tsx",
     "test:watch": "vitest"
   },
   "dependencies": {

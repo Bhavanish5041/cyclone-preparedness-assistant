@@ -13,7 +13,7 @@
    - **Preparedness Classifier (`village-preparedness-classifier:v1.0.0`):** `Pipeline(RobustScaler + multinomial LogisticRegression)` trained across 26 canonical features (`train=1,315`, `val=282`, `test=282`, test accuracy `0.9433`, macro F1 `0.9060`, AHP concordance `0.9537`). Flags borderline units (`probability_margin < 0.10` or `max_class_probability < 0.60`); never downgrades authoritative AHP `"Low"` priority.
    - **Coastal Vulnerability K-Means (`coastal-vulnerability-kmeans:v1.0.0`):** `StandardScaler + KMeans(k=4)` over 4 normalized dimensions covering `622` units (`33.10%` coverage in Dakshina Kannada & Udupi). Remaining `1,257` Uttara Kannada units carry `UNASSIGNED_OUT_OF_STUDY_AREA` and `unit_type = "UNKNOWN"` transparently, routed via deterministic AHP/domain rules.
 3. **Conversational Decision Support (`src/assistant/` & `qwen-orchestration-llm:0.5b-instruct`):**
-   - Local Ollama (`127.0.0.1:11434`) orchestrates 7 deterministic domain tools with refusal gates and numeric audit guards.
+   - Temporarily excluded from the current demonstration/release CI scope (`CYCLONE_SLM_ENABLED=false`): during this release window, the assistant runs directly in deterministic tool-grounded mode across its 7 domain tools without requiring host Ollama (`127.0.0.1:11434`), while all SLM/Ollama code, routes, and tests remain preserved for future reactivation.
 
 ---
 

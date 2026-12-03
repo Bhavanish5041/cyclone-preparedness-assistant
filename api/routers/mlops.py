@@ -124,13 +124,15 @@ async def get_mlops_infrastructure(
 ) -> MlopsInfrastructureResponse:
     """Return live HTTP/inference Prometheus counters, latency averages, and API health."""
     ollama_accessible = False
-    ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
-    try:
-        async with httpx.AsyncClient(timeout=0.5) as client:
-            r = await client.get(f"{ollama_url}/api/tags")
-            ollama_accessible = r.status_code == 200
-    except Exception:
-        ollama_accessible = False
+    from src.monitoring.slm_health import is_slm_enabled
+    if is_slm_enabled():
+        ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+        try:
+            async with httpx.AsyncClient(timeout=0.5) as client:
+                r = await client.get(f"{ollama_url}/api/tags")
+                ollama_accessible = r.status_code == 200
+        except Exception:
+            ollama_accessible = False
 
     health = _build_api_health_summary(service, model)
     health["ollama_accessible"] = ollama_accessible

@@ -20,6 +20,7 @@ import { RegistryInfraGovernanceTab } from './RegistryInfraGovernanceTab';
 import { RetrainingAndChallengerTab } from './RetrainingAndChallengerTab';
 import { SlmMonitoringTab } from './SlmMonitoringTab';
 import { SyntheticDriftExperimentsTab } from './SyntheticDriftExperimentsTab';
+import { SLM_DEMO_ENABLED } from '../../utils/constants';
 
 type MlopsTabKey =
   | 'overview'
@@ -37,7 +38,7 @@ const TABS: { key: MlopsTabKey; label: string }[] = [
   { key: 'perf_exp', label: 'Performance & History' },
   { key: 'retrain_challenger', label: 'Retraining & Challenger' },
   { key: 'registry_infra', label: 'Registry, Infra & Governance' },
-  { key: 'slm_mlops', label: 'SLM (Qwen 2.5 0.5B)' },
+  ...(SLM_DEMO_ENABLED ? [{ key: 'slm_mlops' as const, label: 'SLM (Qwen 2.5 0.5B)' }] : []),
 ];
 
 export const MlopsView: React.FC = () => {
@@ -169,7 +170,7 @@ export const MlopsView: React.FC = () => {
             />
           )}
 
-          {tab === 'slm_mlops' && <SlmMonitoringTab />}
+          {SLM_DEMO_ENABLED && tab === 'slm_mlops' && <SlmMonitoringTab />}
         </>
       )}
     </div>

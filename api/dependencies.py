@@ -6,8 +6,10 @@ from typing import Any, Optional
 from fastapi import Request
 
 from src.assistant.decision_support import DecisionSupportService
+from src.assistant.llm.client import get_default_llm_client
 from src.assistant.llm.orchestrator import ToolCallingOrchestrator
 from src.models.load_registered_model import RegisteredModelContainer, load_registered_model
+from src.monitoring.slm_health import is_slm_enabled
 
 logger = logging.getLogger("api_dependencies")
 
@@ -57,7 +59,11 @@ def get_orchestrator_singleton() -> ToolCallingOrchestrator:
     global _orchestrator_instance
     if _orchestrator_instance is None:
         service = get_service_singleton()
-        _orchestrator_instance = ToolCallingOrchestrator(service=service)
+        client = get_default_llm_client()
+        if not is_slm_enabled():
+            # Route directly through deterministic tool orchestration without dialing Ollama
+            client.is_configured = lambda: False  # type: ignore[method-assign]
+        _orchestrator_instance = ToolCallingOrchestrator(service=service, client=client)
     return _orchestrator_instance
 
 

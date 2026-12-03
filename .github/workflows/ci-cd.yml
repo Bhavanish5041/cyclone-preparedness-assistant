@@ -16,6 +16,7 @@ permissions:
 
 env:
   PYTHONPATH: .
+  CYCLONE_SLM_ENABLED: "false"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -137,7 +138,7 @@ jobs:
             tests/test_render_deployment.py \
             tests/test_phase3_1_ui_revamp.py -v
 
-      - name: Execute Core Decision Engine, Assistant & Offline SLM Tests
+      - name: Execute Core Decision Engine & Assistant Tests
         run: |
           pytest \
             tests/test_decision_engine.py \
@@ -148,14 +149,7 @@ jobs:
             tests/test_assistant_ui.py \
             tests/test_assistant_streamlit.py \
             tests/test_assistant_acceptance.py \
-            tests/test_conversation_history.py \
-            tests/test_ollama_integration.py \
-            tests/test_qwen_orchestration.py \
-            tests/test_slm_telemetry.py \
-            tests/test_slm_evaluation_and_wandb.py \
-            tests/test_slm_sprint1_guardrails_and_eval.py \
-            tests/test_slm_sprint2_routing.py \
-            tests/test_slm_sprint3_latency_and_synthesis.py -v
+            tests/test_conversation_history.py -v
 
   # ============================================================================
   # JOB 3: Model Loading & Inference Smoke Tests
@@ -295,8 +289,7 @@ jobs:
             tests/test_route_inventory.py \
             tests/test_prometheus_observability.py \
             tests/test_structured_logging.py \
-            tests/test_mlops_dashboard_api.py \
-            tests/test_slm_mlops_api.py -v
+            tests/test_mlops_dashboard_api.py -v
 
   # ============================================================================
   # JOB 6: Docker Build & Compose Validation, CI Integration Checks

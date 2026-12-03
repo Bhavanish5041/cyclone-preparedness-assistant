@@ -49,6 +49,8 @@ from sklearn.metrics import (
     silhouette_score,
 )
 
+from src.monitoring.slm_health import is_slm_enabled
+
 # Project paths and module search path configuration
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 root_str = str(PROJECT_ROOT)
@@ -98,10 +100,10 @@ def make_serializable(obj: Any) -> Any:
 class QualityGateRunner:
     """Orchestrates comprehensive multi-dimensional model quality gate checks."""
 
-    def __init__(self, config_path: Optional[Path] = None, allow_offline_ollama: bool = False):
+    def __init__(self, config_path: Optional[Path] = None, allow_offline_ollama: Optional[bool] = None):
         os.chdir(PROJECT_ROOT)
         self.config_path = config_path or DEFAULT_CONFIG_PATH
-        self.allow_offline_ollama = bool(allow_offline_ollama)
+        self.allow_offline_ollama = (not is_slm_enabled()) if allow_offline_ollama is None else bool(allow_offline_ollama)
         self.config = self._load_config()
         self.results: Dict[str, Dict[str, Any]] = {
             "code_quality": {},

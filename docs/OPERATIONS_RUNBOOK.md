@@ -1,6 +1,7 @@
 # Cyclone Preparedness Assistant — MLOps Operations Runbook
 
-**Target Stack:** FastAPI (`cyclone-api`), Prometheus (`cyclone-prometheus`), Grafana (`cyclone-grafana`), React/Nginx (`cyclone-frontend` / `cyclone-nginx`), Streamlit (`cyclone-dashboard`), Host Ollama (`127.0.0.1:11434`).
+**Target Stack:** FastAPI (`cyclone-api`), Prometheus (`cyclone-prometheus`), Grafana (`cyclone-grafana`), React/Nginx (`cyclone-frontend` / `cyclone-nginx`), Streamlit (`cyclone-dashboard`).  
+**Release Scope Note:** Local SLM / Host Ollama (`127.0.0.1:11434`) is temporarily excluded from the current demonstration and release CI scope (`CYCLONE_SLM_ENABLED=false`, deterministic tool-grounded assistant active; SLM artifacts/tests preserved).
 
 ---
 

@@ -58,7 +58,7 @@ from src.monitoring.prometheus_metrics import (
     set_geographic_coverage_metrics,
     set_model_status,
 )
-from src.monitoring.slm_health import check_slm_health_async
+from src.monitoring.slm_health import check_slm_health_async, is_slm_enabled
 
 configure_structured_logging(level=logging.INFO)
 logger = logging.getLogger("cyclone_api")
@@ -99,16 +99,19 @@ async def lifespan(app: FastAPI):
             f"FastAPI startup aborted: failed to load required W&B model artifact '{artifact_address}': {e}"
         ) from e
 
-    # Non-blocking metadata probe for local SLM runtime availability gauges
-    try:
-        slm_health = await check_slm_health_async(timeout_seconds=0.8)
-        logger.info(
-            "SLM runtime probe completed: status=%s model=%s",
-            slm_health.get("status"),
-            slm_health.get("configured_model"),
-        )
-    except Exception as slm_exc:
-        logger.warning("Initial SLM metadata probe skipped: %s", slm_exc)
+    # Non-blocking metadata probe only when optional SLM runtime is enabled
+    if is_slm_enabled():
+        try:
+            slm_health = await check_slm_health_async(timeout_seconds=0.8)
+            logger.info(
+                "SLM runtime probe completed: status=%s model=%s",
+                slm_health.get("status"),
+                slm_health.get("configured_model"),
+            )
+        except Exception as slm_exc:
+            logger.warning("Initial SLM metadata probe skipped: %s", slm_exc)
+    else:
+        logger.info("SLM/Ollama runtime is temporarily excluded from release scope; skipping startup probe.")
 
     # Explicit non-blocking refresh of offline synthetic drift simulation gauges
     try:

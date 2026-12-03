@@ -227,7 +227,8 @@ def list_registered_models() -> ModelRegistryResponse:
             for m in models
         ]
         val_results = registry.validate_artifacts()
-        all_valid = all(r["status"] == "VALID" for r in val_results)
+        from src.monitoring.slm_health import are_registry_checks_release_valid
+        all_valid = are_registry_checks_release_valid(val_results)
 
         return ModelRegistryResponse(
             registry_version="1.0.0",

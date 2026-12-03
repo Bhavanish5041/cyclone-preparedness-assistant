@@ -43,6 +43,7 @@ import { CircleMarker, MapContainer, TileLayer, Tooltip as LTooltip, useMap } fr
 import ReactMarkdown from 'react-markdown';
 import 'leaflet/dist/leaflet.css';
 import { MlopsView } from './components/mlops/MlopsView';
+import { SLM_DEMO_ENABLED } from './utils/constants';
 import { computeCoveragePct, formatUnitType, isClusterAssigned } from './utils/formatting';
 
 /* ───────────────────────────── CONFIG ───────────────────────────── */
@@ -1443,7 +1444,11 @@ const AssistantView: React.FC<{
       const r = await sendChat(q, history, context?.id);
       const tools = r.tool_executions || r.tool_records || (r.tools_executed || []).map((t: string) => ({ tool_name: t }));
       const ms = r.total_duration_ms ?? r.duration_ms;
-      const metaParts = [r.model_name, ms != null ? `${Math.round(ms)} ms` : null, r.is_fallback ? 'Fallback mode' : null].filter(Boolean);
+      const metaParts = [
+        r.model_name,
+        ms != null ? `${Math.round(ms)} ms` : null,
+        r.is_fallback && SLM_DEMO_ENABLED ? 'Fallback mode' : null,
+      ].filter(Boolean);
       setMsgs((m) => [...m, { role: 'assistant', content: r.answer || '_No answer returned._', tools, meta: metaParts.join(' · '), note: r.scientific_precedence_note }]);
     } catch (e: any) {
       setMsgs((m) => [...m, { role: 'assistant', content: `**Request failed:** ${e.message || 'Unknown error'}`, error: true }]);
@@ -1500,7 +1505,7 @@ const AssistantView: React.FC<{
               </div>
             )}
             {m.meta && <div style={{ fontSize: 10.5, opacity: 0.55, marginTop: 8 }}>{m.meta}</div>}
-            {m.meta && m.meta.includes('Fallback mode') && (
+            {SLM_DEMO_ENABLED && m.meta && m.meta.includes('Fallback mode') && (
               <div className="cx-pill warn" style={{ background: 'rgba(245,169,74,.15)', borderColor: '#F5A94A', color: '#F5A94A', marginTop: 8, fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <AlertTriangle size={12} /> Qwen/Ollama local engine unavailable · Serving deterministic tool-grounded briefing
               </div>
@@ -1612,7 +1617,9 @@ export const DEMO_STEPS: DemoStep[] = [
     view: 'assistant',
     title: 'AI Decision Support Assistant',
     subtitle: 'Deterministic Tool-Grounded Conversational Intelligence',
-    summary: 'Closed-world conversational assistant backed by Qwen and 7 deterministic AHP tools. Refusal gates prevent hallucinations, and deterministic fallback guarantees uptime.',
+    summary: SLM_DEMO_ENABLED
+      ? 'Closed-world conversational assistant backed by Qwen and 7 deterministic AHP tools. Refusal gates prevent hallucinations, and deterministic fallback guarantees uptime.'
+      : 'Closed-world conversational assistant backed by deterministic intent routing and 7 deterministic AHP tools (local SLM temporarily excluded from demonstration scope).',
   },
 ];
 

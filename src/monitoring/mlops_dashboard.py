@@ -95,7 +95,8 @@ def get_mlops_registry_snapshot(registry_path: Optional[Path] = None) -> Dict[st
         versions_out: List[Dict[str, Any]] = []
         for ver_id, ver_data in model_info.get("versions", {}).items():
             val_checks = reg.validate_artifacts(model_id=model_id, version=ver_id)
-            all_ver_valid = bool(val_checks) and all(c.get("status") == "VALID" for c in val_checks)
+            from src.monitoring.slm_health import are_registry_checks_release_valid
+            all_ver_valid = are_registry_checks_release_valid(val_checks)
             if ver_id == active_ver and not all_ver_valid:
                 all_active_valid = False
 

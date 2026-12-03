@@ -2,7 +2,7 @@
 
 > **Platform Version:** 2.0.0  
 > **Specification:** OpenAPI 3.1.0  
-> **Total Registered Endpoints:** 51  
+> **Total Registered Endpoints:** 52  
 > **Base URL:** `/api` (Production canonical application `api.main:app`)  
 
 ## Overview and Architectural Principles
@@ -31,7 +31,7 @@
 - [Infrastructure and Interventions](#infrastructure-and-interventions) (3 endpoints) — Domain-specific infrastructure deficit analysis and targeted physical intervention recommendations.
 - [Model Inference](#model-inference) (2 endpoints) — Empirical surrogate Logistic Regression classifier inference and probability output generation.
 - [Model Registry](#model-registry) (2 endpoints) — Local Git-compatible Model Registry catalog inspection, artifact provenance, and version metadata.
-- [MLOps Monitoring & Governance](#mlops-monitoring) (13 endpoints) — Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.
+- [MLOps Monitoring & Governance](#mlops-monitoring) (14 endpoints) — Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.
 - [Assistant](#assistant) (2 endpoints) — Conversational spatial decision support with deterministic AHP tool grounding and refusal gates.
 - [Legacy Compatibility Routes](#legacy-v1) (9 endpoints) — Backward-compatible REST endpoints preserving contract compatibility with v1 clients.
 
@@ -1122,6 +1122,25 @@ curl -s http://localhost:8000/api/mlops/slm/overview
 {
   "status": "success",
   "endpoint": "/api/mlops/slm/overview"
+}
+```
+
+### `GET /api/mlops/summary`
+
+**Purpose**: Compact MLOps summary combining health, active model, drift share, and Prometheus metrics  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/summary
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/summary"
 }
 ```
 

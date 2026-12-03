@@ -1,5 +1,8 @@
 /** Application constants, color mappings, and baseline metadata */
 
+/** Temporarily disable SLM / Ollama UI navigation and warnings in demonstration/release scope. */
+export const SLM_DEMO_ENABLED = false;
+
 export const BAND_COLORS: Record<string, { bg: string; text: string; border: string; hex: string; label: string }> = {
   BAND_1_CRITICAL: {
     bg: 'bg-red-950/40',
@@ -28,6 +31,13 @@ export const BAND_COLORS: Record<string, { bg: string; text: string; border: str
     border: 'border-[#4EA5D9]/40',
     hex: '#4EA5D9',
     label: 'Band 4: Adequate',
+  },
+  BAND_UNVERIFIED: {
+    bg: 'bg-stone-900/60',
+    text: 'text-taupe',
+    border: 'border-mocha',
+    hex: '#94A3B8',
+    label: 'Unverified (Incomplete Data)',
   },
 };
 

@@ -174,3 +174,48 @@ def test_slm_evaluation_async_manager_prevents_duplicate_runs(tmp_path: Path):
             assert st["result_run_id"] == "slm_eval_test_job"
 
     asyncio.run(_run())
+
+
+def test_slm_evaluation_trigger_requires_admin_token(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    """POST /api/mlops/slm/evaluations/run fails closed when unconfigured or unauthorized."""
+    monkeypatch.delenv("MLOPS_ADMIN_TOKEN", raising=False)
+    r_unconfigured = client.post(
+        "/api/mlops/slm/evaluations/run",
+        json={"preset": "quick_15", "wandb_mode": "disabled"},
+    )
+    assert r_unconfigured.status_code == 403
+
+    monkeypatch.setenv("MLOPS_ADMIN_TOKEN", "unit-test-admin-secret")
+    r_missing = client.post(
+        "/api/mlops/slm/evaluations/run",
+        json={"preset": "quick_15", "wandb_mode": "disabled"},
+    )
+    assert r_missing.status_code == 401
+
+    r_wrong = client.post(
+        "/api/mlops/slm/evaluations/run",
+        json={"preset": "quick_15", "wandb_mode": "disabled"},
+        headers={"X-Admin-Token": "wrong-token"},
+    )
+    assert r_wrong.status_code == 401
+
+    class _FakeMgr:
+        def start_evaluation(self, preset, wandb_mode, service=None):
+            return {
+                "job_id": "slm_job_auth_ok",
+                "status": "RUNNING",
+                "running": True,
+                "preset": preset,
+                "wandb_mode": wandb_mode,
+                "total_cases": 15,
+                "completed_cases": 0,
+            }
+
+    with patch("api.routers.slm.get_slm_evaluation_manager", return_value=_FakeMgr()):
+        r_ok = client.post(
+            "/api/mlops/slm/evaluations/run",
+            json={"preset": "quick_15", "wandb_mode": "disabled"},
+            headers={"Authorization": "Bearer unit-test-admin-secret"},
+        )
+        assert r_ok.status_code == 202
+        assert r_ok.json()["job_id"] == "slm_job_auth_ok"

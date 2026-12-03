@@ -84,6 +84,7 @@ def get_slm_version_bundle(
     """Assemble unified version tracking manifest across model, prompt, benchmark, and code."""
     b_path = benchmark_path or DEFAULT_BENCHMARK_PATH
     b_sha = compute_sha256_file(b_path)
+    b_canonical_sha: Optional[str] = None
     b_version = None
     b_count = None
     if b_path.is_file():
@@ -91,6 +92,7 @@ def get_slm_version_bundle(
             payload = json.loads(b_path.read_text(encoding="utf-8"))
             b_version = payload.get("benchmark_version")
             b_count = len(payload.get("cases", []))
+            b_canonical_sha = compute_sha256_text(json.dumps(payload, sort_keys=True))
         except Exception:
             pass
 
@@ -109,6 +111,8 @@ def get_slm_version_bundle(
         "benchmark_version": b_version or "unknown",
         "benchmark_sha256": b_sha,
         "benchmark_short": b_sha[:12] if b_sha else None,
+        "benchmark_canonical_json_sha256": b_canonical_sha,
+        "benchmark_canonical_short": b_canonical_sha[:12] if b_canonical_sha else None,
         "benchmark_case_count": b_count,
         "evaluation_script_version": SLM_EVALUATION_SCRIPT_VERSION,
         "git_commit": get_git_commit_short(),

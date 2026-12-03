@@ -1,0 +1,1072 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Hardened Phase 3 MLOps dashboard separating LIVE runtime telemetry, OFFLINE/SYNTHETIC drift experiments, and UNAVAILABLE live-drift capabilities.",
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": true,
+      "title": "API MLOps Summary (Localhost)",
+      "tooltip": "Open provenance-separated /api/mlops/summary on localhost:8000",
+      "type": "link",
+      "url": "http://127.0.0.1:8000/api/mlops/summary"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": true,
+      "title": "Prometheus Alerts (Localhost)",
+      "tooltip": "Open local Prometheus alert rules UI",
+      "type": "link",
+      "url": "http://127.0.0.1:9090/alerts"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "panels": [],
+      "title": "LIVE — API Runtime, Active Model & Alerts",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "In-memory surrogate classifier status from cyclone_model_loaded (1 = loaded, 0 = unloaded).",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "red", "text": "UNLOADED" },
+                "1": { "color": "green", "text": "LOADED" }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_model_loaded",
+          "refId": "A"
+        }
+      ],
+      "title": "Surrogate Model Status (LIVE)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Active loaded surrogate artifact metadata from cyclone_model_info. Inspect GET /api/mlops/summary for registry SHA256 and Stage 1 baseline provenance.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Not loaded",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 4, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "name"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_model_info == 1",
+          "legendFormat": "{{artifact_name}} ({{artifact_version}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Active Model Artifact (LIVE)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Aggregate HTTP request rate across FastAPI routes over a 2-minute rate window.",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          },
+          "unit": "reqps"
+        }
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 9, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(cyclone_http_requests_total[2m])) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "HTTP Throughput (LIVE)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "HTTP 5xx error share over 5 minutes aligned with HighApiErrorRate (critical threshold 5%).",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 0.01 },
+              { "color": "red", "value": 0.05 }
+            ]
+          },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 1 },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(sum(rate(cyclone_http_requests_total{status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(cyclone_http_requests_total[5m])), 1)) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "HTTP 5xx Error Ratio (LIVE)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Currently firing rules from monitoring/prometheus/alerts.yml (live drift alerts deferred until implemented).",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 1 },
+      "id": 5,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "Firing Prometheus Alerts (LIVE)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "id": 101,
+      "panels": [],
+      "title": "LIVE — API Latency, Error Streams & Predictions",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Normalized route-template request throughput from cyclone_http_requests_total (bounded endpoint labels only).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 15, "lineWidth": 2, "showPoints": "never" },
+          "unit": "reqps"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "id": 6,
+      "options": {
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (endpoint) (rate(cyclone_http_requests_total[2m]))",
+          "legendFormat": "{{endpoint}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Request Throughput by Endpoint (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "95th percentile HTTP and surrogate inference latencies over 5 minutes; shows 'No traffic' when idle.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 15, "lineWidth": 2, "showPoints": "never" },
+          "noValue": "No traffic in window",
+          "unit": "ms"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "id": 7,
+      "options": {
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(cyclone_http_request_duration_seconds_bucket[5m])) by (le)) * 1000",
+          "legendFormat": "HTTP p95 (ms)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(cyclone_model_inference_duration_seconds_bucket[5m])) by (le)) * 1000",
+          "legendFormat": "Model Inference p95 (ms)",
+          "refId": "B"
+        }
+      ],
+      "title": "HTTP & Model Inference p95 Latency (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Separates HTTP 5xx and server-side model errors (runtime_error, model_unavailable, other) from client 404/422 errors.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "auto" },
+          "unit": "ops"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "id": 8,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(cyclone_http_requests_total{status_code=~\"5..\"}[5m])) or vector(0)",
+          "legendFormat": "HTTP 5xx/s",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (error_type) (rate(cyclone_model_inference_errors_total{error_type=~\"runtime_error|model_unavailable|other\"}[5m]))",
+          "legendFormat": "Model {{error_type}}/s",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(cyclone_model_inference_errors_total{error_type=~\"not_found|validation_error\"}[5m])) or vector(0)",
+          "legendFormat": "Client 404/422/s",
+          "refId": "C"
+        }
+      ],
+      "title": "HTTP 5xx & Model Inference Error Rates (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Cumulative preparedness tier predictions emitted since API startup (cyclone_model_predictions_tier_total).",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          },
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Low" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Medium" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "High" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "id": 9,
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (tier) (cyclone_model_predictions_tier_total)",
+          "legendFormat": "{{tier}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Predicted Preparedness Tier Counts (LIVE Cumulative)",
+      "type": "bargauge"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
+      "id": 102,
+      "panels": [],
+      "title": "LIVE — Local SLM (CycloneLM) Telemetry",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Assistant turn throughput partitioned by bounded outcome (completed, deterministic_fallback, refusal_gate, etc.).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 12, "lineWidth": 2, "showPoints": "never" },
+          "noValue": "No SLM traffic in window",
+          "unit": "reqps"
+        }
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 23 },
+      "id": 10,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (outcome) (rate(cyclone_slm_requests_total[2m]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SLM Assistant Throughput by Outcome (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "5-minute deterministic fallback ratio aligned with SLMHighFallbackRate (>= 5 assistant turns required to prevent low-volume cold-start spikes).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "auto" },
+          "max": 1,
+          "min": 0,
+          "noValue": "Insufficient SLM volume (<5 turns/5m)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.2 }
+            ]
+          },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 23 },
+      "id": 11,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(sum(rate(cyclone_slm_requests_total{outcome=\"deterministic_fallback\"}[5m])) / sum(rate(cyclone_slm_requests_total[5m]))) and (sum(increase(cyclone_slm_requests_total[5m])) >= 5)",
+          "legendFormat": "Windowed Fallback Share (>=5 turns)",
+          "refId": "A"
+        }
+      ],
+      "title": "SLM Windowed Fallback Rate (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "95th percentile Ollama SLM runtime latency by stage (intent_extraction, evidence_synthesis).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 12, "lineWidth": 2, "showPoints": "never" },
+          "noValue": "No SLM inference traffic",
+          "unit": "ms"
+        }
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 23 },
+      "id": 12,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(cyclone_slm_inference_duration_seconds_bucket[5m]))) * 1000",
+          "legendFormat": "{{stage}} p95",
+          "refId": "A"
+        }
+      ],
+      "title": "SLM Inference p95 Latency by Stage (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 },
+      "id": 105,
+      "panels": [],
+      "title": "LIVE — Geographic Coverage & Deterministic Fallback Scope (B2B3R)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Percentage of loaded coastal administrative units within the two-district K-Means study area (Dakshina Kannada + Udupi = 622 / 1,879 = 33.10%; Uttara Kannada uses deterministic fallback, NOT drift).",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "max": 100,
+          "min": 0,
+          "noValue": "Pending API image update",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 30 }
+            ]
+          },
+          "unit": "percent"
+        }
+      },
+      "gridPos": { "h": 8, "w": 5, "x": 0, "y": 31 },
+      "id": 17,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_geo_coverage_percentage",
+          "refId": "A"
+        }
+      ],
+      "title": "K-Means Study-Area Coverage % (LIVE)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Unit counts partitioned by bounded district and K-Means assignment status (ASSIGNED vs UNASSIGNED_OUT_OF_STUDY_AREA).",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "noValue": "Pending API image update",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null }
+            ]
+          },
+          "unit": "none"
+        }
+      },
+      "gridPos": { "h": 8, "w": 10, "x": 5, "y": 31 },
+      "id": 18,
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_geo_coverage_units_by_status",
+          "legendFormat": "{{district}} — {{assignment_status}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Geographic Units by District & K-Means Status (LIVE)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Rate of deterministic fallback assessments (out-of-study-area) and explicit incomplete-data evaluations (B2B3R hardship/guard telemetry).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "fillOpacity": 12, "lineWidth": 2, "showPoints": "never" },
+          "noValue": "Pending API image update",
+          "unit": "ops"
+        }
+      },
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 31 },
+      "id": 19,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (reason) (rate(cyclone_decision_fallback_assessments_total[5m]))",
+          "legendFormat": "fallback: {{reason}}",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (stage) (rate(cyclone_decision_incomplete_data_assessments_total[5m]))",
+          "legendFormat": "incomplete: {{stage}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Fallback & Incomplete-Data Assessment Rates (LIVE)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 39 },
+      "id": 103,
+      "panels": [],
+      "title": "OFFLINE / SYNTHETIC EXPERIMENTS — Sprint 2 Drift Simulations (NOT Live Drift)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "OFFLINE REPORT STATE ONLY: reflects whether FastAPI lifespan loaded reports/phase3_drift_simulation/drift_simulation_summary.json cleanly.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "orange", "text": "UNAVAILABLE / ERROR" },
+                "1": { "color": "blue", "text": "LOADED (OFFLINE REPORT)" }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "orange", "value": null },
+              { "color": "blue", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 8, "w": 4, "x": 0, "y": 40 },
+      "id": 13,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_report_loaded",
+          "refId": "A"
+        }
+      ],
+      "title": "OFFLINE/SYNTHETIC: Drift Report Load Status",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "OFFLINE/SYNTHETIC EXPERIMENT DATA ONLY (provenance=\"synthetic_experiment\"). Shows feature drift share across Sprint 2 benchmark scenarios; 33% marks synthetic drift threshold and is NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "max": 1,
+          "min": 0,
+          "noValue": "Synthetic report unavailable",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 0.33 }
+            ]
+          },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": { "h": 8, "w": 11, "x": 4, "y": 40 },
+      "id": 14,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_share_ratio{provenance=\"synthetic_experiment\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "OFFLINE/SYNTHETIC: Drift Share Ratio by Scenario (Not Live Drift)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "OFFLINE/SYNTHETIC EXPERIMENT DATA ONLY (provenance=\"synthetic_experiment\"). Shows whether each synthetic batch crossed the 33% validation threshold; isolated from production alerting.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "blue", "text": "SYNTHETIC: STABLE" },
+                "1": { "color": "orange", "text": "SYNTHETIC: SHIFTED" }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "Synthetic report unavailable",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 40 },
+      "id": 15,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_dataset_drift_detected{provenance=\"synthetic_experiment\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "OFFLINE/SYNTHETIC: Scenario Shift Indicator (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 48 },
+      "id": 104,
+      "panels": [],
+      "title": "UNAVAILABLE / NOT YET IMPLEMENTED — Live Drift & Baseline Provenance",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+      "description": "Explicitly documents unimplemented live-drift telemetry and points to /api/mlops/summary for Stage 1 baselines.",
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 49 },
+      "id": 16,
+      "options": {
+        "code": { "language": "plaintext", "showLineNumbers": false, "showMiniMap": false },
+        "content": "### Monitoring Maturity & Provenance Boundaries\n\n| Capability | Status | Source / Provenance | Notes |\n| :--- | :--- | :--- | :--- |\n| **Live Production Feature Drift** | **UNAVAILABLE (Not Yet Implemented)** | `UNAVAILABLE_NOT_IMPLEMENTED` | Incoming `/api/models/predict` feature vectors are not yet aggregated into online drift windows. Alert `EvidentlyDatasetDriftDetected` remains disabled. |\n| **Live Production Prediction Drift** | **UNAVAILABLE (Not Yet Implemented)** | `UNAVAILABLE_NOT_IMPLEMENTED` | Windowed online comparison of predicted tiers/probabilities against training baselines is not yet implemented. |\n| **Offline Synthetic Drift Benchmarks (Sprint 2)** | **AVAILABLE (Offline Experiment)** | `cyclone_synthetic_*` (`provenance=\"synthetic_experiment\"`) | Reproducible Sprint 2 simulation batches (`reports/phase3_drift_simulation/`), shown in Row `103` (`OFFLINE / SYNTHETIC EXPERIMENTS`) above — **never** live drift. |\n| **Controlled Synthetic Drift Experiments (Stage B/C)** | **AVAILABLE (On-Demand Experiment API)** | `cyclone_synthetic_*` (`provenance=\"synthetic_induced\"`) | Authorized on-demand simulations via `POST /api/mlops/drift/experiments`, shown in Row `106` (`SYNTHETIC EXPERIMENTS`) directly below — **never** live drift. |\n| **Stage 1 Baseline Reference Artifacts** | **AVAILABLE (JSON Governance API)** | `GET /api/mlops/summary` → `baseline_reference` | Verified training split baseline (`N=1,315`, 26 features) and KMeans study-area baseline (`N=622`, 4 features) with SHA256 provenance. |",
+        "mode": "markdown"
+      },
+      "title": "Live Drift Availability & Stage 1 Baseline Governance Notice",
+      "type": "text"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 54 },
+      "id": 106,
+      "panels": [],
+      "title": "SYNTHETIC EXPERIMENTS — On-Demand Controlled Drift & Data-Quality Runs (NOT Live Drift)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Total completed controlled Stage B drift experiments triggered via /api/mlops/drift/experiments. NOT live inference traffic.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 0, "y": 55 },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(cyclone_synthetic_drift_experiment_runs_total{provenance=\"synthetic_induced\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Execution Count (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Total failed controlled synthetic drift experiment executions (dependency/storage/validation errors); distinct from detected drift and NOT live inference errors.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 6, "y": 55 },
+      "id": 21,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(cyclone_synthetic_drift_experiment_failures_total{provenance=\"synthetic_induced\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Failure Count (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Indicates whether the latest controlled run for each scenario detected dataset-level statistical drift (drift_share >= 0.33). NOT live production drift.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "blue", "text": "SYNTHETIC: NO DRIFT" },
+                "1": { "color": "orange", "text": "SYNTHETIC: DRIFT DETECTED" }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 12, "y": 55 },
+      "id": 22,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_detected{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Drift Detection Status (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Indicates schema/data-quality gate failures (for example NaN missingness degradation) independently of statistical distribution drift; NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "blue", "text": "SCHEMA PASS" },
+                "1": { "color": "orange", "text": "DATA QUALITY DEGRADED" }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 7, "w": 6, "x": 18, "y": 55 },
+      "id": 23,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_data_quality_degraded{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Data-Quality Degradation Status (Not Live Drift)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Share of evaluated features showing drift (0.0 to 1.0; alert threshold 0.33) in the latest controlled run per scenario; NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "max": 1,
+          "min": 0,
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 0.33 }
+            ]
+          },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 62 },
+      "id": 24,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_share_ratio{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Drift Share Ratio by Scenario (Not Live Drift)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Count of drifted features (0..26) in the latest controlled run per scenario. NOT live production telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "max": 26,
+          "min": 0,
+          "noValue": "No controlled experiment run yet",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 9 }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 62 },
+      "id": 25,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drifted_features{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Drifted Feature Count by Scenario (Not Live Drift)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "SYNTHETIC EXPERIMENTS ONLY (provenance=\"synthetic_induced\"). Time-series comparison across controlled drift scenarios with separated y-axes: drift share ratio (0..100%, right axis) vs drifted feature count & 15m run count (left axis). NOT live production drift.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisLabel": "Count (Features / Runs)",
+            "axisPlacement": "left"
+          },
+          "decimals": 0,
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byFrameRefID", "options": "A" },
+            "properties": [
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "Drift Share Ratio" },
+              { "id": "unit", "value": "percentunit" },
+              { "id": "decimals", "value": 2 },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 70 },
+      "id": 26,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drift_share_ratio{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}} drift_share",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "cyclone_synthetic_drifted_features{provenance=\"synthetic_induced\"}",
+          "legendFormat": "{{scenario}} drifted_features",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (scenario) (increase(cyclone_synthetic_drift_experiment_runs_total{provenance=\"synthetic_induced\"}[15m]))",
+          "legendFormat": "{{scenario}} runs_15m",
+          "refId": "C"
+        }
+      ],
+      "title": "SYNTHETIC EXPERIMENTS: Scenario-Level Drift Comparison & Run Activity (Not Live Drift)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "tags": ["cyclone-intel", "mlops", "phase3", "hardened"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "timezone": "utc",
+  "title": "CYCLONE INTEL — Phase 3 MLOps & Governance",
+  "uid": "cyclone-mlops",
+  "version": 1
+}

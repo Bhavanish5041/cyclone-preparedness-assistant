@@ -170,6 +170,8 @@ flowchart TD
   - Verified Udupi Priority-Band distribution: **Band 1: 0, Band 2: 20, Band 3: 43, Band 4: 190**.
   - Disambiguated healthcare distance measurements (e.g., Tallur village: in-village primary sub-centre 0.00 km vs PHC 3.09 km vs apex hospital 34.79 km).
 
+> **Release & Demonstration Scope Note:** The optional local Small Language Model (`qwen2.5:0.5b-instruct` via Ollama) and its MLOps dashboard tab are temporarily excluded from the current demonstration and release CI scope (`CYCLONE_SLM_ENABLED=false`). All SLM code, routes, and tests remain preserved in the repository for future reactivation, while the Decision Support Assistant runs deterministically across its 7 analytical tools without requiring Ollama.
+
 ### Phase 4 Post-Hardening: Local Qwen (Ollama) Integration & Multi-Turn History
 - **Local Qwen LLM Provider Integration**:
   - Integrated local self-hosted Qwen 2.5 (`qwen2.5:0.5b-instruct`) via Ollama as the sole production conversational LLM provider, guaranteeing zero cloud API costs and absolute data privacy.

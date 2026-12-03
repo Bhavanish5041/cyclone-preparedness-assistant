@@ -268,7 +268,7 @@ def render_reports_page(client: DecisionSupportApiClient) -> None:
         try:
             eval_unit = client.get_unit(target_pc11)
             brief_text = f"""# DISASTER INCIDENT BRIEFING SHEET
-**Unit Name:** {eval_unit.village_name} ({eval_unit.unit_type or 'VILLAGE'})
+**Unit Name:** {eval_unit.village_name} ({eval_unit.unit_type or 'UNKNOWN'})
 **District:** {eval_unit.district_name} | **Taluk:** {eval_unit.subdistrict_name}
 **Census PC11 ID:** {eval_unit.pc11_id} | **SHRID:** {eval_unit.shrid2}
 **Coordinates:** {eval_unit.lat:.4f}° N, {eval_unit.lon:.4f}° E

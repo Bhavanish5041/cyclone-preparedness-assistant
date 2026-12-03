@@ -1,0 +1,159 @@
+{
+  "policy_version": "1.0.0",
+  "last_updated": "2026-12-02",
+  "system_name": "Cyclone Preparedness Assistant",
+  "data_categories": [
+    {
+      "id": "public_statistical_census_gis",
+      "classification": "PUBLIC_STATISTICAL",
+      "description": "Census 2011 village/town aggregates, coastal distance, elevation, and AHP/K-Means/Logistic model inputs.",
+      "storage_locations": [
+        "data/interim/coastal_census_indicators.parquet",
+        "data/processed/master_village_preparedness.parquet",
+        "data/processed/modelling_dataset.parquet",
+        "data/processed/unified_village_preparedness_v2.parquet",
+        "data/processed/coastal_prioritization_baseline.parquet"
+      ],
+      "contains_personal_data": false,
+      "retention_exempt": true
+    },
+    {
+      "id": "public_facility_infrastructure",
+      "classification": "PUBLIC_INSTITUTIONAL",
+      "description": "Public health facility names, district/village spatial assignments, and coordinates.",
+      "storage_locations": [
+        "data/raw/geocode_health_centre.csv",
+        "data/interim/coastal_healthcare_facilities.parquet"
+      ],
+      "contains_personal_data": false,
+      "retention_exempt": true,
+      "notes": "Unused national directory data/raw/Hospital_with_discipline_jul_15.csv contains institutional contact/email columns and is excluded from interim/processed outputs and runtime APIs."
+    },
+    {
+      "id": "ephemeral_assistant_chat",
+      "classification": "POTENTIAL_USER_INPUT_PERSONAL_DATA",
+      "description": "Free-text POST /api/assistant/chat queries and client-supplied conversation history; processed in-memory only.",
+      "storage_locations": [
+        "in_memory_request_scope_only"
+      ],
+      "contains_personal_data": false,
+      "may_contain_incidental_pii": true,
+      "retention_exempt": false,
+      "server_side_persistence": false
+    },
+    {
+      "id": "operational_logs_and_telemetry",
+      "classification": "OPERATIONAL_PSEUDONYMOUS_OR_TECHNICAL",
+      "description": "Structured JSON application logs, request IDs, Nginx access logs ($remote_addr/$http_x_forwarded_for), and bounded Prometheus metrics.",
+      "storage_locations": [
+        "logs/",
+        "stdout/stderr",
+        "/metrics"
+      ],
+      "contains_personal_data": false,
+      "may_contain_incidental_pii": true,
+      "retention_exempt": false
+    },
+    {
+      "id": "governance_and_eval_reports",
+      "classification": "OPERATIONAL_GOVERNANCE_ARTIFACTS",
+      "description": "SLM evaluation run snapshots and model monitoring JSON reports without user chat payloads.",
+      "storage_locations": [
+        "reports/slm_evaluation/runs",
+        "reports/model_monitoring"
+      ],
+      "contains_personal_data": false,
+      "retention_exempt": false
+    }
+  ],
+  "retention_rules": [
+    {
+      "rule_id": "slm_evaluation_runs",
+      "relative_path": "reports/slm_evaluation/runs",
+      "classification": "OPERATIONAL_GOVERNANCE_ARTIFACTS",
+      "retention_days": 90,
+      "env_override": "CYCLONE_RETENTION_SLM_RUNS_DAYS",
+      "exempt": false,
+      "target_kind": "directory_or_file",
+      "exclude_names": [".gitkeep"]
+    },
+    {
+      "rule_id": "model_monitoring_reports",
+      "relative_path": "reports/model_monitoring",
+      "classification": "OPERATIONAL_GOVERNANCE_ARTIFACTS",
+      "retention_days": 90,
+      "env_override": "CYCLONE_RETENTION_MONITORING_DAYS",
+      "exempt": false,
+      "target_kind": "file",
+      "exclude_names": [".gitkeep"]
+    },
+    {
+      "rule_id": "application_logs",
+      "relative_path": "logs",
+      "classification": "OPERATIONAL_LOGS",
+      "retention_days": 30,
+      "env_override": "CYCLONE_RETENTION_LOGS_DAYS",
+      "exempt": false,
+      "target_kind": "file",
+      "exclude_names": [".gitkeep"]
+    },
+    {
+      "rule_id": "public_datasets_raw",
+      "relative_path": "data/raw",
+      "classification": "PUBLIC_STATISTICAL",
+      "retention_days": null,
+      "exempt": true,
+      "rationale": "Immutable baseline geographic/census sources."
+    },
+    {
+      "rule_id": "public_datasets_interim",
+      "relative_path": "data/interim",
+      "classification": "PUBLIC_STATISTICAL",
+      "retention_days": null,
+      "exempt": true,
+      "rationale": "Immutable intermediate Census/facility spatial artifacts."
+    },
+    {
+      "rule_id": "public_datasets_processed",
+      "relative_path": "data/processed",
+      "classification": "PUBLIC_STATISTICAL",
+      "retention_days": null,
+      "exempt": true,
+      "rationale": "Canonical processed Census/preparedness datasets tracked under B2B4 provenance."
+    },
+    {
+      "rule_id": "registered_model_artifacts",
+      "relative_path": "models",
+      "classification": "MODEL_ARTIFACTS",
+      "retention_days": null,
+      "exempt": true,
+      "rationale": "Checksum-verified model binaries and registry metadata."
+    }
+  ],
+  "external_processors": [
+    {
+      "name": "Local Ollama Runtime",
+      "purpose": "Local LLM intent/formatting fallback for assistant queries",
+      "endpoint_config": "OLLAMA_BASE_URL (default host/loopback 11434)",
+      "third_party_transfer": false
+    },
+    {
+      "name": "Weights & Biases (W&B)",
+      "purpose": "Offline/optional ML training/SLM eval metric and artifact cache",
+      "endpoint_config": "WANDB_CACHE_DIR / WANDB_API_KEY (disabled unless explicitly configured)",
+      "third_party_transfer": "conditional_no_user_prompts"
+    },
+    {
+      "name": "Cloudflare Tunnel",
+      "purpose": "Optional TLS ingress proxy for preview/demo access",
+      "endpoint_config": "CLOUDFLARE_TUNNEL_ORIGIN_REGEX",
+      "third_party_transfer": "transport_proxy_if_enabled"
+    },
+    {
+      "name": "Esri / Carto / unpkg / Google Fonts",
+      "purpose": "Frontend browser map basemap tiles, Leaflet assets, and typography",
+      "endpoint_config": "frontend/index.html, MapPage.tsx, App.tsx, src/assistant/theme.py",
+      "third_party_transfer": "browser_client_ip_and_viewport_tiles"
+    }
+  ]
+}

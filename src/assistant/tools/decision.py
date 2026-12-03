@@ -16,6 +16,7 @@ from src.assistant.decision_support import DecisionSupportService
 from src.assistant.tools.base import BaseTool
 from src.assistant.tools.community import resolve_community_row
 from src.integration.decision_matrix import (
+    BAND_UNVERIFIED,
     DECISION_SUPPORT_DISCLAIMER,
     build_unit_evaluation,
     evaluate_unit_advisories,
@@ -164,7 +165,7 @@ class GetInterventionRecommendationsTool(BaseTool):
             "shrid2": str(row["shrid2"]),
             "district_name": str(row["district_name"]),
             "subdistrict_name": str(row["subdistrict_name"]),
-            "priority_band": str(row.get("priority_band", "BAND_3_MODERATE")),
+            "priority_band": str(row.get("priority_band", BAND_UNVERIFIED)),
             "cluster_assignment_status": str(row.get("cluster_assignment_status", "UNASSIGNED_OUT_OF_STUDY_AREA")),
             "advisories_count": len(advisories),
             "has_unverified_indicators": has_unverified,

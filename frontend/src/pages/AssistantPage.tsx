@@ -19,6 +19,7 @@ import { sendChatMessage } from '../services/api';
 import { ChatMessage } from '../types';
 import { Header } from '../components/Header';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { SLM_DEMO_ENABLED } from '../utils/constants';
 
 interface PromptCardData {
   category: string;
@@ -142,7 +143,11 @@ export const AssistantPage: React.FC = () => {
 
       <DisclaimerBanner
         title="Assessment Scope & Tool Grounding Notice"
-        text="This conversational assistant uses local Qwen-based intent orchestration with strict deterministic tool grounding. Explanations are bounded by authoritative AHP composite scores, descriptive K-Means archetypes, and operational priority bands. Deterministic tool verification and fallback remain active."
+        text={
+          SLM_DEMO_ENABLED
+            ? 'This conversational assistant uses local Qwen-based intent orchestration with strict deterministic tool grounding. Explanations are bounded by authoritative AHP composite scores, descriptive K-Means archetypes, and operational priority bands. Deterministic tool verification and fallback remain active.'
+            : 'This conversational assistant operates in deterministic tool-grounded mode across 7 registered analytical tools (local SLM temporarily excluded from current demonstration scope). Explanations remain strictly bounded by authoritative AHP composite scores, K-Means archetypes, and operational priority bands.'
+        }
         variant="info"
       />
 

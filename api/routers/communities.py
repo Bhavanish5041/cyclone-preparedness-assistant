@@ -8,9 +8,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from api.dependencies import get_service
 from api.schemas.communities import CommunitiesListResponse, CommunityDetailResponse, CommunityListItem
 from src.assistant.decision_support import DecisionSupportService
-from src.integration.decision_matrix import DECISION_SUPPORT_DISCLAIMER
+from src.integration.decision_matrix import (
+    DECISION_SUPPORT_DISCLAIMER,
+    UNIT_TYPE_UNKNOWN,
+    normalize_unit_type,
+)
 
 router = APIRouter(prefix="/communities", tags=["Communities"])
+
+
+def _resolve_cluster_assignment_status(row: pd.Series) -> str:
+    """Resolve K-Means assignment status safely without inventing a cluster for unassigned units."""
+    raw_status = row.get("cluster_assignment_status")
+    if pd.notna(raw_status) and str(raw_status).strip():
+        return str(raw_status).strip()
+    return "ASSIGNED" if pd.notna(row.get("vulnerability_archetype_id")) else "UNASSIGNED_OUT_OF_STUDY_AREA"
 
 
 @router.get("", response_model=CommunitiesListResponse, summary="Search, filter, and paginate communities")
@@ -81,12 +93,9 @@ def list_communities(
 
     items = []
     for _, row in page_df.iterrows():
-        raw_unit_type = row.get("unit_type")
-        unit_type = (
-            "VILLAGE"
-            if pd.isna(raw_unit_type) or str(raw_unit_type).strip().lower() in ("nan", "none", "")
-            else str(raw_unit_type).strip()
-        )
+        unit_type = normalize_unit_type(row.get("unit_type"), default=UNIT_TYPE_UNKNOWN) or UNIT_TYPE_UNKNOWN
+        arch_id = int(row["vulnerability_archetype_id"]) if pd.notna(row.get("vulnerability_archetype_id")) else None
+        cluster_status = _resolve_cluster_assignment_status(row)
         items.append(
             CommunityListItem(
                 area_id=str(row["area_id"]),
@@ -103,8 +112,9 @@ def list_communities(
                 priority_band=str(row["priority_band"]),
                 priority_rank=int(row["overall_priority_rank"]),
                 band_rank=int(row["band_rank"]),
-                vulnerability_archetype_id=int(row["vulnerability_archetype_id"]) if pd.notna(row.get("vulnerability_archetype_id")) else None,
+                vulnerability_archetype_id=arch_id,
                 vulnerability_archetype_label=str(row["vulnerability_archetype_label"]) if pd.notna(row.get("vulnerability_archetype_label")) else None,
+                cluster_assignment_status=cluster_status,
                 population=int(row["population"]) if pd.notna(row.get("population")) else None,
                 dist_coast_km=round(float(row["dist_coast_km"]), 2) if pd.notna(row.get("dist_coast_km")) else None,
                 dist_nearest_shelter_km=round(float(row["dist_nearest_shelter_km"]), 2) if pd.notna(row.get("dist_nearest_shelter_km")) else None,
@@ -180,12 +190,7 @@ def get_community_detail(
         ),
     }
 
-    raw_unit_type = row.get("unit_type")
-    unit_type = (
-        "VILLAGE"
-        if pd.isna(raw_unit_type) or str(raw_unit_type).strip().lower() in ("nan", "none", "")
-        else str(raw_unit_type).strip()
-    )
+    unit_type = normalize_unit_type(row.get("unit_type"), default=UNIT_TYPE_UNKNOWN) or UNIT_TYPE_UNKNOWN
 
     return CommunityDetailResponse(
         area_id=str(row["area_id"]),
@@ -221,7 +226,7 @@ def get_community_detail(
         ml_disclaimer=DECISION_SUPPORT_DISCLAIMER,
         vulnerability_archetype_id=int(row["vulnerability_archetype_id"]) if pd.notna(row.get("vulnerability_archetype_id")) else None,
         vulnerability_archetype_label=str(row["vulnerability_archetype_label"]) if pd.notna(row.get("vulnerability_archetype_label")) else None,
-        cluster_assignment_status=str(row.get("cluster_assignment_status", "ASSIGNED" if pd.notna(row.get("vulnerability_archetype_id")) else "UNASSIGNED_FALLBACK")),
+        cluster_assignment_status=_resolve_cluster_assignment_status(row),
         archetype_intervention_need=str(row.get("archetype_intervention_need", "Standard multi-sector mitigation protocol.")) if pd.notna(row.get("archetype_intervention_need")) else None,
         population=int(row["population"]) if pd.notna(row.get("population")) else 0,
         households=int(row["households"]) if pd.notna(row.get("households")) else 0,

@@ -1,9 +1,11 @@
 """SLM (Qwen 2.5 0.5B Instruct) MLOps Monitoring, Benchmark & Governance Endpoints."""
 
 from datetime import datetime, timezone
+import os
+import secrets
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
 from api.dependencies import get_service
 from api.schemas.slm import (
@@ -29,6 +31,7 @@ from src.monitoring.slm_runner_service import (
     list_evaluation_history,
 )
 from src.monitoring.slm_telemetry import get_slm_prometheus_snapshot
+from src.privacy.rbac import AuthPrincipal, authenticate_token, extract_bearer_or_header_token
 
 router = APIRouter(prefix="/mlops/slm", tags=["SLM MLOps Monitoring"])
 
@@ -113,11 +116,26 @@ def compare_slm_evaluations(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err))
 
 
+def require_mlops_admin_token(
+    x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token"),
+    x_privacy_token: Optional[str] = Header(default=None, alias="X-Privacy-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> AuthPrincipal:
+    """Fail-closed RBAC verification for mutating SLM evaluation triggers."""
+    provided = extract_bearer_or_header_token(x_admin_token, x_privacy_token, authorization)
+    return authenticate_token(
+        provided,
+        {"admin", "operator"},
+        feature_name="SLM evaluation trigger",
+    )
+
+
 @router.post(
     "/evaluations/run",
     response_model=SlmEvaluationJobStatusResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Start a safe asynchronous SLM benchmark evaluation job (single-flight locked)",
+    dependencies=[Depends(require_mlops_admin_token)],
 )
 async def start_slm_evaluation_job(
     body: SlmEvaluationTriggerRequest,

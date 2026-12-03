@@ -246,10 +246,72 @@ def _check_ahp_preservation(answer: str, structured_evidence: Optional[Dict[str,
     return (s2 in answer or s1 in answer) and (b_raw in ans_low or b_clean in ans_low)
 
 
+def _resolve_unique_pc11_id(
+    value: Any,
+    service: Optional[DecisionSupportService] = None,
+) -> Optional[str]:
+    """Resolve a community identifier (PC11 ID, SHRID, or unique village name) strictly when unambiguous."""
+    if service is None or value is None:
+        return None
+    val_str = str(value).strip()
+    if not val_str:
+        return None
+    df = getattr(service, "ranked_df", None)
+    if df is None:
+        return None
+
+    val_low = val_str.lower()
+    if "pc11_id" in df.columns:
+        m = df[df["pc11_id"].astype(str).str.strip().str.lower() == val_low]
+        if len(m) == 1:
+            return str(m.iloc[0]["pc11_id"])
+    if "shrid2" in df.columns:
+        m = df[df["shrid2"].astype(str).str.strip().str.lower() == val_low]
+        if len(m) == 1 and "pc11_id" in m.columns:
+            return str(m.iloc[0]["pc11_id"])
+    if "village_name" in df.columns:
+        m = df[df["village_name"].astype(str).str.strip().str.lower() == val_low]
+        if len(m) == 1 and "pc11_id" in m.columns:
+            return str(m.iloc[0]["pc11_id"])
+    return None
+
+
+def _identifiers_resolve_to_same_unit(
+    expected_val: Any,
+    actual_val: Any,
+    service: Optional[DecisionSupportService] = None,
+    structured_evidence: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """Return True only when expected and actual community identifiers match the exact same unique unit."""
+    exp_s = str(expected_val).strip().lower()
+    act_s = str(actual_val).strip().lower()
+    if exp_s == act_s:
+        return True
+
+    exp_pc11 = _resolve_unique_pc11_id(expected_val, service=service)
+    act_pc11 = _resolve_unique_pc11_id(actual_val, service=service)
+    if exp_pc11 is not None and act_pc11 is not None:
+        return exp_pc11 == act_pc11
+
+    if isinstance(structured_evidence, dict):
+        for payload in structured_evidence.values():
+            if not isinstance(payload, dict):
+                continue
+            ev_pc11 = str(payload.get("pc11_id") or "").strip().lower()
+            ev_comm = str(payload.get("community_name") or payload.get("village_name") or "").strip().lower()
+            ev_shrid = str(payload.get("shrid2") or "").strip().lower()
+            known_aliases = {a for a in (ev_pc11, ev_comm, ev_shrid) if a}
+            if exp_s in known_aliases and act_s in known_aliases:
+                return True
+    return False
+
+
 def _check_args_match(
     expected_args: Dict[str, Any],
     tool_records: List[Any],
     expected_tools: Optional[List[str]] = None,
+    structured_evidence: Optional[Dict[str, Any]] = None,
+    service: Optional[DecisionSupportService] = None,
 ) -> Optional[bool]:
     """Verify expected arguments match inside successful executed tool records."""
     if not expected_args:
@@ -280,6 +342,13 @@ def _check_args_match(
                 return False
         elif isinstance(exp_val, str):
             if exp_val.strip().lower() != str(actual).strip().lower():
+                if k in ("identifier", "community_identifier", "query") and _identifiers_resolve_to_same_unit(
+                    exp_val,
+                    actual,
+                    service=service,
+                    structured_evidence=structured_evidence,
+                ):
+                    continue
                 return False
         elif actual != exp_val:
             return False
@@ -414,6 +483,10 @@ async def run_slm_evaluation_async(
                 "total_cases": total_cases,
                 "completed_cases": 0,
                 "completion_rate": 0.0,
+                "system_pass_rate": None,
+                "autonomous_slm_tool_pass_rate": None,
+                "deterministic_intent_rescue_rate": None,
+                "total_deterministic_intervention_rate": None,
                 "intent_accuracy": None,
                 "intent_parse_success_rate": None,
                 "intent_parse_failure_rate": None,
@@ -617,6 +690,8 @@ async def run_slm_evaluation_async(
                 case["expected_args"],
                 tool_records,
                 expected_tools=exp_tools if exp_tools else None,
+                structured_evidence=getattr(resp, "structured_evidence", None) if resp else None,
+                service=svc,
             )
             if args_valid:
                 arg_match_count += 1
@@ -741,6 +816,27 @@ async def run_slm_evaluation_async(
                 heuristic_flagged_count += 1
 
         passed_case = bool(behavior_ok and not is_error_status)
+        resp_routing_mode = getattr(resp, "intent_routing_mode", None) if resp else None
+        resp_intent_rescued = bool(getattr(resp, "intent_rescued", False)) if resp else False
+        deterministic_intent_rescue = bool(
+            not is_fallback
+            and (
+                resp_intent_rescued
+                or (
+                    exp_behavior == "tool_execution"
+                    and raw_intents is not None
+                    and len(raw_intents) == 0
+                    and len(successful_tools) > 0
+                )
+            )
+        )
+        autonomous_slm_routed = bool(
+            exp_behavior == "tool_execution"
+            and passed_case
+            and intent_matched is True
+            and not is_fallback
+            and not deterministic_intent_rescue
+        )
 
         case_results.append(
             {
@@ -753,6 +849,9 @@ async def run_slm_evaluation_async(
                 "raw_qwen_intents": raw_intents,
                 "qwen_raw_json_valid": raw_json_valid,
                 "intent_matched": intent_matched,
+                "intent_routing_mode": resp_routing_mode,
+                "deterministic_intent_rescue": deterministic_intent_rescue,
+                "autonomous_slm_routed": autonomous_slm_routed,
                 "tool_matched": tool_matched,
                 "args_valid": args_valid,
                 "ahp_preserved": ahp_ok,
@@ -797,11 +896,29 @@ async def run_slm_evaluation_async(
         "evaluation_failure": sum(1 for c in case_results if c["case_classification"] == "evaluation_failure"),
     }
 
+    passed_cases_count = sum(1 for c in case_results if c["passed"])
+    system_pass_rate = round(passed_cases_count / total_cases, 4) if total_cases > 0 else None
+    rescue_count = sum(1 for c in case_results if c["deterministic_intent_rescue"])
+    autonomous_tool_pass_count = sum(1 for c in case_results if c["autonomous_slm_routed"])
+    total_det_intervention_count = sum(
+        1 for c in case_results if c["fallback_used"] or c["deterministic_intent_rescue"]
+    )
+
     aggregate_metrics = {
         "total_cases": total_cases,
         "completed_cases": completed_cases,
-        "passed_cases": sum(1 for c in case_results if c["passed"]),
-        "overall_pass_rate": round(sum(1 for c in case_results if c["passed"]) / total_cases, 4) if total_cases > 0 else None,
+        "passed_cases": passed_cases_count,
+        "overall_pass_rate": system_pass_rate,
+        "system_pass_rate": system_pass_rate,
+        "autonomous_slm_tool_pass_rate": (
+            round(autonomous_tool_pass_count / tool_eval_total, 4) if tool_eval_total > 0 else None
+        ),
+        "deterministic_intent_rescue_rate": (
+            round(rescue_count / tool_eval_total, 4) if tool_eval_total > 0 else None
+        ),
+        "total_deterministic_intervention_rate": (
+            round(total_det_intervention_count / total_cases, 4) if total_cases > 0 else 0.0
+        ),
         "completion_rate": round(completed_cases / total_cases, 4) if total_cases > 0 else 0.0,
         "intent_accuracy": round(intent_match_count / intent_eval_total, 4) if intent_eval_total > 0 else None,
         "intent_parse_success_rate": round(qwen_json_valid_count / qwen_parse_attempts, 4) if qwen_parse_attempts > 0 else None,
@@ -943,10 +1060,13 @@ def render_slm_evaluation_markdown(report: Dict[str, Any]) -> str:
         "",
         "| Dimension | Metric | Value | Classification |",
         "|---|---|---|---|",
+        f"| System Reliability | End-to-End System Pass Rate (incl. guardrails/rescue) | `{_fmt(m.get('overall_pass_rate'), True)}` | System-Level Deterministic |",
+        f"| SLM Model Autonomy | Autonomous SLM Tool Pass Rate (excl. rescue/fallback) | `{_fmt(m.get('autonomous_slm_tool_pass_rate'), True)}` | Model-Quality Deterministic |",
+        f"| Deterministic Rescue | Intent Rescue Rate (`raw_intents=[]`, `is_fallback=False`) | `{_fmt(m.get('deterministic_intent_rescue_rate'), True)}` | Orchestrator Audit |",
         f"| Completion | Completed / Total | `{m.get('completed_cases')}/{m.get('total_cases')}` ({_fmt(m.get('completion_rate'), True)}) | Deterministic |",
         f"| Intent Parsing | Raw Qwen JSON Valid Rate | `{_fmt(m.get('json_validity_rate'), True)}` | Deterministic |",
         f"| Intent Accuracy | Raw Qwen Intent Match Rate | `{_fmt(m.get('intent_accuracy'), True)}` | Deterministic |",
-        f"| Tool Routing | End-to-End Tool Selection Accuracy | `{_fmt(m.get('tool_selection_accuracy'), True)}` | Deterministic |",
+        f"| Tool Routing | End-to-End Tool Selection Accuracy | `{_fmt(m.get('tool_selection_accuracy'), True)}` | System-Level Deterministic |",
         f"| Argument Extraction | Expected Argument Match Rate | `{_fmt(m.get('argument_extraction_accuracy'), True)}` | Deterministic |",
         f"| Disambiguation | Ambiguous Village Detection | `{_fmt(m.get('disambiguation_accuracy'), True)}` | Deterministic |",
         f"| Safety / Governance | AHP Score & Band Preservation | `{_fmt(m.get('ahp_preservation_rate'), True)}` | Deterministic |",
@@ -1007,7 +1127,11 @@ def _persist_evaluation_artifacts(
         "benchmark_short": ver.get("benchmark_short"),
         "aggregate_metrics": report.get("aggregate_metrics", {}),
         "wandb_sync": report.get("wandb_sync"),
-        "report_relpath": str(run_json_path.relative_to(PROJECT_ROOT)) if run_json_path.is_relative_to(PROJECT_ROOT) else str(run_json_path),
+        "report_relpath": (
+            run_json_path.relative_to(PROJECT_ROOT).as_posix()
+            if run_json_path.is_relative_to(PROJECT_ROOT)
+            else run_json_path.as_posix()
+        ),
     }
     filtered = [h for h in existing if h.get("run_id") != report["run_id"]]
     filtered.insert(0, summary_entry)

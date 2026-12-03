@@ -1,6 +1,7 @@
 import React from 'react';
 import { Lock, Server, ShieldAlert } from 'lucide-react';
 import { MlopsInfrastructureData, MlopsRegistryData } from '../../types/mlops';
+import { SLM_DEMO_ENABLED } from '../../utils/constants';
 import { ProvenanceBadge, StatusPill, UnavailableCard, fmtPct, fmtUtc } from './MlopsShared';
 
 interface Props {
@@ -71,7 +72,13 @@ export const RegistryInfraGovernanceTab: React.FC<Props> = ({
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,.74)', marginBottom: 10 }}>{m.purpose}</div>
 
                 <div style={{ display: 'grid', gap: 8 }}>
-                  {m.versions.map((v) => (
+                  {m.versions.map((v) => {
+                    const isExcludedSlm = !SLM_DEMO_ENABLED && m.model_identifier === 'qwen-orchestration-llm';
+                    const shaTone = v.artifact_validation_status === 'ALL_VALID' ? 'ok' : isExcludedSlm ? 'neutral' : 'bad';
+                    const shaLabel = isExcludedSlm && v.artifact_validation_status !== 'ALL_VALID'
+                      ? 'SLM EXCLUDED (OFFLINE)'
+                      : `SHA256: ${v.artifact_validation_status}`;
+                    return (
                     <div
                       key={v.version}
                       style={{
@@ -89,8 +96,8 @@ export const RegistryInfraGovernanceTab: React.FC<Props> = ({
                         </span>
                         <span className="cx-row" style={{ gap: 8 }}>
                           <StatusPill
-                            tone={v.artifact_validation_status === 'ALL_VALID' ? 'ok' : 'bad'}
-                            label={`SHA256: ${v.artifact_validation_status}`}
+                            tone={shaTone}
+                            label={shaLabel}
                           />
                           <span className="cx-mono" style={{ fontSize: 11, color: 'rgba(255,255,255,.62)' }}>
                             {fmtUtc(v.evaluation_date_utc)}
@@ -108,7 +115,8 @@ export const RegistryInfraGovernanceTab: React.FC<Props> = ({
                         ))}
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
             ))}

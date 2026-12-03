@@ -123,6 +123,44 @@ def test_endpoint_metadata_integrity(inventory_data):
         assert isinstance(ep["internal_only"], bool)
 
 
+def test_rbac_authentication_metadata_accurately_derived(inventory_data, markdown_content):
+    """Verify RBAC-protected routes report authentication_required=True without mislabeling public routes."""
+    by_route = {
+        (ep["method"].upper(), ep["path"]): ep
+        for ep in inventory_data.get("endpoints", [])
+    }
+
+    expected_protected = {
+        ("POST", "/api/mlops/drift/experiments"),
+        ("POST", "/api/mlops/slm/evaluations/run"),
+        ("GET", "/api/privacy/inventory"),
+        ("GET", "/api/privacy/retention"),
+        ("POST", "/api/privacy/retention/enforce"),
+        ("POST", "/api/privacy/dsr"),
+    }
+    for key in expected_protected:
+        assert key in by_route, f"Expected protected route {key} missing from api_inventory.json"
+        assert by_route[key]["authentication_required"] is True, (
+            f"Protected route {key} should have authentication_required=True"
+        )
+
+    expected_public = {
+        ("GET", "/api/mlops/drift/experiments"),
+        ("GET", "/api/mlops/drift/experiments/{experiment_id}"),
+        ("GET", "/api/mlops/overview"),
+        ("GET", "/api/mlops/summary"),
+        ("GET", "/api/health"),
+    }
+    for key in expected_public:
+        assert key in by_route
+        assert by_route[key]["authentication_required"] is False
+
+    # Confirm Markdown reference reflects authentication requirement on Stage B trigger route
+    assert "POST /api/mlops/drift/experiments" in markdown_content
+    drift_section = markdown_content.split("### `POST /api/mlops/drift/experiments`", 1)[1].split("---", 1)[0]
+    assert "RBAC Token" in drift_section
+
+
 # ==============================================================================
 # REPRESENTATIVE ENDPOINT BEHAVIOR TESTS
 # ==============================================================================

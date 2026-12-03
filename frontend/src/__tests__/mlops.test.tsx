@@ -273,6 +273,7 @@ describe('Phase 3 Sprint 5 MLOps Dashboard', () => {
 
     // 1. Overview tab
     expect(await screen.findByText('MLOps Monitoring & Governance')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'SLM (Qwen 2.5 0.5B)' })).not.toBeInTheDocument();
     expect(screen.getAllByText('v1.0.0').length).toBeGreaterThan(0);
     expect(screen.getAllByText('v1.1.0-candidate').length).toBeGreaterThan(0);
 

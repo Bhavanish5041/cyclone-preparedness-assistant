@@ -29,7 +29,8 @@ Registered into the shared Prometheus default `REGISTRY` and exposed on `GET /me
 | `cyclone_slm_requests_total` | Counter | `outcome` | Distinguishes `completed`, `deterministic_fallback`, `refusal_gate`, `clarification`, `disambiguation`, `out_of_scope`, `error` |
 | `cyclone_slm_inference_requests_total` | Counter | `stage`, `status` | Separates `intent_extraction` vs `evidence_synthesis`; fallback turns never increment `success` |
 | `cyclone_slm_inference_duration_seconds` | Histogram | `stage` | End-to-end call duration to Ollama `/api/generate` |
-| `cyclone_slm_intent_parse_total` | Counter | `status` | `qwen_valid`, `qwen_invalid_fallback`, `qwen_error_fallback`, `deterministic_fallback` |
+| `cyclone_slm_intent_parse_total` | Counter | `status` | Parse-stage outcome only (recorded once after Stage-1/Stage-2 rescue checks, never indicating autonomous routing on its own): `qwen_valid` (valid non-rescued JSON parse/gate), `qwen_empty_deterministic_rescue` (valid Qwen JSON with zero allowed tools rescued deterministically), `qwen_invalid_fallback`, `qwen_error_fallback`, `deterministic_fallback` |
+| `cyclone_slm_intent_routing_total` | Counter | `mode` | Authoritative, mutually exclusive turn-level routing provenance: `autonomous_slm`, `deterministic_intent_rescue`, `deterministic_fallback`, `deterministic_gate` |
 | `cyclone_slm_json_parse_total` | Counter | `status` | `valid`, `invalid` structured JSON extraction |
 | `cyclone_slm_validated_intents_total` | Counter | `tool_name` | Accepted tool names bounded to the 7 tools + `none` |
 | `cyclone_slm_tool_executions_total` | Counter | `tool_name`, `status` | Deterministic tool runs (`success` / `error`) |

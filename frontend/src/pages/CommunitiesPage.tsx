@@ -17,7 +17,7 @@ import { Badge } from '../components/Badge';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
-import { formatNumber } from '../utils/formatting';
+import { formatNumber, formatUnitType, isClusterAssigned } from '../utils/formatting';
 
 export const CommunitiesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -276,8 +276,15 @@ export const CommunitiesPage: React.FC = () => {
                       >
                         {c.village_name}
                       </Link>
-                      <div className="text-[10px] font-mono text-taupe">
-                        PC11: {c.pc11_id}
+                      <div className="text-[10px] font-mono text-taupe flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span>PC11: {c.pc11_id}</span>
+                        <span>• {formatUnitType(c.unit_type)}</span>
+                        <span>
+                          •{' '}
+                          {isClusterAssigned(c.vulnerability_archetype_id, c.cluster_assignment_status)
+                            ? `Cluster ${c.vulnerability_archetype_id}`
+                            : 'Fallback (Unassigned)'}
+                        </span>
                       </div>
                     </td>
                     <td className="p-3.5">

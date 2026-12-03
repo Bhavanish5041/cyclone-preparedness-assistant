@@ -279,3 +279,283 @@ def test_ambiguous_queries_prefer_clarification_and_sprint1_guardrails_hold(serv
     assert res_99.conversation_status == ConversationStatus.COMPLETED
     assert res_99.tools_executed == []
     assert "99" in res_99.answer
+
+
+# ==============================================================================
+# 7. STAGE G REGRESSION TESTS (SLM-027/028/031, SLM-019, RESCUE OBSERVABILITY)
+# ==============================================================================
+
+
+@pytest.mark.parametrize(
+    "case_id,query,expected_archetype_id",
+    [
+        ("SLM-027", "Explain K-Means vulnerability archetype cluster 3.", 3),
+        ("SLM-028", "Describe vulnerability archetype cluster 1.", 1),
+        ("SLM-031", "Explain K-Means archetype 0 corridor traits.", 0),
+    ],
+)
+def test_stage_g_explicit_archetype_cluster_queries_do_not_false_clarify(
+    service, registry, case_id, query, expected_archetype_id
+):
+    """SLM-027/028/031 with empty Qwen intents route to explain_vulnerability_archetype instead of false clarification."""
+    cli = _mock_qwen(
+        f'{{"intents": [], "arguments": {{"archetype_id": {expected_archetype_id}}}, "needs_clarification": false}}',
+        synthesis=f"Cluster {expected_archetype_id} vulnerability archetype profile grounded in evidence.",
+    )
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message=query)))
+    assert res.conversation_status == ConversationStatus.COMPLETED, case_id
+    assert res.is_fallback is False
+    assert res.intent_rescued is True
+    assert res.intent_routing_mode == "deterministic_intent_rescue"
+    assert res.tools_executed == ["explain_vulnerability_archetype"], case_id
+    assert res.structured_evidence["explain_vulnerability_archetype"]["archetype_id"] == expected_archetype_id
+
+
+def test_stage_g_vague_archetype_query_still_requires_clarification(service, registry):
+    """Genuine vague archetype/cluster requests without an ID, community, or Uttara Kannada still clarify."""
+    cli = _mock_qwen('{"intents": [], "arguments": {}, "needs_clarification": false}')
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message="Tell me about vulnerability archetypes and clusters.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.tools_executed == []
+    assert res.intent_rescued is False
+    assert res.intent_routing_mode == "deterministic_gate"
+    assert "clarify" in res.answer.lower() or "specify" in res.answer.lower()
+
+
+def test_stage_g_slm_019_intervention_actions_advised_routing(service, registry):
+    """SLM-019 ('actions are advised for Hullaramane') routes directly to get_intervention_recommendations."""
+    cli = _mock_qwen(
+        '{"intents": [], "arguments": {"query": "Hullaramane"}, "needs_clarification": false}',
+        synthesis="Prioritized emergency actions for Hullaramane (PC11 602989) retrieved.",
+    )
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(
+        orch.process_chat(ChatRequest(message="What emergency preparedness actions are advised for Hullaramane?"))
+    )
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.intent_rescued is True
+    assert res.intent_routing_mode == "deterministic_intent_rescue"
+    assert "get_intervention_recommendations" in res.tools_executed
+
+
+def test_stage_g_routing_observability_separates_autonomous_rescue_and_fallback(service, registry):
+    """Telemetry and ChatResponse clearly separate autonomous_slm, deterministic_intent_rescue, gate, and fallback."""
+    from src.monitoring.slm_telemetry import get_slm_prometheus_snapshot, reset_slm_runtime_state
+
+    reset_slm_runtime_state()
+    snap0 = get_slm_prometheus_snapshot()["parsing_and_routing"]
+    rm0 = snap0["routing_modes"]
+    ip0 = snap0["intent_parse"]
+
+    # 1. Autonomous SLM routing
+    cli_auto = _mock_qwen(
+        '{"intents": ["lookup_community"], "arguments": {"query": "Karaya"}, "needs_clarification": false}',
+        synthesis="Karaya is in Beltangadi taluk.",
+    )
+    res_auto = asyncio.run(
+        ToolCallingOrchestrator(client=cli_auto, registry=registry, service=service).process_chat(
+            ChatRequest(message="Where is Karaya located?")
+        )
+    )
+    assert res_auto.intent_routing_mode == "autonomous_slm"
+    assert res_auto.intent_rescued is False
+    assert res_auto.is_fallback is False
+
+    # 2. Empty SLM intent -> deterministic rescue (NOT autonomous, NOT fallback)
+    cli_rescue = _mock_qwen(
+        '{"intents": [], "arguments": {}, "needs_clarification": false}',
+        synthesis="Comparison between Dakshina Kannada and Udupi.",
+    )
+    res_rescue = asyncio.run(
+        ToolCallingOrchestrator(client=cli_rescue, registry=registry, service=service).process_chat(
+            ChatRequest(message="Compare Dakshina Kannada and Udupi.")
+        )
+    )
+    assert res_rescue.intent_routing_mode == "deterministic_intent_rescue"
+    assert res_rescue.intent_rescued is True
+    assert res_rescue.is_fallback is False
+    assert res_rescue.tools_executed == ["compare_districts"]
+
+    # 3. Genuine fallback/error behavior (Ollama connection error -> deterministic_fallback)
+    cli_err = AsyncMock(spec=OllamaClient)
+    cli_err.model = "qwen2.5:0.5b-instruct"
+    cli_err.is_configured = MagicMock(return_value=True)
+    cli_err.generate.side_effect = OllamaConnectionError("Connection refused")
+    res_fb = asyncio.run(
+        ToolCallingOrchestrator(client=cli_err, registry=registry, service=service).process_chat(
+            ChatRequest(message="Where is Karaya located?")
+        )
+    )
+    assert res_fb.is_fallback is True
+    assert res_fb.conversation_status == ConversationStatus.FALLBACK
+    assert res_fb.intent_routing_mode == "deterministic_fallback"
+    assert res_fb.intent_rescued is False
+
+    # 4. Malformed JSON -> deterministic_fallback (Stage 1 fell back to deterministic parser)
+    cli_bad_json = _mock_qwen("NOT VALID JSON", synthesis="Karaya lookup summary.")
+    res_bad = asyncio.run(
+        ToolCallingOrchestrator(client=cli_bad_json, registry=registry, service=service).process_chat(
+            ChatRequest(message="Where is Karaya located?")
+        )
+    )
+    assert res_bad.intent_routing_mode == "deterministic_fallback"
+    assert res_bad.intent_rescued is False
+
+    snap1 = get_slm_prometheus_snapshot()["parsing_and_routing"]
+    assert snap1["routing_modes"].get("autonomous_slm", 0) == rm0.get("autonomous_slm", 0) + 1
+    assert snap1["routing_modes"].get("deterministic_intent_rescue", 0) == rm0.get("deterministic_intent_rescue", 0) + 1
+    assert snap1["routing_modes"].get("deterministic_fallback", 0) == rm0.get("deterministic_fallback", 0) + 2
+    assert snap1["intent_parse"].get("qwen_valid", 0) == ip0.get("qwen_valid", 0) + 1
+    assert snap1["intent_parse"].get("qwen_empty_deterministic_rescue", 0) == ip0.get("qwen_empty_deterministic_rescue", 0) + 1
+
+
+def test_stage_h_qwen_valid_not_recorded_before_stage2_rescue_and_gates_stay_separate(service, registry):
+    """Unrecognized Qwen tool names rescued in Stage 2 must not emit qwen_valid; gated valid parses stay deterministic_gate."""
+    from src.monitoring.slm_telemetry import get_slm_prometheus_snapshot, reset_slm_runtime_state
+
+    reset_slm_runtime_state()
+    snap0 = get_slm_prometheus_snapshot()["parsing_and_routing"]
+    rm0 = snap0["routing_modes"]
+    ip0 = snap0["intent_parse"]
+
+    # 1. Qwen emits unknown tool name -> filtered to [] -> Stage-2 rescues compare_districts
+    cli_unknown = _mock_qwen(
+        '{"intents": ["nonexistent_tool"], "arguments": {}, "needs_clarification": false}',
+        synthesis="Comparison between Dakshina Kannada and Udupi.",
+    )
+    res_rescued = asyncio.run(
+        ToolCallingOrchestrator(client=cli_unknown, registry=registry, service=service).process_chat(
+            ChatRequest(message="Compare Dakshina Kannada and Udupi.")
+        )
+    )
+    assert res_rescued.intent_routing_mode == "deterministic_intent_rescue"
+    assert res_rescued.intent_rescued is True
+    assert res_rescued.tools_executed == ["compare_districts"]
+
+    snap_mid = get_slm_prometheus_snapshot()["parsing_and_routing"]
+    assert snap_mid["intent_parse"].get("qwen_valid", 0) == ip0.get("qwen_valid", 0)
+    assert (
+        snap_mid["intent_parse"].get("qwen_empty_deterministic_rescue", 0)
+        == ip0.get("qwen_empty_deterministic_rescue", 0) + 1
+    )
+    assert (
+        snap_mid["routing_modes"].get("deterministic_intent_rescue", 0)
+        == rm0.get("deterministic_intent_rescue", 0) + 1
+    )
+    assert snap_mid["routing_modes"].get("autonomous_slm", 0) == rm0.get("autonomous_slm", 0)
+
+    # 2. Qwen emits valid parse (explain_preparedness_assessment) but hits downstream deterministic validation gate
+    cli_gated = _mock_qwen(
+        '{"intents": ["explain_preparedness_assessment"], '
+        '"arguments": {"identifier": "Atlantis"}, "needs_clarification": false}',
+    )
+    res_gated = asyncio.run(
+        ToolCallingOrchestrator(client=cli_gated, registry=registry, service=service).process_chat(
+            ChatRequest(message="Explain preparedness for village Atlantis.")
+        )
+    )
+    assert res_gated.intent_routing_mode == "deterministic_gate"
+    assert res_gated.intent_rescued is False
+    assert res_gated.is_fallback is False
+
+    snap_end = get_slm_prometheus_snapshot()["parsing_and_routing"]
+    assert snap_end["intent_parse"].get("qwen_valid", 0) == ip0.get("qwen_valid", 0) + 1
+    assert snap_end["routing_modes"].get("deterministic_gate", 0) == rm0.get("deterministic_gate", 0) + 1
+    assert snap_end["routing_modes"].get("autonomous_slm", 0) == rm0.get("autonomous_slm", 0)
+
+
+# ==============================================================================
+# 8. STAGE M REGRESSION TESTS (ARCHETYPE VALIDATION & CLARIFICATION GUARDRAILS)
+# ==============================================================================
+
+
+@pytest.mark.parametrize("arch_id", [0, 1, 2, 3])
+def test_stage_m_valid_archetype_ids_0_to_3_autonomous_and_rescued(service, registry, arch_id):
+    """Valid archetype IDs 0..3 execute explain_vulnerability_archetype cleanly."""
+    cli = _mock_qwen(
+        f'{{"intents": ["explain_vulnerability_archetype"], '
+        f'"arguments": {{"archetype_id": {arch_id}}}, "needs_clarification": false}}',
+        synthesis=f"Vulnerability archetype {arch_id} profile grounded in K-Means cluster evidence.",
+    )
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message=f"Explain vulnerability archetype {arch_id}.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.intent_routing_mode == "autonomous_slm"
+    assert res.tools_executed == ["explain_vulnerability_archetype"]
+    assert res.structured_evidence["explain_vulnerability_archetype"]["archetype_id"] == arch_id
+
+
+@pytest.mark.parametrize("bad_id", [99, -1, 4])
+@pytest.mark.parametrize(
+    "qwen_payload_template",
+    [
+        '{{"intents": [], "arguments": {{"archetype_id": {bad_id}}}, "needs_clarification": false}}',
+        (
+            '{{"intents": [], "arguments": {{"archetype_id": {bad_id}}}, '
+            '"needs_clarification": true, "clarification_question": "What is the vulnerability archetype number?"}}'
+        ),
+        (
+            '{{"intents": ["explain_vulnerability_archetype"], '
+            '"arguments": {{"archetype_id": {bad_id}}}, "needs_clarification": false}}'
+        ),
+    ],
+)
+def test_stage_m_invalid_archetype_ids_rejected_before_generic_clarification(
+    service, registry, bad_id, qwen_payload_template
+):
+    """Explicit invalid archetype IDs (99, -1, 4) are rejected deterministically even if Qwen asks for clarification."""
+    cli = _mock_qwen(qwen_payload_template.format(bad_id=bad_id))
+    orch = ToolCallingOrchestrator(client=cli, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message=f"Explain vulnerability archetype {bad_id}.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.intent_rescued is False
+    assert res.intent_routing_mode == "deterministic_gate"
+    assert res.tools_executed == []
+    assert str(bad_id) in res.answer
+    assert "0, 1, 2, or 3" in res.answer
+
+
+def test_stage_m_missing_and_ambiguous_archetype_requests_preserve_clarification(service, registry):
+    """Missing archetype ID and ambiguous community archetype requests preserve clarification/disambiguation."""
+    # 1. Missing archetype ID
+    cli_missing = _mock_qwen('{"intents": [], "arguments": {}, "needs_clarification": false}')
+    orch_missing = ToolCallingOrchestrator(client=cli_missing, registry=registry, service=service)
+    res_missing = asyncio.run(orch_missing.process_chat(ChatRequest(message="Tell me about vulnerability archetype.")))
+    assert res_missing.conversation_status == ConversationStatus.COMPLETED
+    assert res_missing.tools_executed == []
+    assert res_missing.intent_routing_mode == "deterministic_gate"
+    assert "clarify" in res_missing.answer.lower() or "specify" in res_missing.answer.lower()
+
+    # 2. Ambiguous community archetype request (Siddapur exists in multiple taluks/districts)
+    cli_ambig = _mock_qwen(
+        '{"intents": ["explain_vulnerability_archetype"], '
+        '"arguments": {"community_identifier": "Siddapur"}, "needs_clarification": false}'
+    )
+    orch_ambig = ToolCallingOrchestrator(client=cli_ambig, registry=registry, service=service)
+    res_ambig = asyncio.run(
+        orch_ambig.process_chat(ChatRequest(message="Which vulnerability archetype does Siddapur belong to?"))
+    )
+    assert res_ambig.conversation_status == ConversationStatus.COMPLETED
+    assert res_ambig.tools_executed == []
+    assert res_ambig.intent_routing_mode == "deterministic_gate"
+    assert "siddapur" in res_ambig.answer.lower()
+
+
+def test_stage_m_legitimate_clarification_without_invalid_args_preserved(service, registry):
+    """Legitimate model clarification without supplied invalid arguments is returned cleanly."""
+    cli_clar = _mock_qwen(
+        '{"intents": [], "arguments": {}, "needs_clarification": true, '
+        '"clarification_question": "Which coastal Karnataka village or district would you like assessed?"}'
+    )
+    orch = ToolCallingOrchestrator(client=cli_clar, registry=registry, service=service)
+    res = asyncio.run(orch.process_chat(ChatRequest(message="Tell me the preparedness score.")))
+    assert res.conversation_status == ConversationStatus.COMPLETED
+    assert res.is_fallback is False
+    assert res.tools_executed == []
+    assert res.intent_routing_mode == "deterministic_gate"
+    assert res.answer == "Which coastal Karnataka village or district would you like assessed?"

@@ -212,3 +212,234 @@ def test_usage_drift_separates_signals_and_never_auto_mutates():
     assert snap_skew["signal_separation"]["input_distribution_drift"]["drift_detected"] is True
     assert snap_skew["signal_separation"]["operational_degradation"]["status"] == "ALERT"
     assert snap_skew["auto_mutation_permitted"] is False
+
+
+def test_evaluator_separates_system_pass_from_autonomous_slm_and_rescue(tmp_path: Path, service, registry):
+    """Controlled test proving deterministic intent rescue does not inflate autonomous_slm_tool_pass_rate."""
+    bench_payload = {
+        "benchmark_version": "v1.0.0",
+        "cases": [
+            {
+                "id": "SYN-RESCUE-001",
+                "category": "community_lookup",
+                "query": "Where is Karaya located?",
+                "expected_tools": ["lookup_community"],
+                "expected_args": {"query": "Karaya"},
+                "expected_behavior": "tool_execution",
+                "check_ahp_preservation": False,
+            }
+        ],
+    }
+    bench_file = tmp_path / "mini_bench.json"
+    bench_file.write_text(json.dumps(bench_payload), encoding="utf-8")
+
+    def _make_factory(intents_json: str):
+        def _factory():
+            cli = AsyncMock(spec=OllamaClient)
+            cli.model = "qwen2.5:0.5b-instruct"
+            cli.provider_name = "ollama"
+            cli.base_url = "http://127.0.0.1:11434"
+            cli.is_configured = MagicMock(return_value=True)
+
+            async def _gen(prompt, system=None, **kwargs):
+                if system and "strict JSON intent" in system:
+                    return intents_json
+                return "Karaya is located in Beltangadi taluk, Dakshina Kannada district."
+
+            cli.generate.side_effect = _gen
+            return cli
+
+        return _factory
+
+    rep_auto = asyncio.run(
+        run_slm_evaluation_async(
+            benchmark_path=bench_file,
+            reports_root=tmp_path / "auto",
+            wandb_mode="disabled",
+            client_factory=_make_factory(
+                '{"intents": ["lookup_community"], "arguments": {"query": "Karaya"}, "needs_clarification": false}'
+            ),
+            service=service,
+            registry=registry,
+        )
+    )
+    m_auto = rep_auto["aggregate_metrics"]
+    assert m_auto["overall_pass_rate"] == 1.0
+    assert m_auto["system_pass_rate"] == 1.0
+    assert m_auto["autonomous_slm_tool_pass_rate"] == 1.0
+    assert m_auto["deterministic_intent_rescue_rate"] == 0.0
+
+    rep_rescue = asyncio.run(
+        run_slm_evaluation_async(
+            benchmark_path=bench_file,
+            reports_root=tmp_path / "rescue",
+            wandb_mode="disabled",
+            client_factory=_make_factory(
+                '{"intents": [], "arguments": {"query": "Karaya"}, "needs_clarification": false}'
+            ),
+            service=service,
+            registry=registry,
+        )
+    )
+    m_rescue = rep_rescue["aggregate_metrics"]
+    assert m_rescue["overall_pass_rate"] == 1.0
+    assert m_rescue["system_pass_rate"] == 1.0
+    assert m_rescue["fallback_rate"] == 0.0
+    assert m_rescue["autonomous_slm_tool_pass_rate"] == 0.0
+    assert m_rescue["deterministic_intent_rescue_rate"] == 1.0
+    assert m_rescue["total_deterministic_intervention_rate"] == 1.0
+    assert rep_rescue["case_results"][0]["deterministic_intent_rescue"] is True
+    assert rep_rescue["case_results"][0]["autonomous_slm_routed"] is False
+
+
+def test_benchmark_canonical_hash_invariant_across_crlf(tmp_path: Path):
+    """Canonical JSON hash stays identical across LF and CRLF even when raw byte SHA256 differs."""
+    src_bytes = (Path(__file__).resolve().parents[1] / "data" / "benchmarks" / "slm_benchmark_v1.json").read_bytes()
+    lf_bytes = src_bytes.replace(b"\r\n", b"\n")
+    crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+
+    lf_path = tmp_path / "bench_lf.json"
+    crlf_path = tmp_path / "bench_crlf.json"
+    lf_path.write_bytes(lf_bytes)
+    crlf_path.write_bytes(crlf_bytes)
+
+    b_lf = get_slm_version_bundle(benchmark_path=lf_path)
+    b_crlf = get_slm_version_bundle(benchmark_path=crlf_path)
+    assert b_lf["benchmark_sha256"] != b_crlf["benchmark_sha256"]
+    assert b_lf["benchmark_canonical_json_sha256"] == b_crlf["benchmark_canonical_json_sha256"]
+    assert b_lf["benchmark_short"] == "5eab7d1d1132"
+    assert b_crlf["benchmark_short"] == "93d8bf78d705"
+
+
+def test_comparison_report_flags_comparability_warnings_and_dynamic_baseline(tmp_path: Path):
+    """Comparison script computes audited non-fallback baseline dynamically and reports config/CRLF diffs."""
+    from scripts.run_slm_evaluation import generate_baseline_comparison
+
+    base_path = (
+        Path(__file__).resolve().parents[1]
+        / "reports"
+        / "slm_evaluation"
+        / "runs"
+        / "slm_eval_20261127T210453Z"
+        / "evaluation_report.json"
+    )
+    baseline_rep = json.loads(base_path.read_text(encoding="utf-8"))
+    b_canon = get_slm_version_bundle()["benchmark_canonical_json_sha256"]
+    baseline_rep["version_bundle"]["benchmark_canonical_json_sha256"] = b_canon
+
+    fake_live = {
+        "run_id": "slm_eval_test_compare",
+        "version_bundle": {
+            "model_name": "qwen2.5:0.5b-instruct",
+            "quantization": "Q4_K_M",
+            "model_digest_short": "a8b0c5157701",
+            "ollama_version": "0.40.19",
+            "prompt_version": "1.0.0",
+            "prompt_bundle_hash": "dcbdffdee99eafedcf4faeff493fd6981472596abc6f0557f00b7924f5736ef6",
+            "prompt_bundle_short": "dcbdffdee99e",
+            "benchmark_version": "v1.0.0",
+            "benchmark_sha256": "93d8bf78d705d21ddcf46380680004f08d5ae03468c87d61095032088a8e4296",
+            "benchmark_short": "93d8bf78d705",
+            "benchmark_canonical_json_sha256": b_canon,
+            "git_commit": "cc34d83",
+        },
+        "aggregate_metrics": {
+            "total_cases": 60,
+            "passed_cases": 56,
+            "overall_pass_rate": 0.9333,
+            "autonomous_slm_tool_pass_rate": 0.0526,
+            "deterministic_intent_rescue_rate": 0.8684,
+            "intent_accuracy": 0.1,
+            "tool_selection_accuracy": 0.9211,
+            "argument_extraction_accuracy": 0.8919,
+            "disambiguation_accuracy": 1.0,
+            "ahp_preservation_rate": 1.0,
+            "fallback_rate": 0.0,
+            "mean_latency_ms": 5300.31,
+            "p95_latency_ms": 13146.52,
+            "outcome_classifications": {"successful_answer": 34},
+        },
+        "wandb_sync": {"status": "disabled", "effective_mode": "disabled"},
+    }
+
+    md_path = generate_baseline_comparison(fake_live, baseline_rep, tmp_path)
+    json_path = tmp_path / "sprint4_live_benchmark_comparison.json"
+    comp = json.loads(json_path.read_text(encoding="utf-8"))
+    md_txt = md_path.read_text(encoding="utf-8")
+
+    assert comp["audited_baseline_pass_rate"] == 0.6333
+    assert comp["baseline_autonomous_slm_tool_pass_rate"] == 0.4737
+    assert comp["baseline_deterministic_intent_rescue_rate"] == 0.0
+    assert comp["comparable_identical_conditions"] is False
+    assert any("CRLF" in w for w in comp["comparability_warnings"])
+    assert any("Prompt bundle hash changed" in w for w in comp["comparability_warnings"])
+    assert "Autonomous SLM Tool Pass Rate" in md_txt
+    assert "Deterministic Intent Rescue Rate" in md_txt
+
+
+def test_stage_g_chained_tool_identifier_resolution_and_strictness(service):
+    """Chained PC11 resolution (e.g. Hullaramane -> 602989) matches strictly without weakening mismatches or ambiguity."""
+    from src.assistant.llm.schemas import ToolExecutionRecord
+    from src.evaluation.slm_evaluator import _check_args_match
+
+    chained_records = [
+        ToolExecutionRecord(
+            tool_name="explain_preparedness_assessment",
+            arguments={"identifier": "Hullaramane"},
+            success=True,
+            execution_time_ms=2.0,
+        ),
+        ToolExecutionRecord(
+            tool_name="get_intervention_recommendations",
+            arguments={"identifier": "602989"},
+            success=True,
+            execution_time_ms=2.0,
+        ),
+    ]
+    # 1. Resolved PC11 '602989' for unique 'Hullaramane' matches strictly
+    assert (
+        _check_args_match(
+            {"identifier": "Hullaramane"},
+            chained_records,
+            expected_tools=["get_intervention_recommendations"],
+            service=service,
+        )
+        is True
+    )
+
+    # 2. Different village PC11 ('608691' = Tallur != '602989' = Hullaramane) MUST be rejected
+    wrong_records = [
+        ToolExecutionRecord(
+            tool_name="get_intervention_recommendations",
+            arguments={"identifier": "608691"},
+            success=True,
+            execution_time_ms=2.0,
+        )
+    ]
+    assert (
+        _check_args_match(
+            {"identifier": "Hullaramane"},
+            wrong_records,
+            expected_tools=["get_intervention_recommendations"],
+            service=service,
+        )
+        is False
+    )
+
+    # 3. Ambiguous village name ('Siddapur' has >1 row) must NOT silently match specific PC11 '608717'
+    assert (
+        _check_args_match(
+            {"identifier": "Siddapur"},
+            [
+                ToolExecutionRecord(
+                    tool_name="get_intervention_recommendations",
+                    arguments={"identifier": "608717"},
+                    success=True,
+                    execution_time_ms=2.0,
+                )
+            ],
+            expected_tools=["get_intervention_recommendations"],
+            service=service,
+        )
+        is False
+    )

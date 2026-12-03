@@ -12,7 +12,10 @@ class CommunityListItem(BaseModel):
     village_name: str
     district_name: str
     subdistrict_name: Optional[str] = None
-    unit_type: str = "VILLAGE"
+    unit_type: str = Field(
+        "UNKNOWN",
+        description="Administrative classification: 'VILLAGE', 'TOWN', or 'UNKNOWN' when unavailable in source data",
+    )
     lat: float
     lon: float
     preparedness_score: float
@@ -22,6 +25,7 @@ class CommunityListItem(BaseModel):
     band_rank: int
     vulnerability_archetype_id: Optional[int] = None
     vulnerability_archetype_label: Optional[str] = None
+    cluster_assignment_status: Optional[str] = None
     population: Optional[int] = None
     dist_coast_km: Optional[float] = None
     dist_nearest_shelter_km: Optional[float] = None
@@ -46,7 +50,10 @@ class CommunityDetailResponse(BaseModel):
     village_name: str
     district_name: str
     subdistrict_name: Optional[str] = None
-    unit_type: str = "VILLAGE"
+    unit_type: str = Field(
+        "UNKNOWN",
+        description="Administrative classification: 'VILLAGE', 'TOWN', or 'UNKNOWN' when unavailable in source data",
+    )
     lat: float
     lon: float
 

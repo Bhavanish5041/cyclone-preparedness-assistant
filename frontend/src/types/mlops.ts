@@ -322,3 +322,96 @@ export interface SlmOverviewData {
   governance: Record<string, any>;
   runner_status: SlmEvaluationJobStatus;
 }
+
+export type SyntheticScenarioId =
+  | 'baseline_no_drift'
+  | 'sudden_covariate_drift'
+  | 'gradual_covariate_drift'
+  | 'missingness_data_quality_degradation'
+  | 'synthetic_cyclone_impact_shift';
+
+export interface SyntheticDriftExperimentRequest {
+  scenario_name: SyntheticScenarioId;
+  sample_size: number;
+  random_seed: number;
+}
+
+export interface SyntheticExperimentFeatureResult {
+  feature: string;
+  feature_type: string;
+  test_method: string;
+  status: string;
+  psi: number;
+  statistic: number;
+  p_value: number | null;
+  adjusted_p_value: number | null;
+  correction_method?: string | null;
+  drift_detected: boolean;
+  reference_sample_count: number;
+  current_sample_count: number;
+  notes: string;
+}
+
+export interface SyntheticDriftExperimentReport {
+  experiment_id: string;
+  scenario_name: string;
+  random_seed: number;
+  sample_size: number;
+  baseline_identifier: string;
+  baseline_version: string;
+  baseline_artifact_checksum: string;
+  timestamp_utc: string;
+  provenance: string;
+  is_synthetic: boolean;
+  disclaimer: string;
+  evaluation_status: string;
+  dataset_drift_detected: boolean;
+  drift_share: number;
+  drift_threshold: number;
+  min_samples_required: number;
+  min_evaluated_ratio: number;
+  correction_method?: string | null;
+  requested_features_count: number;
+  evaluated_feature_count: number;
+  numerical_features_evaluated: number;
+  categorical_features_evaluated: number;
+  insufficient_feature_count: number;
+  drifted_feature_count: number;
+  drifted_features: string[];
+  feature_results: SyntheticExperimentFeatureResult[];
+  skipped_features: string[];
+  schema_validation: Record<string, any>;
+  schema_valid: boolean;
+  data_quality_status: string;
+  data_quality_degradation_detected: boolean;
+  scenario_metadata: Record<string, any>;
+  limitations: string[];
+}
+
+export interface SyntheticDriftExperimentSummaryItem {
+  experiment_id: string;
+  scenario_name: string;
+  random_seed: number;
+  sample_size: number;
+  timestamp_utc: string;
+  provenance: string;
+  is_synthetic: boolean;
+  evaluation_status: string;
+  dataset_drift_detected: boolean;
+  schema_valid: boolean;
+  data_quality_status: string;
+  data_quality_degradation_detected: boolean;
+  drift_share: number;
+  drifted_feature_count: number;
+  evaluated_feature_count: number;
+  baseline_identifier: string;
+}
+
+export interface SyntheticDriftExperimentListResponse {
+  provenance: string;
+  is_synthetic: boolean;
+  disclaimer: string;
+  supported_scenarios: string[];
+  total_stored: number;
+  experiments: SyntheticDriftExperimentSummaryItem[];
+}

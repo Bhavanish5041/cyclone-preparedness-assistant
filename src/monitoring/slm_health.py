@@ -27,6 +27,26 @@ logger = logging.getLogger("slm_health")
 DEFAULT_PROBE_TIMEOUT_SECONDS = 1.5
 DEFAULT_CACHE_TTL_SECONDS = 10.0
 
+
+def is_slm_enabled() -> bool:
+    """Return True only when optional local SLM/Ollama runtime is explicitly enabled."""
+    return _get_config_var("CYCLONE_SLM_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
+
+
+def are_registry_checks_release_valid(checks: list[Dict[str, Any]]) -> bool:
+    """Check registry artifact verification status, treating offline Ollama as non-blocking when SLM is excluded."""
+    if not checks:
+        return False
+    slm_enabled = is_slm_enabled()
+    for chk in checks:
+        status_val = chk.get("status")
+        if chk.get("artifact_type") == "ollama_model" and not slm_enabled:
+            if status_val not in {"VALID", "DIGEST_UNVERIFIABLE"}:
+                return False
+        elif status_val != "VALID":
+            return False
+    return True
+
 _health_lock = threading.Lock()
 _cached_health: Optional[Dict[str, Any]] = None
 _cached_monotonic: float = 0.0

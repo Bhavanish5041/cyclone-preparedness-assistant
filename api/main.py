@@ -43,6 +43,7 @@ from api.routers import (
     maps_router,
     mlops_router,
     models_router,
+    privacy_router,
     simulation_router,
     slm_router,
 )
@@ -53,9 +54,11 @@ from src.monitoring.prometheus_metrics import (
     get_metrics_response,
     get_normalized_endpoint,
     record_http_request,
+    refresh_synthetic_drift_gauges_from_reports,
+    set_geographic_coverage_metrics,
     set_model_status,
 )
-from src.monitoring.slm_health import check_slm_health_async
+from src.monitoring.slm_health import check_slm_health_async, is_slm_enabled
 
 configure_structured_logging(level=logging.INFO)
 logger = logging.getLogger("cyclone_api")
@@ -67,7 +70,12 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing Cyclone Preparedness backend services...")
     service = get_service_singleton()
     app.state.service = service
-    logger.info(f"Loaded DecisionSupportService with {len(service.ranked_df)} ranked administrative units.")
+    cov_stats = set_geographic_coverage_metrics(service.ranked_df)
+    logger.info(
+        f"Loaded DecisionSupportService with {len(service.ranked_df)} ranked administrative units "
+        f"(K-Means assigned={cov_stats['assigned_units']}, unassigned={cov_stats['unassigned_units']}, "
+        f"coverage={cov_stats['coverage_percentage']}%)."
+    )
 
     orchestrator = get_orchestrator_singleton()
     app.state.orchestrator = orchestrator
@@ -91,16 +99,31 @@ async def lifespan(app: FastAPI):
             f"FastAPI startup aborted: failed to load required W&B model artifact '{artifact_address}': {e}"
         ) from e
 
-    # Non-blocking metadata probe for local SLM runtime availability gauges
+    # Non-blocking metadata probe only when optional SLM runtime is enabled
+    if is_slm_enabled():
+        try:
+            slm_health = await check_slm_health_async(timeout_seconds=0.8)
+            logger.info(
+                "SLM runtime probe completed: status=%s model=%s",
+                slm_health.get("status"),
+                slm_health.get("configured_model"),
+            )
+        except Exception as slm_exc:
+            logger.warning("Initial SLM metadata probe skipped: %s", slm_exc)
+    else:
+        logger.info("SLM/Ollama runtime is temporarily excluded from release scope; skipping startup probe.")
+
+    # Explicit non-blocking refresh of offline synthetic drift simulation gauges
     try:
-        slm_health = await check_slm_health_async(timeout_seconds=0.8)
+        drift_refresh = refresh_synthetic_drift_gauges_from_reports()
         logger.info(
-            "SLM runtime probe completed: status=%s model=%s",
-            slm_health.get("status"),
-            slm_health.get("configured_model"),
+            "Synthetic drift gauge refresh finished: status=%s loaded=%s scenarios=%s",
+            drift_refresh.get("status"),
+            drift_refresh.get("loaded"),
+            drift_refresh.get("scenarios_updated"),
         )
-    except Exception as slm_exc:
-        logger.warning("Initial SLM metadata probe skipped: %s", slm_exc)
+    except Exception as drift_exc:
+        logger.warning("Initial synthetic drift gauge refresh skipped: %s", drift_exc)
 
     yield
     logger.info("Cyclone Preparedness backend shut down successfully.")
@@ -278,6 +301,7 @@ app.include_router(mlops_router, prefix=api_prefix)
 app.include_router(slm_router, prefix=api_prefix)
 app.include_router(simulation_router, prefix=api_prefix)
 app.include_router(assistant_router, prefix=api_prefix)
+app.include_router(privacy_router, prefix=api_prefix)
 
 # Mount backward-compatibility legacy v1 router
 app.include_router(legacy_v1_router)

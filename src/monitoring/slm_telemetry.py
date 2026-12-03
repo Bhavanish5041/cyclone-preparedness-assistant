@@ -66,9 +66,17 @@ ALLOWED_SLM_OUTCOMES: Set[str] = {
 
 ALLOWED_INTENT_PARSE_STATUSES: Set[str] = {
     "qwen_valid",
+    "qwen_empty_deterministic_rescue",
     "qwen_invalid_fallback",
     "qwen_error_fallback",
     "deterministic_fallback",
+}
+ALLOWED_ROUTING_MODES: Set[str] = {
+    "autonomous_slm",
+    "deterministic_intent_rescue",
+    "deterministic_fallback",
+    "deterministic_gate",
+    "other",
 }
 
 ALLOWED_JSON_PARSE_STATUSES: Set[str] = {"valid", "invalid"}
@@ -176,6 +184,12 @@ SLM_INTENT_PARSE_TOTAL = Counter(
     "cyclone_slm_intent_parse_total",
     "Structured intent parsing outcomes separating Qwen JSON success from deterministic fallback",
     ["status"],
+)
+
+SLM_INTENT_ROUTING_TOTAL = Counter(
+    "cyclone_slm_intent_routing_total",
+    "Assistant turn routing provenance separating autonomous SLM routing, deterministic rescue, fallback, and gate",
+    ["mode"],
 )
 
 SLM_JSON_PARSE_TOTAL = Counter(
@@ -468,7 +482,12 @@ def record_json_parse_result(valid: bool) -> None:
 
 
 def record_intent_parse_outcome(status: str, validated_tools: Optional[List[str]] = None) -> None:
-    """Record intent parser outcome and accepted bounded tool intents."""
+    """Record Stage-1/Stage-2 intent parse outcome (parse-stage status, not end-to-end routing autonomy).
+
+    `qwen_valid` means Qwen emitted schema-valid JSON without triggering empty-intent rescue or fallback;
+    downstream validation/disambiguation gates or synthesis fallback may still govern turn-level routing
+    in `cyclone_slm_intent_routing_total{mode=...}`.
+    """
     safe = status if status in ALLOWED_INTENT_PARSE_STATUSES else "qwen_error_fallback"
     SLM_INTENT_PARSE_TOTAL.labels(status=safe).inc()
     tools = validated_tools or []
@@ -479,6 +498,14 @@ def record_intent_parse_outcome(status: str, validated_tools: Optional[List[str]
                 SLM_VALIDATED_INTENTS_TOTAL.labels(tool_name=sanitize_tool_name(t)).inc()
         else:
             SLM_VALIDATED_INTENTS_TOTAL.labels(tool_name="none").inc()
+
+
+def record_intent_routing_mode(mode: str) -> None:
+    """Record explicit assistant routing provenance without mixing rescue with autonomous SLM success."""
+    safe_mode = str(mode or "other").strip().lower()
+    if safe_mode not in ALLOWED_ROUTING_MODES:
+        safe_mode = "other"
+    SLM_INTENT_ROUTING_TOTAL.labels(mode=safe_mode).inc()
 
 
 def record_tool_execution(tool_name: str, success: bool) -> None:
@@ -596,6 +623,7 @@ def get_slm_prometheus_snapshot() -> Dict[str, Any]:
     pipe_count_by_stage: Dict[str, float] = {}
     pipe_sum_by_stage: Dict[str, float] = {}
     intent_parse_counts: Dict[str, int] = {}
+    routing_mode_counts: Dict[str, int] = {}
     json_parse_counts: Dict[str, int] = {}
     tool_exec_counts: Dict[str, Dict[str, int]] = {}
     validated_intents: Dict[str, int] = {}
@@ -642,6 +670,9 @@ def get_slm_prometheus_snapshot() -> Dict[str, Any]:
             elif sname == "cyclone_slm_intent_parse_total":
                 st = labels.get("status", "other")
                 intent_parse_counts[st] = intent_parse_counts.get(st, 0) + int(val)
+            elif sname == "cyclone_slm_intent_routing_total":
+                rm = labels.get("mode", "other")
+                routing_mode_counts[rm] = routing_mode_counts.get(rm, 0) + int(val)
             elif sname == "cyclone_slm_json_parse_total":
                 st = labels.get("status", "valid")
                 json_parse_counts[st] = json_parse_counts.get(st, 0) + int(val)
@@ -730,6 +761,7 @@ def get_slm_prometheus_snapshot() -> Dict[str, Any]:
         },
         "parsing_and_routing": {
             "intent_parse": intent_parse_counts,
+            "routing_modes": routing_mode_counts,
             "json_parse": json_parse_counts,
             "json_valid_rate": round(json_parse_counts.get("valid", 0) / json_total, 4) if json_total > 0 else None,
             "validated_intents_total": rt_copy["validated_intents_total"],

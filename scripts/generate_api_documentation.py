@@ -16,6 +16,8 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from fastapi.routing import APIRoute
+
 from api.main import app
 
 DOCS_DIR = PROJECT_ROOT / "docs"
@@ -139,6 +141,12 @@ LOGICAL_GROUPS = [
         "match": lambda path, tag: path.startswith("/api/mlops"),
     },
     {
+        "id": "privacy_and_governance",
+        "title": "Privacy & Data Protection Governance",
+        "description": "RBAC-protected privacy inventory inspection, configurable retention enforcement, and GDPR/CCPA Data Subject Request workflows.",
+        "match": lambda path, tag: path.startswith("/api/privacy"),
+    },
+    {
         "id": "assistant",
         "title": "Assistant",
         "description": "Conversational spatial decision support with deterministic AHP tool grounding and refusal gates.",
@@ -162,10 +170,43 @@ def resolve_ref(schema: dict, ref: str) -> dict:
     return cur
 
 
+def _is_rbac_dependency(callable_obj) -> bool:
+    """Identify FastAPI RBAC verification callables directly from route dependencies."""
+    if callable_obj is None:
+        return False
+    mod = getattr(callable_obj, "__module__", "") or ""
+    qual = getattr(callable_obj, "__qualname__", "") or ""
+    return mod == "src.privacy.rbac" or qual == "require_mlops_admin_token"
+
+
+def _collect_route_auth_map(fastapi_app) -> dict:
+    """Map (METHOD, path) -> bool by inspecting live APIRoute dependency graphs."""
+    auth_map = {}
+
+    def _iter_api_routes(routes):
+        for r in routes:
+            if isinstance(r, APIRoute):
+                yield r.path, r
+            elif hasattr(r, "effective_route_contexts"):
+                for ctx in r.effective_route_contexts():
+                    if isinstance(ctx.original_route, APIRoute):
+                        yield ctx.path_format, ctx.original_route
+
+    for full_path, route in _iter_api_routes(fastapi_app.routes):
+        dep_calls = [d.dependency for d in getattr(route, "dependencies", [])]
+        if route.dependant:
+            dep_calls.extend(d.call for d in route.dependant.dependencies)
+        requires_auth = any(_is_rbac_dependency(c) for c in dep_calls)
+        for method in route.methods or ():
+            auth_map[(method.upper(), full_path)] = requires_auth
+    return auth_map
+
+
 def generate_inventory():
     openapi = app.openapi()
     paths = openapi.get("paths", {})
     components = openapi.get("components", {}).get("schemas", {})
+    auth_map = _collect_route_auth_map(app)
 
     endpoints = []
 
@@ -354,7 +395,7 @@ def generate_inventory():
                 "request_body_schema": req_body_schema,
                 "response_schema": resp_schema or "object",
                 "status_codes": sorted(status_codes) or [200],
-                "authentication_required": False,
+                "authentication_required": bool(auth_map.get((method_upper, path), False)),
                 "example_request": example_req,
                 "example_response": example_resp,
                 "used_by_frontend": is_frontend,
@@ -571,7 +612,15 @@ def generate_markdown_reference(data: dict):
             lines.append(f"### `{method} {path}`")
             lines.append("")
             lines.append(f"**Purpose**: {ep['purpose']}  ")
-            lines.append(f"**API Tag**: `{ep['tag']}` | **Authentication**: `None` | **Status Codes**: `{', '.join(str(s) for s in ep['status_codes'])}`  ")
+            auth_doc = (
+                "RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)"
+                if ep["authentication_required"]
+                else "None"
+            )
+            lines.append(
+                f"**API Tag**: `{ep['tag']}` | **Authentication**: `{auth_doc}` | "
+                f"**Status Codes**: `{', '.join(str(s) for s in ep['status_codes'])}`  "
+            )
             lines.append(f"**Used by Frontend**: {'✅ Yes' if ep['used_by_frontend'] else '❌ No'} | **Internal / Ops Only**: {'🔒 Yes' if ep['internal_only'] else '🌐 Public'}  ")
             lines.append("")
 

@@ -39,6 +39,7 @@ class ClustersAnalyticsResponse(BaseModel):
     total_units: int
     assigned_count: int
     unassigned_count: int
+    coverage_percentage: float = 0.0
     clusters: List[ClusterDetail]
     disclaimer: str
 

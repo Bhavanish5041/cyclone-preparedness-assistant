@@ -23,6 +23,8 @@ from src.monitoring.model_quality import (
     PredictionDriftReport,
     SchemaValidationResult,
     check_evidently_availability,
+    compute_categorical_drift,
+    compute_categorical_psi,
     compute_data_drift,
     compute_prediction_drift,
     compute_psi,
@@ -654,3 +656,263 @@ def test_comprehensive_monitoring_cycle_and_alerts(df_modelling, metadata):
     assert parsed["model_artifact"] == "logistic_regression_tier.joblib"
     assert "schema_validation" in parsed
     assert "quality_metrics" in parsed
+
+
+def test_compute_data_drift_numerical_categorical_dispatch_and_string_categories(df_modelling, metadata):
+    """Numerical features use KS+PSI; binary and string categoricals dispatch to Chi-square+categorical PSI."""
+    features = metadata["features"]
+    train_idx = metadata["split_indices"]["train"]
+    test_idx = metadata["split_indices"]["test"]
+
+    # 1. Stratified train vs test across 26 canonical features -> 23 numerical + 3 categorical, no drift
+    rep_split = compute_data_drift(
+        df_modelling.iloc[train_idx][features],
+        df_modelling.iloc[test_idx][features],
+        features=features,
+    )
+    assert rep_split.status == "EVALUATED"
+    assert rep_split.numerical_features_evaluated == 23
+    assert rep_split.categorical_features_evaluated == 3
+    assert rep_split.total_features_evaluated == 26
+    assert rep_split.dataset_drift_detected is False
+    for cat_feat in CATEGORICAL_FEATURES:
+        fres = rep_split.per_feature_drift[cat_feat]
+        assert fres.feature_type == "categorical"
+        assert fres.test_method == "chi_square_contingency"
+        assert fres.wasserstein_distance == 0.0
+        assert fres.psi >= 0.0
+    for num_feat in [f for f in features if f not in CATEGORICAL_FEATURES]:
+        fres = rep_split.per_feature_drift[num_feat]
+        assert fres.feature_type == "numerical"
+        assert fres.test_method == "two_sample_kolmogorov_smirnov"
+        assert fres.psi >= 0.0
+
+    # 2. Binary categorical flip + numerical shift
+    rng = np.random.default_rng(123)
+    shifted_df = df_modelling.iloc[train_idx][features].sample(n=300, replace=True, random_state=123).reset_index(drop=True)
+    flip_mask = (shifted_df["bus_connectivity"] > 0.5) & (rng.random(len(shifted_df)) < 0.85)
+    shifted_df.loc[flip_mask, "bus_connectivity"] = 0
+    shifted_df["dist_coast_km"] = shifted_df["dist_coast_km"] * 0.25
+
+    rep_mixed = compute_data_drift(
+        df_modelling.iloc[train_idx][features],
+        shifted_df,
+        features=["dist_coast_km", "bus_connectivity", "has_pucca_road"],
+    )
+    assert rep_mixed.numerical_features_evaluated == 1
+    assert rep_mixed.categorical_features_evaluated == 2
+    assert rep_mixed.per_feature_drift["bus_connectivity"].drift_detected is True
+    assert rep_mixed.per_feature_drift["bus_connectivity"].psi > 0.10
+    assert rep_mixed.per_feature_drift["dist_coast_km"].drift_detected is True
+
+    # 3. String categorical column (e.g. district_name, preparedness_tier)
+    ref_cat = df_modelling.iloc[train_idx][["district_name", "preparedness_tier"]].copy()
+    cur_cat_same = df_modelling.iloc[test_idx][["district_name", "preparedness_tier"]].copy()
+    rep_str_same = compute_data_drift(ref_cat, cur_cat_same, features=["district_name", "preparedness_tier"])
+    assert rep_str_same.categorical_features_evaluated == 2
+    assert rep_str_same.dataset_drift_detected is False
+    assert rep_str_same.per_feature_drift["district_name"].test_method == "chi_square_contingency"
+
+    cur_cat_shift = df_modelling[df_modelling["district_name"] == "Dakshina Kannada"][["district_name", "preparedness_tier"]].head(120)
+    rep_str_shift = compute_data_drift(ref_cat, cur_cat_shift, features=["district_name", "preparedness_tier"])
+    assert rep_str_shift.per_feature_drift["district_name"].drift_detected is True
+    assert rep_str_shift.per_feature_drift["district_name"].psi > 0.25
+    assert compute_categorical_psi(ref_cat["district_name"], cur_cat_shift["district_name"]) > 0.25
+
+
+def test_psi_and_drift_edge_cases_nan_inf_empty_constant():
+    """PSI and drift checks handle NaN, +/-Inf, empty inputs, and constant features safely."""
+    rng = np.random.default_rng(7)
+    base = rng.normal(10.0, 2.0, size=200)
+    with_nan_inf = np.concatenate([base, [np.nan, np.inf, -np.inf]])
+
+    # NaN / Inf stripped cleanly without NaN output
+    psi_clean = compute_psi(base, with_nan_inf)
+    assert np.isfinite(psi_clean)
+    assert psi_clean < 0.05
+
+    # Empty or all-NaN returns 0.0 cleanly
+    assert compute_psi(np.array([]), base) == 0.0
+    assert compute_psi(np.array([np.nan, np.inf]), base) == 0.0
+    assert compute_categorical_psi([], ["A", "B"]) == 0.0
+
+    # Constant feature: identical -> 0.0; shifted -> positive PSI
+    const_ref = np.full(50, 5.0)
+    assert compute_psi(const_ref, np.full(40, 5.0)) == 0.0
+    assert compute_psi(const_ref, np.full(40, 12.0)) > 0.25
+
+    # compute_data_drift skips all-NaN/all-Inf columns and handles constant numeric/string columns cleanly
+    df_ref = pd.DataFrame({
+        "const_num": np.full(40, 3.0),
+        "const_cat": ["Coastal"] * 40,
+        "all_nan": [np.nan] * 40,
+        "valid_num": rng.normal(0.0, 1.0, 40),
+    })
+    df_cur = pd.DataFrame({
+        "const_num": np.full(35, 3.0),
+        "const_cat": ["Coastal"] * 35,
+        "all_nan": [np.inf] * 35,
+        "valid_num": rng.normal(0.0, 1.0, 35),
+    })
+    rep = compute_data_drift(df_ref, df_cur)
+    assert "all_nan" in rep.skipped_features
+    assert rep.total_features_evaluated == 3
+    assert rep.per_feature_drift["const_num"].drift_detected is False
+    assert rep.per_feature_drift["const_num"].p_value == 1.0
+    assert rep.per_feature_drift["const_cat"].drift_detected is False
+    assert rep.per_feature_drift["const_cat"].p_value == 1.0
+
+
+def test_minimum_sample_safeguard_and_invalid_inputs(df_modelling, metadata):
+    """Small samples suppress false alerts cleanly; missing columns & invalid inputs fail loudly."""
+    features = metadata["features"]
+    train_idx = metadata["split_indices"]["train"]
+    ref_df = df_modelling.iloc[train_idx][features]
+
+    # Severely shifted tiny batch (N=8 < 20) -> INSUFFICIENT_SAMPLES, no false drift alert
+    tiny_shifted = ref_df.iloc[:8].copy()
+    tiny_shifted["dist_coast_km"] = 99.0
+    tiny_shifted["cvi_physical"] = 35.0
+    tiny_shifted["bus_connectivity"] = 0
+    rep_small = compute_data_drift(ref_df, tiny_shifted, features=features)
+    assert rep_small.status == "INSUFFICIENT_SAMPLES"
+    assert rep_small.dataset_drift_detected is False
+    assert rep_small.drifted_features_count == 0
+    assert all(res.status == "INSUFFICIENT_SAMPLES" and res.drift_detected is False for res in rep_small.per_feature_drift.values())
+
+    # Categorical helper small-sample guard
+    cat_small = compute_categorical_drift(ref_df["bus_connectivity"], tiny_shifted["bus_connectivity"], feature_name="bus_connectivity")
+    assert cat_small.status == "INSUFFICIENT_SAMPLES"
+    assert cat_small.drift_detected is False
+
+    # Missing column / empty DataFrame / invalid parameters / non-numeric corruption raise ValueError
+    with pytest.raises(ValueError, match="Missing required features"):
+        compute_data_drift(ref_df, ref_df.drop(columns=["dist_coast_km"]), features=features)
+
+    with pytest.raises(ValueError, match="non-empty"):
+        compute_data_drift(ref_df, ref_df.iloc[:0], features=features)
+
+    with pytest.raises(ValueError, match="alpha"):
+        compute_data_drift(ref_df, ref_df, features=features, alpha=1.5)
+
+    with pytest.raises(ValueError, match="non-numeric"):
+        compute_psi(["invalid", "string"], [1.0, 2.0])
+
+    with pytest.raises(ValueError, match="boolean"):
+        compute_psi(np.array([True, False, True]), np.array([1.0, 0.0, 1.0]))
+
+    corrupted = ref_df.iloc[:30].copy()
+    corrupted["dist_coast_km"] = "corrupted_str"
+    with pytest.raises(ValueError, match="non-numeric"):
+        compute_data_drift(ref_df, corrupted, features=["dist_coast_km"])
+
+
+def test_benjamini_hochberg_fdr_correction_and_opt_out():
+    """BH FDR controls multiple-testing inflation while preserving raw p-values and correction=None."""
+    # Construct 10 features where f0 has deterministic borderline raw p ~ 0.0396 < 0.05
+    # and f1..f9 are unshifted (p = 1.0), so BH adjusted q = 0.3956 >= 0.05.
+    base = np.linspace(0.0, 1.0, 200)
+    ref_data = {f"f{i}": base for i in range(10)}
+    cur_data = {f"f{i}": base for i in range(10)}
+    cur_data["f0"] = base + 0.14
+
+    ref_df = pd.DataFrame(ref_data)
+    cur_df = pd.DataFrame(cur_data)
+
+    rep_unadj = compute_data_drift(ref_df, cur_df, correction=None)
+    assert rep_unadj.correction_method is None
+    raw_p = rep_unadj.per_feature_drift["f0"].p_value
+    assert 0.005 < raw_p < 0.05
+    assert rep_unadj.per_feature_drift["f0"].drift_detected is True
+    assert rep_unadj.per_feature_drift["f0"].adjusted_p_value is None
+
+    rep_bh = compute_data_drift(ref_df, cur_df, correction="benjamini_hochberg")
+    assert rep_bh.correction_method == "benjamini_hochberg"
+    f0_bh = rep_bh.per_feature_drift["f0"]
+    assert f0_bh.p_value == pytest.approx(raw_p, abs=1e-12)
+    assert f0_bh.adjusted_p_value is not None
+    assert f0_bh.adjusted_p_value > f0_bh.p_value
+    assert f0_bh.adjusted_p_value >= 0.05
+    assert f0_bh.drift_detected is False
+
+    # Invalid correction option raises clear ValueError
+    with pytest.raises(ValueError, match="Unsupported multiple-testing correction"):
+        compute_data_drift(ref_df, cur_df, correction="bonferroni_invalid")
+
+
+def test_categorical_fisher_exact_sparse_and_chi_square_paths():
+    """Sparse 2x2 uses Fisher's exact; dense 2x2 and sparse 2xK retain Chi-square with sparse note."""
+    # 1. Sparse 2x2 (expected < 5) -> fisher_exact
+    ref_sparse = ["0"] * 1310 + ["1"] * 5
+    cur_sparse = ["0"] * 20 + ["1"] * 4
+    res_fisher = compute_categorical_drift(ref_sparse, cur_sparse, feature_name="sparse_bin", min_samples=20)
+    assert res_fisher.test_method == "fisher_exact"
+    assert res_fisher.status == "EVALUATED"
+    assert np.isfinite(res_fisher.statistic)
+    assert res_fisher.p_value > 1e-10  # Exact p ~ 9.45e-6, not asymptotic 3.88e-17
+    assert res_fisher.drift_detected is True
+    assert res_fisher.notes is not None and "Fisher's exact" in res_fisher.notes
+
+    # 2. Sparse 2x2 with zero cell (infinite Fisher odds ratio) stays finite in statistic field
+    res_zero_cell = compute_categorical_drift(["0"] * 100 + ["1"] * 0, ["0"] * 20 + ["1"] * 5, feature_name="unseen_bin")
+    assert res_zero_cell.test_method == "fisher_exact"
+    assert np.isfinite(res_zero_cell.statistic)
+
+    # 3. Dense 2x2 (min expected >= 5) -> chi_square_contingency
+    res_dense = compute_categorical_drift(["0"] * 100 + ["1"] * 100, ["0"] * 45 + ["1"] * 55, feature_name="dense_bin")
+    assert res_dense.test_method == "chi_square_contingency"
+    assert res_dense.notes is None
+
+    # 4. Sparse 2x3 (K > 2, expected < 5) -> retains chi_square_contingency + sparse-cell note
+    res_multi = compute_categorical_drift(
+        ["A"] * 90 + ["B"] * 8 + ["C"] * 2,
+        ["A"] * 20 + ["B"] * 4 + ["C"] * 1,
+        feature_name="sparse_3cat",
+        min_samples=20,
+    )
+    assert res_multi.test_method == "chi_square_contingency"
+    assert res_multi.notes is not None and "Sparse contingency cells" in res_multi.notes
+
+
+def test_dataset_feature_coverage_guard_and_collapsed_tiny_psi(df_modelling, metadata):
+    """Low feature coverage sets INSUFFICIENT_SAMPLES; collapsed-bin/tiny-constant PSI handles outliers & small scales."""
+    features = metadata["features"]
+    train_idx = metadata["split_indices"]["train"]
+    ref_df = df_modelling.iloc[train_idx][features]
+
+    # 1. Partial missingness: 30 rows overall (>=20), 20/26 features have <20 valid values -> 6/26 < 0.5 coverage
+    partial = ref_df.iloc[:30].copy()
+    for col in features[:20]:
+        partial.loc[partial.index[:15], col] = np.nan
+    for col in features[20:]:
+        partial[col] = 999.0 if col not in CATEGORICAL_FEATURES else 0
+
+    rep_cov = compute_data_drift(ref_df, partial, features=features, min_evaluated_ratio=0.5)
+    assert rep_cov.status == "INSUFFICIENT_SAMPLES"
+    assert rep_cov.dataset_drift_detected is False
+    assert rep_cov.requested_features_count == 26
+    assert rep_cov.total_features_evaluated == 6
+    assert rep_cov.insufficient_features_count == 20
+    # Feature-level diagnostics remain preserved for transparency
+    assert rep_cov.per_feature_drift[features[0]].status == "INSUFFICIENT_SAMPLES"
+    assert rep_cov.per_feature_drift[features[20]].status == "EVALUATED"
+
+    with pytest.raises(ValueError, match="min_evaluated_ratio"):
+        compute_data_drift(ref_df, ref_df, features=features, min_evaluated_ratio=0.0)
+
+    # 2. Collapsed quantile ref ([0]*95 + [1]*5) + extreme current outlier does not collapse interior bins
+    collapsed_ref = np.array([0.0] * 95 + [1.0] * 5)
+    cur_mid_plus_outlier = np.array([0.5] * 49 + [1e6])
+    cur_zeros_plus_outlier = np.array([0.0] * 49 + [1e6])
+    psi_mid_outlier = compute_psi(collapsed_ref, cur_mid_plus_outlier)
+    psi_zero_outlier = compute_psi(collapsed_ref, cur_zeros_plus_outlier)
+    assert psi_mid_outlier > 0.25
+    assert psi_mid_outlier > psi_zero_outlier  # Interior shift at 0.5 stays resolved despite 1e6 outlier
+
+    # 3. Tiny-scale constant reference (1e-12): identical -> 0.0, 100x shift -> > 0.25, out-of-range tail -> > 0.25
+    const_tiny = np.full(50, 1e-12)
+    assert compute_psi(const_tiny, np.full(40, 1e-12)) == 0.0
+    assert compute_psi(const_tiny, np.full(40, 1e-10)) > 0.25
+
+    cont_ref = np.linspace(0.0, 10.0, 200)
+    assert compute_psi(cont_ref, np.linspace(15.0, 25.0, 100)) > 0.25

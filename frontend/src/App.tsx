@@ -43,6 +43,8 @@ import { CircleMarker, MapContainer, TileLayer, Tooltip as LTooltip, useMap } fr
 import ReactMarkdown from 'react-markdown';
 import 'leaflet/dist/leaflet.css';
 import { MlopsView } from './components/mlops/MlopsView';
+import { SLM_DEMO_ENABLED } from './utils/constants';
+import { computeCoveragePct, formatUnitType, isClusterAssigned } from './utils/formatting';
 
 /* ───────────────────────────── CONFIG ───────────────────────────── */
 
@@ -921,8 +923,18 @@ const MapView: React.FC<{ openCommunity: (id: string) => void }> = ({ openCommun
           {hover ? (
             <div style={{ marginTop: 10, animation: 'cxIn .3s' }} key={hover.area_id}>
               <div style={{ fontWeight: 700, fontSize: 17 }}>{hover.name}</div>
-              <div style={{ fontSize: 12, color: 'rgba(255,255,255,.7)' }}>{hover.subdistrict ? `${hover.subdistrict}, ` : ''}{hover.district}</div>
-              <div className="cx-row" style={{ marginTop: 10, gap: 6 }}><BandChip band={hover.band} /><TierChip tier={hover.tier} /></div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,.7)' }}>
+                {hover.subdistrict ? `${hover.subdistrict}, ` : ''}{hover.district} · {formatUnitType(hover.unit_type)}
+              </div>
+              <div className="cx-row" style={{ marginTop: 10, gap: 6, flexWrap: 'wrap' }}>
+                <BandChip band={hover.band} />
+                <TierChip tier={hover.tier} />
+                <span className="cx-chip" style={{ background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.2)', fontSize: 11 }}>
+                  {isClusterAssigned(hover.archetype_id, hover.cluster_assignment_status)
+                    ? `Cluster ${hover.archetype_id}`
+                    : 'Unassigned (Fallback)'}
+                </span>
+              </div>
               <div style={{ marginTop: 12 }}><ScoreBar v={hover.score} /></div>
               <div className="cx-between" style={{ fontSize: 12, marginTop: 8, color: 'rgba(255,255,255,.8)' }}>
                 <span>Score {Number(hover.score).toFixed(2)}</span><span>Rank #{fmt(hover.priority_rank)}</span>
@@ -985,7 +997,12 @@ const CommunitiesView: React.FC<{ init?: any; openCommunity: (id: string) => voi
                 (data?.items || []).map((r: any) => (
                   <tr key={r.area_id} onClick={() => openCommunity(r.area_id)}>
                     <td className="cx-mono">#{fmt(r.priority_rank)}</td>
-                    <td><div style={{ fontWeight: 700 }}>{r.village_name}</div><div style={{ fontSize: 11.5, color: 'rgba(255,255,255,.6)' }}>{r.subdistrict_name || r.unit_type}</div></td>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{r.village_name}</div>
+                      <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,.6)' }}>
+                        {r.subdistrict_name || 'N/A'} · {formatUnitType(r.unit_type)}
+                      </div>
+                    </td>
                     <td>{r.district_name}</td>
                     <td style={{ minWidth: 120 }}><div className="cx-row" style={{ gap: 8 }}><b className="cx-mono" style={{ fontSize: 13 }}>{Number(r.preparedness_score).toFixed(2)}</b><div style={{ flex: 1 }}><ScoreBar v={r.preparedness_score} /></div></div></td>
                     <td><BandChip band={r.priority_band} /></td>
@@ -1033,10 +1050,20 @@ const CommunityDrawer: React.FC<{ id: string; onClose: () => void; onAsk: (id: s
           ) : (
             <div style={{ animation: 'cxIn .4s' }}>
               <h3 style={{ fontSize: 26, fontWeight: 700, margin: '4px 0 2px', letterSpacing: '-.02em' }}>{c.village_name}</h3>
-              <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.7)' }}>{c.subdistrict_name ? `${c.subdistrict_name}, ` : ''}{c.district_name} · {c.unit_type}</div>
+              <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.7)' }}>{c.subdistrict_name ? `${c.subdistrict_name}, ` : ''}{c.district_name} · {formatUnitType(c.unit_type)}</div>
               <div className="cx-mono" style={{ fontSize: 11, color: 'rgba(255,255,255,.5)', marginTop: 4 }}>{c.shrid2} · PC11 {c.pc11_id}</div>
               <div className="cx-row" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap' }}><BandChip band={c.priority_band} /><TierChip tier={c.preparedness_tier} />
-                {c.vulnerability_archetype_label && <span className="cx-chip" style={{ background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.2)' }}>{c.vulnerability_archetype_label}</span>}
+                {(c.cluster_assignment_status
+                  ? c.cluster_assignment_status === 'ASSIGNED'
+                  : (c.vulnerability_archetype_id != null || Boolean(c.vulnerability_archetype_label))) ? (
+                  c.vulnerability_archetype_label && (
+                    <span className="cx-chip" style={{ background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.2)' }}>{c.vulnerability_archetype_label}</span>
+                  )
+                ) : (
+                  <span className="cx-chip" style={{ background: 'rgba(245,169,74,.14)', border: '1px solid rgba(245,169,74,.4)', color: '#F5C27F' }}>
+                    Unassigned (Deterministic Fallback — No K-Means Cluster)
+                  </span>
+                )}
                 {c.tauktae_affected && <span className="cx-chip" style={{ background: '#FF6B5E33', color: '#FF6B5E' }}>Historic Cyclone Tauktae Impact (2021)</span>}
               </div>
 
@@ -1288,7 +1315,15 @@ const AnalyticsView: React.FC = () => {
           </div>
         </div>
       </div>
-      <div className="cx-label" style={{ margin: '6px 0 10px' }}>Vulnerability archetypes (K-Means, k=4)</div>
+      <div className="cx-between" style={{ margin: '6px 0 10px', flexWrap: 'wrap', gap: 8 }}>
+        <div className="cx-label">Vulnerability archetypes (K-Means, k=4)</div>
+        {clusters.data && (
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,.75)' }}>
+            {fmt(clusters.data.assigned_count)} assigned ({(clusters.data.coverage_percentage ?? computeCoveragePct(clusters.data.assigned_count, clusters.data.total_units)).toFixed(1)}% coverage) ·{' '}
+            {fmt(clusters.data.unassigned_count)} unassigned (fallback)
+          </div>
+        )}
+      </div>
       <div className="cx-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
         {(clusters.data?.clusters || [0, 1, 2, 3].map(() => null)).map((c: any, i: number) => (
           <div key={c?.cluster_id ?? i} className="cx-card cx-glass">
@@ -1308,9 +1343,11 @@ const AnalyticsView: React.FC = () => {
               <span className="cx-dotc" style={{ width: 12, height: 12, background: '#7f9488', boxShadow: '0 0 12px #7f9488' }} />
               <b style={{ fontSize: 24 }}>{fmt(clusters.data.unassigned_count)}</b>
             </div>
-            <div style={{ fontWeight: 700, marginTop: 10, fontSize: 15 }}>Unassigned (Uttara Kannada Fallback)</div>
+              <div style={{ fontWeight: 700, marginTop: 10, fontSize: 15 }}>Unassigned (Uttara Kannada Fallback)</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,.7)', marginTop: 6, lineHeight: 1.5 }}>
-              Administrative units operating under deterministic AHP scoring without cluster assignment.
+              Administrative units operating under deterministic AHP scoring without cluster assignment (
+              {computeCoveragePct(clusters.data.assigned_count, clusters.data.total_units).toFixed(1)}% study-area
+              cluster coverage).
             </div>
             <div className="cx-row" style={{ gap: 6, marginTop: 10, fontSize: 12, color: '#9BE7D8', alignItems: 'flex-start' }}>
               <ShieldCheck size={13} style={{ flex: 'none', marginTop: 2 }} />
@@ -1407,7 +1444,11 @@ const AssistantView: React.FC<{
       const r = await sendChat(q, history, context?.id);
       const tools = r.tool_executions || r.tool_records || (r.tools_executed || []).map((t: string) => ({ tool_name: t }));
       const ms = r.total_duration_ms ?? r.duration_ms;
-      const metaParts = [r.model_name, ms != null ? `${Math.round(ms)} ms` : null, r.is_fallback ? 'Fallback mode' : null].filter(Boolean);
+      const metaParts = [
+        r.model_name,
+        ms != null ? `${Math.round(ms)} ms` : null,
+        r.is_fallback && SLM_DEMO_ENABLED ? 'Fallback mode' : null,
+      ].filter(Boolean);
       setMsgs((m) => [...m, { role: 'assistant', content: r.answer || '_No answer returned._', tools, meta: metaParts.join(' · '), note: r.scientific_precedence_note }]);
     } catch (e: any) {
       setMsgs((m) => [...m, { role: 'assistant', content: `**Request failed:** ${e.message || 'Unknown error'}`, error: true }]);
@@ -1464,7 +1505,7 @@ const AssistantView: React.FC<{
               </div>
             )}
             {m.meta && <div style={{ fontSize: 10.5, opacity: 0.55, marginTop: 8 }}>{m.meta}</div>}
-            {m.meta && m.meta.includes('Fallback mode') && (
+            {SLM_DEMO_ENABLED && m.meta && m.meta.includes('Fallback mode') && (
               <div className="cx-pill warn" style={{ background: 'rgba(245,169,74,.15)', borderColor: '#F5A94A', color: '#F5A94A', marginTop: 8, fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <AlertTriangle size={12} /> Qwen/Ollama local engine unavailable · Serving deterministic tool-grounded briefing
               </div>
@@ -1576,7 +1617,9 @@ export const DEMO_STEPS: DemoStep[] = [
     view: 'assistant',
     title: 'AI Decision Support Assistant',
     subtitle: 'Deterministic Tool-Grounded Conversational Intelligence',
-    summary: 'Closed-world conversational assistant backed by Qwen and 7 deterministic AHP tools. Refusal gates prevent hallucinations, and deterministic fallback guarantees uptime.',
+    summary: SLM_DEMO_ENABLED
+      ? 'Closed-world conversational assistant backed by Qwen and 7 deterministic AHP tools. Refusal gates prevent hallucinations, and deterministic fallback guarantees uptime.'
+      : 'Closed-world conversational assistant backed by deterministic intent routing and 7 deterministic AHP tools (local SLM temporarily excluded from demonstration scope).',
   },
 ];
 

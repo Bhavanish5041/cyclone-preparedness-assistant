@@ -2,7 +2,7 @@
 
 > **Platform Version:** 2.0.0  
 > **Specification:** OpenAPI 3.1.0  
-> **Total Registered Endpoints:** 51  
+> **Total Registered Endpoints:** 59  
 > **Base URL:** `/api` (Production canonical application `api.main:app`)  
 
 ## Overview and Architectural Principles
@@ -31,7 +31,8 @@
 - [Infrastructure and Interventions](#infrastructure-and-interventions) (3 endpoints) — Domain-specific infrastructure deficit analysis and targeted physical intervention recommendations.
 - [Model Inference](#model-inference) (2 endpoints) — Empirical surrogate Logistic Regression classifier inference and probability output generation.
 - [Model Registry](#model-registry) (2 endpoints) — Local Git-compatible Model Registry catalog inspection, artifact provenance, and version metadata.
-- [MLOps Monitoring & Governance](#mlops-monitoring) (13 endpoints) — Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.
+- [MLOps Monitoring & Governance](#mlops-monitoring) (17 endpoints) — Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.
+- [Privacy & Data Protection Governance](#privacy-and-governance) (4 endpoints) — RBAC-protected privacy inventory inspection, configurable retention enforcement, and GDPR/CCPA Data Subject Request workflows.
 - [Assistant](#assistant) (2 endpoints) — Conversational spatial decision support with deterministic AHP tool grounding and refusal gates.
 - [Legacy Compatibility Routes](#legacy-v1) (9 endpoints) — Backward-compatible REST endpoints preserving contract compatibility with v1 clients.
 
@@ -824,6 +825,98 @@ curl -s http://localhost:8000/api/models/registry/{model_id}
 ## MLOps Monitoring & Governance
 *Read-only Phase 3 MLOps dashboard telemetry, experiment summaries, multi-version registry validation, and live Prometheus metrics.*
 
+### `GET /api/mlops/drift/experiments`
+
+**Purpose**: List stored controlled synthetic drift experiments  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200, 422, 503`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Query Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `limit` | `No` | `integer` | — |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/drift/experiments
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/drift/experiments"
+}
+```
+
+### `POST /api/mlops/drift/experiments`
+
+**Purpose**: Run a controlled synthetic drift experiment against the persisted Stage 1 baseline  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)` | **Status Codes**: `201, 401, 403, 422, 500, 503`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Request Body Schema**:
+```json
+{
+  "scenario_name": {
+    "type": "string",
+    "title": "Scenario Name",
+    "description": "Named synthetic drift scenario from SCENARIO_SPECS."
+  },
+  "sample_size": {
+    "type": "integer",
+    "maximum": 5000.0,
+    "minimum": 1.0,
+    "title": "Sample Size",
+    "description": "Synthetic batch size to sample from the Stage 1 reference pool (1..5000).",
+    "default": 500
+  },
+  "random_seed": {
+    "type": "integer",
+    "maximum": 2147483647.0,
+    "minimum": 0.0,
+    "title": "Random Se
+```
+
+**Example Request**:
+```bash
+curl -X POST http://localhost:8000/api/mlops/drift/experiments \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "path": "/api/mlops/drift/experiments"
+}
+```
+
+### `GET /api/mlops/drift/experiments/{experiment_id}`
+
+**Purpose**: Fetch a stored controlled synthetic drift experiment report by ID  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200, 400, 404, 422, 500`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Path Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `experiment_id` | `Yes` | `string` | — |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/drift/experiments/{experiment_id}
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/drift/experiments/{experiment_id}"
+}
+```
+
 ### `GET /api/mlops/experiments`
 
 **Purpose**: Retrieve allowlisted Sprint 2 drift, Sprint 3 degradation, and Sprint 4 retraining/challenger reports  
@@ -947,7 +1040,7 @@ curl -s http://localhost:8000/api/mlops/slm/evaluations/latest
 ### `POST /api/mlops/slm/evaluations/run`
 
 **Purpose**: Start a safe asynchronous SLM benchmark evaluation job (single-flight locked)  
-**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `None` | **Status Codes**: `202, 422`  
+**API Tag**: `SLM MLOps Monitoring` | **Authentication**: `RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)` | **Status Codes**: `202, 422`  
 **Used by Frontend**: ✅ Yes | **Internal / Ops Only**: 🌐 Public  
 
 **Request Body Schema**:
@@ -1122,6 +1215,166 @@ curl -s http://localhost:8000/api/mlops/slm/overview
 {
   "status": "success",
   "endpoint": "/api/mlops/slm/overview"
+}
+```
+
+### `GET /api/mlops/summary`
+
+**Purpose**: Compact MLOps summary separating live metrics, Stage 1 baselines, synthetic drift, and unavailable capabilities  
+**API Tag**: `MLOps Monitoring & Governance` | **Authentication**: `None` | **Status Codes**: `200`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/mlops/summary
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/mlops/summary"
+}
+```
+
+---
+## Privacy & Data Protection Governance
+*RBAC-protected privacy inventory inspection, configurable retention enforcement, and GDPR/CCPA Data Subject Request workflows.*
+
+### `POST /api/privacy/dsr`
+
+**Purpose**: Evaluate or fulfill a Data Subject Request (access, correction, deletion)  
+**API Tag**: `Privacy & Governance` | **Authentication**: `RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Request Body Schema**:
+```json
+{
+  "request_type": {
+    "type": "string",
+    "enum": [
+      "access",
+      "correction",
+      "deletion"
+    ],
+    "title": "Request Type",
+    "description": "GDPR/CCPA request kind: 'access', 'correction', or 'deletion'."
+  },
+  "subject_scope": {
+    "type": "string",
+    "enum": [
+      "chat_session",
+      "operational_logs",
+      "public_statistical_dataset",
+      "all"
+    ],
+    "title": "Subject Scope",
+    "description": "System scope: 'chat_session', 'operational_logs', 'pub
+```
+
+**Example Request**:
+```bash
+curl -X POST http://localhost:8000/api/privacy/dsr \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "path": "/api/privacy/dsr"
+}
+```
+
+### `GET /api/privacy/inventory`
+
+**Purpose**: Inspect repository data classification inventory and external processors  
+**API Tag**: `Privacy & Governance` | **Authentication**: `RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/privacy/inventory
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/privacy/inventory"
+}
+```
+
+### `GET /api/privacy/retention`
+
+**Purpose**: Inspect configured retention rules with a safe non-destructive dry-run  
+**API Tag**: `Privacy & Governance` | **Authentication**: `RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Query Parameters**:
+| Name | Required | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `rule_id` | `No` | `string` | Optional single rule ID to inspect |
+
+**Example Request**:
+```bash
+curl -s http://localhost:8000/api/privacy/retention
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "endpoint": "/api/privacy/retention"
+}
+```
+
+### `POST /api/privacy/retention/enforce`
+
+**Purpose**: Evaluate or enforce age-based retention on allowlisted operational artifacts  
+**API Tag**: `Privacy & Governance` | **Authentication**: `RBAC Token (X-Admin-Token / X-Privacy-Token / Bearer)` | **Status Codes**: `200, 422`  
+**Used by Frontend**: ❌ No | **Internal / Ops Only**: 🌐 Public  
+
+**Request Body Schema**:
+```json
+{
+  "dry_run": {
+    "type": "boolean",
+    "title": "Dry Run",
+    "description": "When true, evaluates eligible expirations without deleting files.",
+    "default": true
+  },
+  "rule_ids": {
+    "anyOf": [
+      {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "title": "Rule Ids",
+    "description": "Optional subset of rule IDs from configs/privacy_policy.json to evaluate."
+  }
+}
+```
+
+**Example Request**:
+```bash
+curl -X POST http://localhost:8000/api/privacy/retention/enforce \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**Example Response**:
+```json
+{
+  "status": "success",
+  "path": "/api/privacy/retention/enforce"
 }
 ```
 

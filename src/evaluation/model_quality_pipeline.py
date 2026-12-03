@@ -46,6 +46,7 @@ from src.assistant.llm.schemas import ChatRequest, ConversationStatus, QwenInten
 from src.assistant.tools.registry import get_default_registry
 from src.assistant.tools.argument_extractor import ArgumentExtractor
 from src.assistant.safety.refusal_gate import RefusalGate
+from src.evaluation.fairness_gates import evaluate_validation_shadow_fairness
 from src.models.load_registered_model import load_registered_model
 
 logger = logging.getLogger("model_quality_pipeline")
@@ -343,6 +344,9 @@ class ModelQualityPipeline:
         # Surrogate model evaluation (Logistic Regression)
         surrogate_metrics = self._evaluate_surrogate_model()
 
+        # Non-blocking Shadow Fairness Quality Gates (validation split only)
+        fairness_shadow_gates = self._evaluate_fairness_shadow_gates()
+
         # Descriptive K-Means clustering evaluation
         clustering_metrics = self._evaluate_clustering_model()
 
@@ -496,6 +500,7 @@ class ModelQualityPipeline:
             },
             "per_intent_breakdown": per_intent_metrics,
             "surrogate_model_evaluation": surrogate_metrics,
+            "fairness_shadow_gates": fairness_shadow_gates,
             "clustering_model_evaluation": clustering_metrics,
             "quality_gates": gate_checks,
             "individual_evaluations": results,
@@ -667,6 +672,24 @@ class ModelQualityPipeline:
             ),
         }
 
+    def _evaluate_fairness_shadow_gates(self) -> Dict[str, Any]:
+        """Run non-blocking validation-split classifier fairness gates in shadow mode."""
+        try:
+            shadow_report = evaluate_validation_shadow_fairness()
+            return shadow_report.model_dump()
+        except Exception as exc:
+            logger.warning(f"Shadow fairness gate evaluation unavailable: {exc}")
+            return {
+                "shadow_mode": True,
+                "promotion_blocking": False,
+                "split_evaluated": "validation",
+                "overall_shadow_status": "INSUFFICIENT_DATA",
+                "overall_shadow_decision": "SHADOW_INSUFFICIENT_DATA_REVIEW_REQUIRED",
+                "requires_explicit_human_review": True,
+                "gates": [],
+                "error": str(exc),
+            }
+
     def _evaluate_clustering_model(self) -> Dict[str, Any]:
         """Evaluate K-Means clustering descriptive characteristics."""
         catalog = self.service.get_archetype_catalog()
@@ -826,6 +849,28 @@ class ModelQualityPipeline:
             f"> {clust.get('methodology_distinction')}",
             "",
         ])
+
+        shadow = report.get("fairness_shadow_gates", {})
+        if shadow:
+            lines.extend([
+                "---",
+                "",
+                "## 5. Fairness-Aware Quality Gates (Shadow Mode — Non-Blocking)",
+                "",
+                f"- **Mode:** `SHADOW_MODE` (`promotion_blocking={shadow.get('promotion_blocking', False)}`)",
+                f"- **Split Evaluated:** `{shadow.get('split_evaluated', 'validation')}` (test set held out independently)",
+                f"- **Overall Shadow Decision:** `{shadow.get('overall_shadow_decision')}` (`{shadow.get('overall_shadow_status')}`)",
+                "",
+                "| Fairness Gate | Measured | Threshold | Status | Explanation |",
+                "| :--- | :--- | :--- | :--- | :--- |",
+            ])
+            for g in shadow.get("gates", []):
+                m_val = g.get("measured_value")
+                m_str = f"`{m_val}`" if m_val is not None else "`N/A`"
+                lines.append(
+                    f"| `{g.get('gate_name')}` | {m_str} | `{g.get('threshold')}` | **{g.get('status')}** | {g.get('reason')} |"
+                )
+            lines.append("")
 
         with open(output_path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))

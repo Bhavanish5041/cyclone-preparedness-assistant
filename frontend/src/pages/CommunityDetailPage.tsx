@@ -17,7 +17,7 @@ import { KpiCard } from '../components/KpiCard';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorState } from '../components/ErrorState';
-import { formatNumber, formatPercent } from '../utils/formatting';
+import { formatNumber, formatPercent, formatUnitType, isClusterAssigned } from '../utils/formatting';
 import { BAND_COLORS } from '../utils/constants';
 
 export const CommunityDetailPage: React.FC = () => {
@@ -68,6 +68,12 @@ export const CommunityDetailPage: React.FC = () => {
   };
 
   const bandFormatted = formatBandName(data.priority_band);
+  const unitTypeLabel = formatUnitType(data.unit_type);
+  const unitTypeUnavailable = unitTypeLabel === 'Classification Unavailable';
+  const assignedToCluster = isClusterAssigned(
+    data.vulnerability_archetype_id,
+    data.cluster_assignment_status,
+  );
 
   return (
     <div className="space-y-6">
@@ -88,7 +94,7 @@ export const CommunityDetailPage: React.FC = () => {
 
       <Header
         title={`${data.village_name} (${data.district_name})`}
-        subtitle={`Administrative Unit Dossier: Taluk ${data.subdistrict_name || 'N/A'}, Type: ${data.unit_type}, Coordinates: ${data.lat}, ${data.lon}`}
+        subtitle={`Administrative Unit Dossier: Taluk ${data.subdistrict_name || 'N/A'}, Unit Classification: ${unitTypeLabel}, Coordinates: ${data.lat}, ${data.lon}`}
         badge={`Priority Rank #${data.priority_rank}`}
       />
 
@@ -119,14 +125,43 @@ export const CommunityDetailPage: React.FC = () => {
           icon={<Clock className="w-4 h-4 text-[#E5983B]" />}
         />
         <KpiCard
-          title="Vulnerability Archetype"
-          value={data.vulnerability_archetype_label || 'Uttara Kannada Fallback'}
-          caption={data.cluster_assignment_status}
-          badge={data.vulnerability_archetype_id !== null && data.vulnerability_archetype_id !== undefined ? `Cluster ${data.vulnerability_archetype_id}` : 'Fallback'}
+          title="Geographic Assignment"
+          value={
+            assignedToCluster
+              ? data.vulnerability_archetype_label || `Cluster ${data.vulnerability_archetype_id}`
+              : 'Unassigned (Fallback Mode)'
+          }
+          caption={
+            assignedToCluster
+              ? `${data.cluster_assignment_status} • K-Means Study Area`
+              : `${data.cluster_assignment_status} • No K-Means cluster assigned`
+          }
+          badge={
+            assignedToCluster
+              ? `Cluster ${data.vulnerability_archetype_id}`
+              : 'Fallback'
+          }
           accentColor="#9D6DE6"
           icon={<Home className="w-4 h-4 text-[#9D6DE6]" />}
         />
       </div>
+
+      {(!assignedToCluster || unitTypeUnavailable) && (
+        <DisclaimerBanner
+          title="Geographic Coverage & Classification Notice"
+          text={[
+            !assignedToCluster
+              ? 'This unit lies outside the two-district K-Means study area (Dakshina Kannada & Udupi) and has NO K-Means cluster assignment; priority bands and advisories are evaluated via deterministic AHP fallback rules.'
+              : null,
+            unitTypeUnavailable
+              ? 'Administrative unit classification (Village vs Town) is unavailable in the unified source table for this record and is explicitly marked as unavailable rather than defaulted to Village.'
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          variant="warning"
+        />
+      )}
 
       {/* Precedence Safeguard Alert */}
       {data.ahp_precedence_note && (

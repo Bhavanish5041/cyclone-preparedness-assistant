@@ -199,6 +199,7 @@ def evaluate_candidate_quality_gates(
     X_test: pd.DataFrame,
     y_test: pd.Series,
     gates_config_path: Path = DEFAULT_GATES_CONFIG_PATH,
+    val_df_with_metadata: Optional[pd.DataFrame] = None,
 ) -> Dict[str, Any]:
     """Evaluate staged Challenger artifacts against configs/model_quality_gates.json thresholds."""
     with open(gates_config_path, "r", encoding="utf-8") as f:
@@ -273,6 +274,28 @@ def evaluate_candidate_quality_gates(
     add_check("lr_low_tier_recall_gate", test_low_recall >= thresh["low_tier_recall_min"], round(test_low_recall, 6), f">={thresh['low_tier_recall_min']}")
     add_check("lr_generalization_gap_gate", gen_gap <= thresh["generalization_gap_max"], round(gen_gap, 6), f"<={thresh['generalization_gap_max']}")
 
+    # 4. Non-blocking Shadow Fairness Quality Gates (strictly validation-split only)
+    from src.evaluation.fairness_gates import evaluate_container_fairness_shadow_gates
+
+    if val_df_with_metadata is not None and len(val_df_with_metadata) > 0:
+        fairness_shadow = evaluate_container_fairness_shadow_gates(
+            container=container,
+            df_split_with_metadata=val_df_with_metadata,
+            split_name="validation",
+            config_path=gates_config_path,
+        ).model_dump()
+    else:
+        fairness_shadow = {
+            "shadow_mode": True,
+            "promotion_blocking": False,
+            "split_evaluated": "validation",
+            "overall_shadow_status": "INSUFFICIENT_DATA",
+            "overall_shadow_decision": "SHADOW_INSUFFICIENT_DATA_REVIEW_REQUIRED",
+            "requires_explicit_human_review": True,
+            "gates": [],
+            "reason": "Validation subgroup metadata not supplied; held-out X_test is intentionally excluded from shadow gating.",
+        }
+
     all_passed = all(c["passed"] for c in checks)
     failed = [c["name"] for c in checks if not c["passed"]]
     return {
@@ -285,6 +308,7 @@ def evaluate_candidate_quality_gates(
         "auto_promotion_permitted": False,
         "failed_gates": failed,
         "checks": checks,
+        "fairness_shadow_gates": fairness_shadow,
         "scientific_limitation": cls_cfg["scientific_limitation"],
     }
 
@@ -418,11 +442,18 @@ def run_champion_challenger_workflow(
         raise ValueError("Canonical 26-feature mismatch between metadata and MODEL_FEATURES.")
 
     df_mod = pd.read_parquet(data_path)
+    v2_candidate_path = data_path.parent / "unified_village_preparedness_v2.parquet"
+    if v2_candidate_path.exists() and "vulnerability_tier" not in df_mod.columns:
+        df_v2_tmp = pd.read_parquet(v2_candidate_path)
+        if len(df_v2_tmp) == len(df_mod) and (df_v2_tmp["area_id"].values == df_mod["area_id"].values).all():
+            df_mod["vulnerability_tier"] = df_v2_tmp["vulnerability_tier"].values
+
     split_indices = champ_meta["split_indices"]
     train_idx = split_indices["train"]
     val_idx = split_indices["val"]
     test_idx = split_indices["test"]
     split_audit = assert_disjoint_splits(train_idx, val_idx, test_idx, len(df_mod))
+    df_val_meta = df_mod.iloc[val_idx].copy()
 
     X_train = df_mod.iloc[train_idx][features].copy()
     X_val = df_mod.iloc[val_idx][features].copy()
@@ -514,7 +545,7 @@ def run_champion_challenger_workflow(
         class_names=TARGET_CLASSES,
     )
 
-    # Quality gate check on Challenger artifacts
+    # Quality gate check on Challenger artifacts (shadow fairness gates strictly on validation split)
     gate_report = evaluate_candidate_quality_gates(
         candidate_dir=cand_dir,
         candidate_version=challenger_version,
@@ -523,7 +554,17 @@ def run_champion_challenger_workflow(
         X_test=X_test,
         y_test=y_test_raw,
         gates_config_path=gates_path,
+        val_df_with_metadata=df_val_meta,
     )
+
+    from src.evaluation.fairness_gates import evaluate_container_fairness_shadow_gates
+
+    champion_fairness_shadow = evaluate_container_fairness_shadow_gates(
+        container=champion,
+        df_split_with_metadata=df_val_meta,
+        split_name="validation",
+        config_path=gates_path,
+    ).model_dump()
 
     # Persist final metrics into candidate metadata
     cand_meta["validation_results"] = {
@@ -663,6 +704,7 @@ def run_champion_challenger_workflow(
                 "metrics": champ_test["metrics"],
                 "data_quality_coverage": champ_test["data_quality_coverage"],
             },
+            "fairness_shadow_gates": champion_fairness_shadow,
         },
         "challenger": {
             "version": challenger_version,
@@ -678,6 +720,7 @@ def run_champion_challenger_workflow(
                 "metrics": chal_test["metrics"],
                 "data_quality_coverage": chal_test["data_quality_coverage"],
             },
+            "fairness_shadow_gates": gate_report["fairness_shadow_gates"],
         },
         "comparison": {
             "test_deltas_challenger_minus_champion": test_deltas,

@@ -19,16 +19,26 @@ import { PerformanceAndExperimentsTab } from './PerformanceAndExperimentsTab';
 import { RegistryInfraGovernanceTab } from './RegistryInfraGovernanceTab';
 import { RetrainingAndChallengerTab } from './RetrainingAndChallengerTab';
 import { SlmMonitoringTab } from './SlmMonitoringTab';
+import { SyntheticDriftExperimentsTab } from './SyntheticDriftExperimentsTab';
+import { SLM_DEMO_ENABLED } from '../../utils/constants';
 
-type MlopsTabKey = 'overview' | 'dq_drift' | 'perf_exp' | 'retrain_challenger' | 'registry_infra' | 'slm_mlops';
+type MlopsTabKey =
+  | 'overview'
+  | 'dq_drift'
+  | 'synthetic_drift'
+  | 'perf_exp'
+  | 'retrain_challenger'
+  | 'registry_infra'
+  | 'slm_mlops';
 
 const TABS: { key: MlopsTabKey; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'dq_drift', label: 'Data Quality & Drift' },
+  { key: 'synthetic_drift', label: 'Synthetic Drift Experiments' },
   { key: 'perf_exp', label: 'Performance & History' },
   { key: 'retrain_challenger', label: 'Retraining & Challenger' },
   { key: 'registry_infra', label: 'Registry, Infra & Governance' },
-  { key: 'slm_mlops', label: 'SLM (Qwen 2.5 0.5B)' },
+  ...(SLM_DEMO_ENABLED ? [{ key: 'slm_mlops' as const, label: 'SLM (Qwen 2.5 0.5B)' }] : []),
 ];
 
 export const MlopsView: React.FC = () => {
@@ -130,10 +140,12 @@ export const MlopsView: React.FC = () => {
 
           {tab === 'dq_drift' &&
             (experiments ? (
-              <DataQualityAndDriftTab experiments={experiments} />
+              <DataQualityAndDriftTab experiments={experiments} onOpenSyntheticLab={() => setTab('synthetic_drift')} />
             ) : (
               <UnavailableCard title="Experiment Reports Unavailable" reason={errors.experiments} />
             ))}
+
+          {tab === 'synthetic_drift' && <SyntheticDriftExperimentsTab />}
 
           {tab === 'perf_exp' &&
             (experiments ? (
@@ -158,7 +170,7 @@ export const MlopsView: React.FC = () => {
             />
           )}
 
-          {tab === 'slm_mlops' && <SlmMonitoringTab />}
+          {SLM_DEMO_ENABLED && tab === 'slm_mlops' && <SlmMonitoringTab />}
         </>
       )}
     </div>

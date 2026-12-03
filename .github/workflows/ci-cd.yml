@@ -16,6 +16,7 @@ permissions:
 
 env:
   PYTHONPATH: .
+  CYCLONE_SLM_ENABLED: "false"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -93,13 +94,62 @@ jobs:
           mkdir -p "$CACHE_DEST"
           cp -r models/render_artifact/. "$CACHE_DEST"/
 
-      - name: Execute Comprehensive Model Input/Output Test Suite
+      - name: Execute Comprehensive Model, Data, GIS & Baseline Tests
         run: |
-          pytest tests/test_model_quality.py tests/test_clustering.py tests/test_wandb_tracking.py tests/test_wandb_model_registry.py -v
+          pytest \
+            tests/test_census.py \
+            tests/test_coastal.py \
+            tests/test_healthcare.py \
+            tests/test_inventory.py \
+            tests/test_features.py \
+            tests/test_geo.py \
+            tests/test_prioritization.py \
+            tests/test_dictionary.py \
+            tests/test_clustering.py \
+            tests/test_cluster_map.py \
+            tests/test_data_consistency_phase4_4_1.py \
+            tests/test_unified_model_outputs.py \
+            tests/test_model_quality.py \
+            tests/test_model_quality_monitoring.py \
+            tests/test_baseline_reference.py \
+            tests/test_wandb_tracking.py \
+            tests/test_wandb_model_registry.py \
+            tests/test_kmeans_wandb_evaluation.py -v
 
-      - name: Execute Core Business Logic & Orchestrator Unit Tests
+      - name: Execute Workstream B Governance, Fairness, Privacy, Explainability & Release Tests
         run: |
-          pytest tests/test_decision_engine.py tests/test_assistant_tools.py tests/test_qwen_orchestration.py -v
+          pytest \
+            tests/test_dataset_provenance.py \
+            tests/test_local_model_registry.py \
+            tests/test_model_integrity_and_safeguards.py \
+            tests/test_fairness_evaluation.py \
+            tests/test_fairness_quality_gates.py \
+            tests/test_geographic_coverage_remediation.py \
+            tests/test_privacy_controls.py \
+            tests/test_monitoring_b4_completion.py \
+            tests/test_explainability_responsible_ai.py \
+            tests/test_phase3_synthetic_drift.py \
+            tests/test_phase3_performance_degradation.py \
+            tests/test_phase3_retraining_and_challenger.py \
+            tests/test_b6_deployment_and_experimentation.py \
+            tests/test_b7_end_to_end_mlops_closure.py \
+            tests/test_ci_cd_workflow.py \
+            tests/test_deploy_production.py \
+            tests/test_render_deployment.py \
+            tests/test_phase3_1_ui_revamp.py -v
+
+      - name: Execute Core Decision Engine & Assistant Tests
+        run: |
+          pytest \
+            tests/test_decision_engine.py \
+            tests/test_decision_support.py \
+            tests/test_assistant_tools.py \
+            tests/test_assistant_orchestrator.py \
+            tests/test_assistant_telemetry.py \
+            tests/test_assistant_ui.py \
+            tests/test_assistant_streamlit.py \
+            tests/test_assistant_acceptance.py \
+            tests/test_conversation_history.py -v
 
   # ============================================================================
   # JOB 3: Model Loading & Inference Smoke Tests
@@ -125,13 +175,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Seed offline W&B artifact cache
+        run: |
+          CACHE_DEST=".wandb_artifacts_cache/bhavanishreddy69-na_cyclone-preparedness-assistant_village-preparedness-classifier_v0"
+          mkdir -p "$CACHE_DEST"
+          cp -r models/render_artifact/. "$CACHE_DEST"/
+
       - name: Execute Model Artifact Operational Smoke Tests
         run: |
           python scripts/model_smoke_test.py
 
-      - name: Verify Logistic Regression Model Reproduction
+      - name: Verify Model Reproduction, Inference Suite & E2E Integration
         run: |
-          pytest tests/test_model_reproduction.py -v
+          pytest \
+            tests/test_model_reproduction.py \
+            tests/test_model_inference_suite.py \
+            tests/test_integration_integrity.py \
+            tests/test_e2e_regression.py -v
 
   # ============================================================================
   # JOB 4: Model Risk & Quality Gates (Promotion Eligibility)
@@ -169,6 +229,7 @@ jobs:
         run: |
           python src/models/quality_checks.py \
             --config configs/model_quality_gates.json \
+            --allow-offline-ollama \
             --output-json reports/model_quality_gate_report.json \
             --output-summary reports/model_quality_gate_summary.md
 
@@ -216,9 +277,19 @@ jobs:
           mkdir -p "$CACHE_DEST"
           cp -r models/render_artifact/. "$CACHE_DEST"/
 
-      - name: Execute Swagger Specification & API Integration Tests
+      - name: Execute Swagger Specification, API Integration & Observability Tests
         run: |
-          pytest tests/test_swagger_api.py tests/test_new_api.py tests/test_api_model_inference.py tests/test_route_inventory.py -v
+          pytest \
+            tests/test_api.py \
+            tests/test_api_client.py \
+            tests/test_swagger_api.py \
+            tests/test_new_api.py \
+            tests/test_api_model_inference.py \
+            tests/test_api_v2_inference_and_lifecycle.py \
+            tests/test_route_inventory.py \
+            tests/test_prometheus_observability.py \
+            tests/test_structured_logging.py \
+            tests/test_mlops_dashboard_api.py -v
 
   # ============================================================================
   # JOB 6: Docker Build & Compose Validation, CI Integration Checks
@@ -234,6 +305,20 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Frontend Dependencies, Run Vitest & Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -241,6 +326,10 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose -f docker-compose.test.yml config --quiet
+          API_BLUE_IMAGE=cyclone-assistant-api:sha-ci-check \
+          API_GREEN_IMAGE=cyclone-assistant-api:sha-ci-check \
+          FRONTEND_IMAGE=cyclone-assistant-frontend:sha-ci-check \
+          docker compose -f docker-compose.blue-green.yml config --quiet
 
       - name: Build and Validate Docker Container Images
         run: |

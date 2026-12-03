@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from api.dependencies import get_service
 from api.schemas.maps import MapCommunitiesResponse, MapCommunityPoint
 from src.assistant.decision_support import DecisionSupportService
+from src.integration.decision_matrix import UNIT_TYPE_UNKNOWN, normalize_unit_type
 
 router = APIRouter(prefix="/maps", tags=["Maps & Geospatial"])
 
@@ -39,6 +40,13 @@ def get_map_communities(
 
     points: List[MapCommunityPoint] = []
     for _, row in df.iterrows():
+        arch_id = int(row["vulnerability_archetype_id"]) if pd.notna(row.get("vulnerability_archetype_id")) else None
+        raw_status = row.get("cluster_assignment_status")
+        cluster_status = (
+            str(raw_status).strip()
+            if pd.notna(raw_status) and str(raw_status).strip()
+            else ("ASSIGNED" if arch_id is not None else "UNASSIGNED_OUT_OF_STUDY_AREA")
+        )
         points.append(
             MapCommunityPoint(
                 area_id=str(row["area_id"]),
@@ -46,13 +54,15 @@ def get_map_communities(
                 name=str(row["village_name"]),
                 district=str(row["district_name"]),
                 subdistrict=str(row["subdistrict_name"]) if pd.notna(row.get("subdistrict_name")) else None,
+                unit_type=normalize_unit_type(row.get("unit_type"), default=UNIT_TYPE_UNKNOWN) or UNIT_TYPE_UNKNOWN,
                 lat=round(float(row["lat"]), 6),
                 lon=round(float(row["lon"]), 6),
                 score=round(float(row["preparedness_score"]), 2),
                 tier=str(row["preparedness_tier"]),
                 band=str(row["priority_band"]),
                 priority_rank=int(row["overall_priority_rank"]),
-                archetype_id=int(row["vulnerability_archetype_id"]) if pd.notna(row.get("vulnerability_archetype_id")) else None,
+                archetype_id=arch_id,
+                cluster_assignment_status=cluster_status,
                 dist_coast_km=round(float(row["dist_coast_km"]), 2) if pd.notna(row.get("dist_coast_km")) else None,
                 dist_nearest_shelter_km=round(float(row["dist_nearest_shelter_km"]), 2) if pd.notna(row.get("dist_nearest_shelter_km")) else None,
                 dist_nearest_hospital_km=round(float(row["dist_nearest_hospital_km"]), 2) if pd.notna(row.get("dist_nearest_hospital_km")) else None,

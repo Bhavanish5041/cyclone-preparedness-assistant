@@ -3,7 +3,7 @@
     "title": "Cyclone Preparedness Decision Intelligence API",
     "version": "2.0.0",
     "description": "Production RESTful API for evidence-based spatial decision support and cyclone preparedness intelligence across coastal Karnataka (Dakshina Kannada, Udupi, and Uttara Kannada). Grounded in deterministic AHP criteria, Census 2011 baselines, MoHFW healthcare registries, and 4-tier operational priority allocations.",
-    "total_endpoints": 51,
+    "total_endpoints": 59,
     "generated_at_utc": "2026-11-11T12:00:00Z",
     "logical_groups": [
       "health_and_readiness",
@@ -18,6 +18,7 @@
       "model_inference",
       "model_registry",
       "mlops_monitoring",
+      "privacy_and_governance",
       "assistant",
       "legacy_v1"
     ]
@@ -63,6 +64,11 @@
           "unassigned_count": {
             "type": "integer",
             "title": "Unassigned Count"
+          },
+          "coverage_percentage": {
+            "type": "number",
+            "title": "Coverage Percentage",
+            "default": 0.0
           },
           "clusters": {
             "items": {
@@ -456,6 +462,24 @@
             "title": "Fallback Reason",
             "description": "Reason why deterministic fallback was activated if applicable."
           },
+          "intent_routing_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Routing Mode",
+            "description": "Explicit routing provenance: 'autonomous_slm', 'deterministic_intent_rescue', 'deterministic_fallback', or 'deterministic_gate'."
+          },
+          "intent_rescued": {
+            "type": "boolean",
+            "title": "Intent Rescued",
+            "description": "True if deterministic routing supplied tool selection after SLM emitted empty intents (kept distinct from genuine runtime is_fallback errors).",
+            "default": false
+          },
           "conversation_status": {
             "$ref": "#/components/schemas/ConversationStatus",
             "description": "'COMPLETED', 'FALLBACK', or 'ERROR'.",
@@ -477,6 +501,21 @@
             "type": "number",
             "title": "Total Duration Ms",
             "description": "Total round-trip processing duration in milliseconds."
+          },
+          "stage_latencies_ms": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Latencies Ms",
+            "description": "Per-stage latency breakdown in milliseconds (intent_extraction, tool_execution, evidence_preparation, synthesis, total)."
           },
           "scientific_precedence_note": {
             "type": "string",
@@ -774,7 +813,8 @@
           "unit_type": {
             "type": "string",
             "title": "Unit Type",
-            "default": "VILLAGE"
+            "description": "Administrative classification: 'VILLAGE', 'TOWN', or 'UNKNOWN' when unavailable in source data",
+            "default": "UNKNOWN"
           },
           "lat": {
             "type": "number",
@@ -1569,6 +1609,558 @@
     },
     {
       "method": "GET",
+      "path": "/api/mlops/drift/experiments",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "List stored controlled synthetic drift experiments",
+      "path_parameters": [],
+      "query_parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 50,
+            "minimum": 1,
+            "default": 20,
+            "title": "Limit"
+          },
+          "description": ""
+        }
+      ],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "title": "Provenance"
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "supported_scenarios": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supported Scenarios"
+          },
+          "total_stored": {
+            "type": "integer",
+            "title": "Total Stored"
+          },
+          "experiments": {
+            "items": {
+              "$ref": "#/components/schemas/SyntheticDriftExperimentSummaryItem"
+            },
+            "type": "array",
+            "title": "Experiments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provenance",
+          "is_synthetic",
+          "disclaimer",
+          "supported_scenarios",
+          "total_stored",
+          "experiments"
+        ],
+        "title": "SyntheticDriftExperimentListResponse",
+        "description": "Response payload listing bounded stored Stage B synthetic drift experiments."
+      },
+      "status_codes": [
+        200,
+        422,
+        503
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/drift/experiments",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/drift/experiments\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "POST",
+      "path": "/api/mlops/drift/experiments",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Run a controlled synthetic drift experiment against the persisted Stage 1 baseline",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name",
+            "description": "Named synthetic drift scenario from SCENARIO_SPECS."
+          },
+          "sample_size": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Sample Size",
+            "description": "Synthetic batch size to sample from the Stage 1 reference pool (1..5000).",
+            "default": 500
+          },
+          "random_seed": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Random Seed",
+            "description": "Deterministic random seed controlling sampling and synthetic perturbations.",
+            "default": 42
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name"
+        ],
+        "title": "SyntheticDriftExperimentRequest",
+        "description": "Request payload to execute a controlled Stage B synthetic data drift experiment."
+      },
+      "response_schema": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "random_seed": {
+            "type": "integer",
+            "title": "Random Seed"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "baseline_identifier": {
+            "type": "string",
+            "title": "Baseline Identifier"
+          },
+          "baseline_version": {
+            "type": "string",
+            "title": "Baseline Version"
+          },
+          "baseline_artifact_checksum": {
+            "type": "string",
+            "title": "Baseline Artifact Checksum"
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "title": "Timestamp Utc"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance"
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "evaluation_status": {
+            "type": "string",
+            "title": "Evaluation Status"
+          },
+          "dataset_drift_detected": {
+            "type": "boolean",
+            "title": "Dataset Drift Detected"
+          },
+          "drift_share": {
+            "type": "number",
+            "title": "Drift Share"
+          },
+          "drift_threshold": {
+            "type": "number",
+            "title": "Drift Threshold"
+          },
+          "min_samples_required": {
+            "type": "integer",
+            "title": "Min Samples Required"
+          },
+          "min_evaluated_ratio": {
+            "type": "number",
+            "title": "Min Evaluated Ratio"
+          },
+          "correction_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Method"
+          },
+          "requested_features_count": {
+            "type": "integer",
+            "title": "Requested Features Count"
+          },
+          "evaluated_feature_count": {
+            "type": "integer",
+            "title": "Evaluated Feature Count"
+          },
+          "numerical_features_evaluated": {
+            "type": "integer",
+            "title": "Numerical Features Evaluated"
+          },
+          "categorical_features_evaluated": {
+            "type": "integer",
+            "title": "Categorical Features Evaluated"
+          },
+          "insufficient_feature_count": {
+            "type": "integer",
+            "title": "Insufficient Feature Count"
+          },
+          "drifted_feature_count": {
+            "type": "integer",
+            "title": "Drifted Feature Count"
+          },
+          "drifted_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Drifted Features"
+          },
+          "feature_results": {
+            "items": {
+              "$ref": "#/components/schemas/SyntheticExperimentFeatureResult"
+            },
+            "type": "array",
+            "title": "Feature Results"
+          },
+          "skipped_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped Features"
+          },
+          "schema_validation": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema Validation"
+          },
+          "schema_valid": {
+            "type": "boolean",
+            "title": "Schema Valid"
+          },
+          "data_quality_status": {
+            "type": "string",
+            "title": "Data Quality Status"
+          },
+          "data_quality_degradation_detected": {
+            "type": "boolean",
+            "title": "Data Quality Degradation Detected"
+          },
+          "scenario_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Scenario Metadata"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "scenario_name",
+          "random_seed",
+          "sample_size",
+          "baseline_identifier",
+          "baseline_version",
+          "baseline_artifact_checksum",
+          "timestamp_utc",
+          "provenance",
+          "is_synthetic",
+          "disclaimer",
+          "evaluation_status",
+          "dataset_drift_detected",
+          "drift_share",
+          "drift_threshold",
+          "min_samples_required",
+          "min_evaluated_ratio",
+          "requested_features_count",
+          "evaluated_feature_count",
+          "numerical_features_evaluated",
+          "categorical_features_evaluated",
+          "insufficient_feature_count",
+          "drifted_feature_count",
+          "drifted_features",
+          "feature_results",
+          "skipped_features",
+          "schema_validation",
+          "schema_valid",
+          "data_quality_status",
+          "data_quality_degradation_detected",
+          "scenario_metadata",
+          "limitations"
+        ],
+        "title": "SyntheticDriftExperimentReport",
+        "description": "Structured Stage B synthetic drift experiment report with explicit SYNTHETIC_INDUCED provenance."
+      },
+      "status_codes": [
+        201,
+        401,
+        403,
+        422,
+        500,
+        503
+      ],
+      "authentication_required": true,
+      "example_request": "curl -X POST http://localhost:8000/api/mlops/drift/experiments \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+      "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/mlops/drift/experiments\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mlops/drift/experiments/{experiment_id}",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Fetch a stored controlled synthetic drift experiment report by ID",
+      "path_parameters": [
+        {
+          "name": "experiment_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "description": ""
+        }
+      ],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "random_seed": {
+            "type": "integer",
+            "title": "Random Seed"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "baseline_identifier": {
+            "type": "string",
+            "title": "Baseline Identifier"
+          },
+          "baseline_version": {
+            "type": "string",
+            "title": "Baseline Version"
+          },
+          "baseline_artifact_checksum": {
+            "type": "string",
+            "title": "Baseline Artifact Checksum"
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "title": "Timestamp Utc"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance"
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "evaluation_status": {
+            "type": "string",
+            "title": "Evaluation Status"
+          },
+          "dataset_drift_detected": {
+            "type": "boolean",
+            "title": "Dataset Drift Detected"
+          },
+          "drift_share": {
+            "type": "number",
+            "title": "Drift Share"
+          },
+          "drift_threshold": {
+            "type": "number",
+            "title": "Drift Threshold"
+          },
+          "min_samples_required": {
+            "type": "integer",
+            "title": "Min Samples Required"
+          },
+          "min_evaluated_ratio": {
+            "type": "number",
+            "title": "Min Evaluated Ratio"
+          },
+          "correction_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Method"
+          },
+          "requested_features_count": {
+            "type": "integer",
+            "title": "Requested Features Count"
+          },
+          "evaluated_feature_count": {
+            "type": "integer",
+            "title": "Evaluated Feature Count"
+          },
+          "numerical_features_evaluated": {
+            "type": "integer",
+            "title": "Numerical Features Evaluated"
+          },
+          "categorical_features_evaluated": {
+            "type": "integer",
+            "title": "Categorical Features Evaluated"
+          },
+          "insufficient_feature_count": {
+            "type": "integer",
+            "title": "Insufficient Feature Count"
+          },
+          "drifted_feature_count": {
+            "type": "integer",
+            "title": "Drifted Feature Count"
+          },
+          "drifted_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Drifted Features"
+          },
+          "feature_results": {
+            "items": {
+              "$ref": "#/components/schemas/SyntheticExperimentFeatureResult"
+            },
+            "type": "array",
+            "title": "Feature Results"
+          },
+          "skipped_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped Features"
+          },
+          "schema_validation": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema Validation"
+          },
+          "schema_valid": {
+            "type": "boolean",
+            "title": "Schema Valid"
+          },
+          "data_quality_status": {
+            "type": "string",
+            "title": "Data Quality Status"
+          },
+          "data_quality_degradation_detected": {
+            "type": "boolean",
+            "title": "Data Quality Degradation Detected"
+          },
+          "scenario_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Scenario Metadata"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "scenario_name",
+          "random_seed",
+          "sample_size",
+          "baseline_identifier",
+          "baseline_version",
+          "baseline_artifact_checksum",
+          "timestamp_utc",
+          "provenance",
+          "is_synthetic",
+          "disclaimer",
+          "evaluation_status",
+          "dataset_drift_detected",
+          "drift_share",
+          "drift_threshold",
+          "min_samples_required",
+          "min_evaluated_ratio",
+          "requested_features_count",
+          "evaluated_feature_count",
+          "numerical_features_evaluated",
+          "categorical_features_evaluated",
+          "insufficient_feature_count",
+          "drifted_feature_count",
+          "drifted_features",
+          "feature_results",
+          "skipped_features",
+          "schema_validation",
+          "schema_valid",
+          "data_quality_status",
+          "data_quality_degradation_detected",
+          "scenario_metadata",
+          "limitations"
+        ],
+        "title": "SyntheticDriftExperimentReport",
+        "description": "Structured Stage B synthetic drift experiment report with explicit SYNTHETIC_INDUCED provenance."
+      },
+      "status_codes": [
+        200,
+        400,
+        404,
+        422,
+        500
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/drift/experiments/{experiment_id}",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/drift/experiments/{experiment_id}\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
+      "method": "GET",
       "path": "/api/mlops/experiments",
       "tag": "MLOps Monitoring & Governance",
       "purpose": "Retrieve allowlisted Sprint 2 drift, Sprint 3 degradation, and Sprint 4 retraining/challenger reports",
@@ -2121,7 +2713,7 @@
         202,
         422
       ],
-      "authentication_required": false,
+      "authentication_required": true,
       "example_request": "curl -X POST http://localhost:8000/api/mlops/slm/evaluations/run \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
       "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/mlops/slm/evaluations/run\"\n}",
       "used_by_frontend": true,
@@ -2849,6 +3441,81 @@
       "group": "mlops_monitoring"
     },
     {
+      "method": "GET",
+      "path": "/api/mlops/summary",
+      "tag": "MLOps Monitoring & Governance",
+      "purpose": "Compact MLOps summary separating live metrics, Stage 1 baselines, synthetic drift, and unavailable capabilities",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "api_health": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Api Health"
+          },
+          "champion": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Champion"
+          },
+          "live_monitoring": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Live Monitoring"
+          },
+          "synthetic_drift_simulation": {
+            "$ref": "#/components/schemas/SyntheticDriftSimulationSummary"
+          },
+          "baseline_reference": {
+            "$ref": "#/components/schemas/BaselineReferenceSummary"
+          },
+          "unavailable_capabilities": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Unavailable Capabilities"
+          },
+          "prometheus": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Prometheus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "status",
+          "api_health",
+          "champion",
+          "live_monitoring",
+          "synthetic_drift_simulation",
+          "baseline_reference",
+          "unavailable_capabilities",
+          "prometheus"
+        ],
+        "title": "MlopsSummaryResponse",
+        "description": "Compact MLOps summary strictly separating LIVE, REGISTRY, BASELINE_REFERENCE, SYNTHETIC, and UNAVAILABLE."
+      },
+      "status_codes": [
+        200
+      ],
+      "authentication_required": false,
+      "example_request": "curl -s http://localhost:8000/api/mlops/summary",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/mlops/summary\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "mlops_monitoring"
+    },
+    {
       "method": "POST",
       "path": "/api/models/predict",
       "tag": "Models & Inference",
@@ -3125,6 +3792,210 @@
       "used_by_frontend": false,
       "internal_only": true,
       "group": "model_registry"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/dsr",
+      "tag": "Privacy & Governance",
+      "purpose": "Evaluate or fulfill a Data Subject Request (access, correction, deletion)",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": {
+        "properties": {
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "access",
+              "correction",
+              "deletion"
+            ],
+            "title": "Request Type",
+            "description": "GDPR/CCPA request kind: 'access', 'correction', or 'deletion'."
+          },
+          "subject_scope": {
+            "type": "string",
+            "enum": [
+              "chat_session",
+              "operational_logs",
+              "public_statistical_dataset",
+              "all"
+            ],
+            "title": "Subject Scope",
+            "description": "System scope: 'chat_session', 'operational_logs', 'public_statistical_dataset', or 'all'.",
+            "default": "all"
+          },
+          "session_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Reference",
+            "description": "Optional ephemeral correlation ID (hashed immediately; never stored raw)."
+          },
+          "unit_identifier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Identifier",
+            "description": "Optional Census PC11 or SHRID2 code when requesting statistical record review."
+          },
+          "execute": {
+            "type": "boolean",
+            "title": "Execute",
+            "description": "When true with deletion, purges expired allowlisted operational logs beyond retention.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_type"
+        ],
+        "title": "DSRWorkflowRequest",
+        "description": "Request body for evaluating or executing a Data Subject Request without collecting extra PII."
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Submit Dsr Workflow Api Privacy Dsr Post"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": true,
+      "example_request": "curl -X POST http://localhost:8000/api/privacy/dsr \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+      "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/privacy/dsr\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/inventory",
+      "tag": "Privacy & Governance",
+      "purpose": "Inspect repository data classification inventory and external processors",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": null,
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Get Privacy Inventory Api Privacy Inventory Get"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": true,
+      "example_request": "curl -s http://localhost:8000/api/privacy/inventory",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/privacy/inventory\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/retention",
+      "tag": "Privacy & Governance",
+      "purpose": "Inspect configured retention rules with a safe non-destructive dry-run",
+      "path_parameters": [],
+      "query_parameters": [
+        {
+          "name": "rule_id",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional single rule ID to inspect",
+            "title": "Rule Id"
+          },
+          "description": "Optional single rule ID to inspect"
+        }
+      ],
+      "request_body_schema": null,
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Get Retention Status Api Privacy Retention Get"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": true,
+      "example_request": "curl -s http://localhost:8000/api/privacy/retention",
+      "example_response": "{\n  \"status\": \"success\",\n  \"endpoint\": \"/api/privacy/retention\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/retention/enforce",
+      "tag": "Privacy & Governance",
+      "purpose": "Evaluate or enforce age-based retention on allowlisted operational artifacts",
+      "path_parameters": [],
+      "query_parameters": [],
+      "request_body_schema": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "When true, evaluates eligible expirations without deleting files.",
+            "default": true
+          },
+          "rule_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Ids",
+            "description": "Optional subset of rule IDs from configs/privacy_policy.json to evaluate."
+          }
+        },
+        "type": "object",
+        "title": "RetentionEnforceRequest",
+        "description": "Request body to evaluate or execute retention rules on allowlisted operational directories."
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Run Retention Enforcement Api Privacy Retention Enforce Post"
+      },
+      "status_codes": [
+        200,
+        422
+      ],
+      "authentication_required": true,
+      "example_request": "curl -X POST http://localhost:8000/api/privacy/retention/enforce \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
+      "example_response": "{\n  \"status\": \"success\",\n  \"path\": \"/api/privacy/retention/enforce\"\n}",
+      "used_by_frontend": false,
+      "internal_only": false,
+      "group": "privacy_and_governance"
     },
     {
       "method": "POST",
@@ -3514,6 +4385,24 @@
             "title": "Fallback Reason",
             "description": "Reason why deterministic fallback was activated if applicable."
           },
+          "intent_routing_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Routing Mode",
+            "description": "Explicit routing provenance: 'autonomous_slm', 'deterministic_intent_rescue', 'deterministic_fallback', or 'deterministic_gate'."
+          },
+          "intent_rescued": {
+            "type": "boolean",
+            "title": "Intent Rescued",
+            "description": "True if deterministic routing supplied tool selection after SLM emitted empty intents (kept distinct from genuine runtime is_fallback errors).",
+            "default": false
+          },
           "conversation_status": {
             "$ref": "#/components/schemas/ConversationStatus",
             "description": "'COMPLETED', 'FALLBACK', or 'ERROR'.",
@@ -3535,6 +4424,21 @@
             "type": "number",
             "title": "Total Duration Ms",
             "description": "Total round-trip processing duration in milliseconds."
+          },
+          "stage_latencies_ms": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Latencies Ms",
+            "description": "Per-stage latency breakdown in milliseconds (intent_extraction, tool_execution, evidence_preparation, synthesis, total)."
           },
           "scientific_precedence_note": {
             "type": "string",
@@ -3861,16 +4765,23 @@
             "description": "Representative point longitude (WGS84)"
           },
           "preparedness_score": {
-            "type": "number",
-            "maximum": 100.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Preparedness Score",
             "description": "Deterministic AHP index [0.0 - 100.0]"
           },
           "preparedness_tier": {
             "type": "string",
             "title": "Preparedness Tier",
-            "description": "Deterministic AHP baseline tier: Low, Medium, or High"
+            "description": "Deterministic AHP baseline tier: Low, Medium, High, or Unknown"
           },
           "domain_scores": {
             "additionalProperties": {
@@ -4004,7 +4915,6 @@
           "subdistrict_name",
           "lat",
           "lon",
-          "preparedness_score",
           "preparedness_tier",
           "domain_scores",
           "predicted_preparedness_tier",

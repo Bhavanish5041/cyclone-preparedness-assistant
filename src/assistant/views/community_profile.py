@@ -118,7 +118,7 @@ def render_community_profile_page(client: DecisionSupportApiClient) -> None:
     u_name = evaluation.village_name or "Unit"
     d_name = evaluation.district_name or ""
     sub_dist = evaluation.subdistrict_name or "N/A"
-    u_type = evaluation.unit_type or "VILLAGE"
+    u_type = evaluation.unit_type or "UNKNOWN"
     shrid = evaluation.shrid2 or "N/A"
 
     st.markdown(

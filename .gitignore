@@ -48,6 +48,8 @@ dist/
 !models/render_artifact/*.joblib
 !models/cyclonelm/v0.8/intent/*.joblib
 !models/kmeans_*.joblib
+!models/candidates/v1.1.0-candidate/logistic_regression_tier.joblib
+!models/candidates/v1.1.0-candidate/label_encoder.joblib
 
 # Local logs, scratch, backups, and Colab exports
 logs/

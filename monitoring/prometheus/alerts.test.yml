@@ -1,0 +1,210 @@
+# Isolated Prometheus Alert Unit Tests (promtool test rules)
+# Exercises firing, recovery, and exclusion guards for all 5 rules in alerts.yml
+# without altering or triggering live production alert states.
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # 1. HighApiErrorRate: fires when 5xx ratio > 5% for 1m; recovers once 5xx stops.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_http_requests_total{method="GET",endpoint="/api/models/predict",status_code="200"}'
+        values: '0+20x60'
+      - series: 'cyclone_http_requests_total{method="POST",endpoint="/api/models/predict",status_code="500"}'
+        values: '0+5x24 120+0x36'
+    alert_rule_test:
+      - eval_time: 2m30s
+        alertname: HighApiErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: cyclone-api
+            exp_annotations:
+              summary: "High HTTP 5xx error rate on Cyclone API"
+              description: "More than 5% of HTTP requests returned 5xx over the last 5 minutes."
+      - eval_time: 12m0s
+        alertname: HighApiErrorRate
+        exp_alerts: []
+
+  # 2. ModelInferenceErrorsDetected: fires for server errors (runtime_error), ignores client 404/422, and recovers.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_model_inference_errors_total{error_type="not_found"}'
+        values: '0+5x40'
+      - series: 'cyclone_model_inference_errors_total{error_type="validation_error"}'
+        values: '0+3x40'
+      - series: 'cyclone_model_inference_errors_total{error_type="runtime_error"}'
+        values: '0+1x6 6+0x34'
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: ModelInferenceErrorsDetected
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: cyclone-api
+              error_type: runtime_error
+            exp_annotations:
+              summary: "Server-side model inference errors detected (runtime_error)"
+              description: >
+                One or more server/model inference errors (runtime_error) were recorded
+                on model prediction endpoints in the last 5 minutes. Client 404/422 errors
+                (not_found, validation_error) are excluded.
+      - eval_time: 7m30s
+        alertname: ModelInferenceErrorsDetected
+        exp_alerts: []
+
+  # 3. HighInferenceLatencyP95: fires when p95 > 0.5s for 2m; recovers when traffic shifts below 0.5s.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_model_inference_duration_seconds_bucket{model_version="v1.0.0",le="0.25"}'
+        values: '0+0x12 0+20x32'
+      - series: 'cyclone_model_inference_duration_seconds_bucket{model_version="v1.0.0",le="0.5"}'
+        values: '0+0x12 0+20x32'
+      - series: 'cyclone_model_inference_duration_seconds_bucket{model_version="v1.0.0",le="1.0"}'
+        values: '0+5x12 60+20x32'
+      - series: 'cyclone_model_inference_duration_seconds_bucket{model_version="v1.0.0",le="+Inf"}'
+        values: '0+5x12 60+20x32'
+    alert_rule_test:
+      - eval_time: 2m30s
+        alertname: HighInferenceLatencyP95
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: cyclone-api
+            exp_annotations:
+              summary: "Model inference p95 latency above 500ms"
+              description: "95th percentile inference latency exceeded 0.5s for 2 minutes."
+      - eval_time: 9m0s
+        alertname: HighInferenceLatencyP95
+        exp_alerts: []
+
+  # 4. SurrogateModelUnloaded: fires when cyclone_model_loaded == 0 for 1m; recovers when 1.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_model_loaded{service="cyclone-api"}'
+        values: '0x8 1x8'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: SurrogateModelUnloaded
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: cyclone-api
+            exp_annotations:
+              summary: "Surrogate classifier is not loaded"
+              description: "cyclone_model_loaded gauge is 0; model prediction endpoints cannot serve predictions."
+      - eval_time: 2m30s
+        alertname: SurrogateModelUnloaded
+        exp_alerts: []
+
+  # 5. SLMHighFallbackRate: ignores low volume (<5 turns), fires when fallback > 20% with >=5 turns for 2m, and recovers on completed turns.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_slm_requests_total{outcome="deterministic_fallback"}'
+        values: '0+1x16 16+0x40'
+      - series: 'cyclone_slm_requests_total{outcome="completed"}'
+        values: '0+0x16 0+5x40'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: SLMHighFallbackRate
+        exp_alerts: []
+      - eval_time: 3m30s
+        alertname: SLMHighFallbackRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: cyclone-slm
+            exp_annotations:
+              summary: "SLM fallback rate above 20%"
+              description: >
+                CycloneLM orchestrator deterministic fallback share exceeded 20% over the last
+                5 minutes (with at least 5 assistant turns in window).
+      - eval_time: 11m0s
+        alertname: SLMHighFallbackRate
+        exp_alerts: []
+
+  # 6. SyntheticDriftExperimentDriftDetected: fires only when synthetic_induced drift=1 for 1m; recovers on 0; never triggers production alerts.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_synthetic_drift_detected{scenario="sudden_covariate_drift",provenance="synthetic_induced"}'
+        values: '0x4 1x8 0x8'
+      - series: 'cyclone_synthetic_dataset_drift_detected{scenario="sudden_covariate_drift",provenance="synthetic_experiment"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: SyntheticDriftExperimentDriftDetected
+        exp_alerts: []
+      - eval_time: 2m15s
+        alertname: SyntheticDriftExperimentDriftDetected
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              category: synthetic_experiment
+              provenance: synthetic_induced
+              scenario: sudden_covariate_drift
+            exp_annotations:
+              summary: "SYNTHETIC EXPERIMENT ONLY: Drift detected in scenario sudden_covariate_drift"
+              description: >
+                Controlled synthetic drift experiment 'sudden_covariate_drift' (provenance=synthetic_induced)
+                crossed the dataset drift share threshold. This is NOT live production drift and does NOT
+                indicate a production model incident.
+      - eval_time: 4m30s
+        alertname: SyntheticDriftExperimentDriftDetected
+        exp_alerts: []
+
+  # 7. SyntheticDriftExperimentDataQualityDegraded: fires only on synthetic_induced data quality degradation for 1m; recovers on 0.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_synthetic_data_quality_degraded{scenario="missingness_data_quality_degradation",provenance="synthetic_induced"}'
+        values: '1x8 0x8'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: SyntheticDriftExperimentDataQualityDegraded
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              category: synthetic_experiment
+              provenance: synthetic_induced
+              scenario: missingness_data_quality_degradation
+            exp_annotations:
+              summary: "SYNTHETIC EXPERIMENT ONLY: Schema/data-quality degradation in scenario missingness_data_quality_degradation"
+              description: >
+                Controlled synthetic drift experiment 'missingness_data_quality_degradation' (provenance=synthetic_induced)
+                failed strict schema or missing-value quality gates. Distinct from statistical covariate drift
+                and does NOT represent live production traffic.
+      - eval_time: 3m30s
+        alertname: SyntheticDriftExperimentDataQualityDegraded
+        exp_alerts: []
+
+  # 8. SyntheticDriftExperimentRepeatedFailures: fires when >=3 failures occur in 15m (including mixed scenarios/reasons from 0 baseline) and recovers cleanly.
+  - interval: 15s
+    input_series:
+      - series: 'cyclone_synthetic_drift_experiment_failures_total{scenario="baseline_no_drift",provenance="synthetic_induced",reason="dependency_unavailable"}'
+        values: '0x2 1x82'
+      - series: 'cyclone_synthetic_drift_experiment_failures_total{scenario="sudden_covariate_drift",provenance="synthetic_induced",reason="storage_error"}'
+        values: '0x2 1x82'
+      - series: 'cyclone_synthetic_drift_experiment_failures_total{scenario="gradual_covariate_drift",provenance="synthetic_induced",reason="unexpected_error"}'
+        values: '0x2 1x82'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: SyntheticDriftExperimentRepeatedFailures
+        exp_alerts: []
+      - eval_time: 2m0s
+        alertname: SyntheticDriftExperimentRepeatedFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: synthetic_experiment
+              provenance: synthetic_induced
+            exp_annotations:
+              summary: "SYNTHETIC EXPERIMENT: Repeated controlled drift experiment failures"
+              description: >
+                Three or more Stage B controlled synthetic drift experiment executions failed in the
+                last 15 minutes (for example baseline artifact unavailable or invalid). Isolated from
+                live /api/models/predict inference error alerts.
+      - eval_time: 17m30s
+        alertname: SyntheticDriftExperimentRepeatedFailures
+        exp_alerts: []
